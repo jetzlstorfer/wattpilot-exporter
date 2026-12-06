@@ -246,17 +246,31 @@ func parsePageTemplate(templateDir, name string) (*template.Template, error) {
 	return template.ParseFiles(filepath.Join(templateDir, name), filepath.Join(templateDir, "app-shell.html"))
 }
 
+type InfoData struct {
+	Public bool
+}
+
 // InfoHandler handles GET /info.
 func InfoHandler(templateDir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		tmpl, err := parsePageTemplate(templateDir, "info.html")
 		if err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			slog.ErrorContext(r.Context(), "infoHandler: template parse error", "error", err)
 			return
 		}
-		if err := tmpl.Execute(w, nil); err != nil {
+		// Easy Auth enforces access; its identity header only selects the page's UI.
+		data := InfoData{Public: strings.TrimSpace(r.Header.Get("X-MS-CLIENT-PRINCIPAL-ID")) == ""}
+		var page bytes.Buffer
+		if err := tmpl.Execute(&page, data); err != nil {
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			slog.ErrorContext(r.Context(), "infoHandler: template execute error", "error", err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if _, err := w.Write(page.Bytes()); err != nil {
+			slog.ErrorContext(r.Context(), "infoHandler: response write error", "error", err)
 		}
 	}
 }
