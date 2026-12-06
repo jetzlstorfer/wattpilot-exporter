@@ -190,7 +190,24 @@ func calculateData(ctx context.Context, date string) (DashboardData, error) {
 	}, nil
 }
 
-// DashboardHandler handles GET / (main dashboard).
+func hasPrincipal(r *http.Request) bool {
+	return strings.TrimSpace(r.Header.Get("X-MS-CLIENT-PRINCIPAL-ID")) != ""
+}
+
+// HomeHandler only redirects; charging data stays on the protected dashboard route.
+func HomeHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	target := "/info"
+	if hasPrincipal(r) {
+		target = "/dashboard"
+		if r.URL.RawQuery != "" {
+			target += "?" + r.URL.RawQuery
+		}
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+// DashboardHandler handles GET /dashboard.
 func DashboardHandler(templateDir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		date := r.URL.Query().Get("date")
@@ -261,7 +278,7 @@ func InfoHandler(templateDir string) http.HandlerFunc {
 			return
 		}
 		// Easy Auth enforces access; its identity header only selects the page's UI.
-		data := InfoData{Public: strings.TrimSpace(r.Header.Get("X-MS-CLIENT-PRINCIPAL-ID")) == ""}
+		data := InfoData{Public: !hasPrincipal(r)}
 		var page bytes.Buffer
 		if err := tmpl.Execute(&page, data); err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
@@ -318,12 +335,12 @@ func RefreshHandler(w http.ResponseWriter, r *http.Request) {
 		// The error message is surfaced via the ?error query parameter.
 		q := url.Values{}
 		q.Set("error", "Data could not be fetched from the API. Previous data is still displayed.")
-		http.Redirect(w, r, "/?"+q.Encode(), http.StatusSeeOther)
+		http.Redirect(w, r, "/dashboard?"+q.Encode(), http.StatusSeeOther)
 		return
 	}
 	if r.Method == http.MethodPost {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
 }

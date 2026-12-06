@@ -26,11 +26,16 @@ hooks:
         auth_url="/subscriptions/$subscription/resourceGroups/$resource_group/providers/Microsoft.App/containerApps/$app_name/authConfigs?api-version=2024-03-01"
         auth_id="$(az rest --method get --url "$auth_url" --subscription "$subscription" --query 'value[?name == `current` && properties.platform.enabled == `true`].id | [0]' --output tsv --only-show-errors)"
         if [ -n "$auth_id" ]; then
-          extra_paths="$(az resource show --ids "$auth_id" --subscription "$subscription" --api-version 2024-03-01 --query 'properties.globalValidation.excludedPaths[?!contains(`["/info","/static/*","/favicon.svg","/favicon.ico"]`, @)] || `[]`' --output json --only-show-errors)"
-          echo "Allowing public Info and static assets; preserving authentication for application data."
+          app_id="${auth_id%/authConfigs/current}"
+          echo "Waiting for the new single revision before making home public."
+          az resource wait --ids "$app_id" --subscription "$subscription" --api-version 2024-03-01 \
+            --custom 'properties.configuration.activeRevisionsMode == `"Single"` && properties.latestRevisionName != `null` && properties.latestReadyRevisionName == properties.latestRevisionName' \
+            --interval 5 --timeout 180 --only-show-errors
+          extra_paths="$(az resource show --ids "$auth_id" --subscription "$subscription" --api-version 2024-03-01 --query 'properties.globalValidation.excludedPaths[?!contains(`["/","/info","/static/*","/favicon.svg","/favicon.ico"]`, @)] || `[]`' --output json --only-show-errors)"
+          echo "Allowing public home, Info, and static assets; preserving authentication for application data."
           az resource update --ids "$auth_id" --subscription "$subscription" --api-version 2024-03-01 \
             --set "properties.globalValidation.excludedPaths=$extra_paths" \
-            --add properties.globalValidation.excludedPaths /info '/static/*' /favicon.svg /favicon.ico \
+            --add properties.globalValidation.excludedPaths / /info '/static/*' /favicon.svg /favicon.ico \
             --only-show-errors --output none
         else
           echo "Easy Auth is absent or disabled; no public-route update is needed."
@@ -61,12 +66,18 @@ hooks:
         $authId = az rest --method get --url $authUrl --subscription $subscription --query 'value[?name == `current` && properties.platform.enabled == `true`].id | [0]' --output tsv --only-show-errors
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         if ($authId) {
-          $extraPaths = az resource show --ids $authId --subscription $subscription --api-version 2024-03-01 --query 'properties.globalValidation.excludedPaths[?!contains(`["/info","/static/*","/favicon.svg","/favicon.ico"]`, @)] || `[]`' --output json --only-show-errors
+          $appId = $authId -replace '/authConfigs/current$', ''
+          Write-Host 'Waiting for the new single revision before making home public.'
+          az resource wait --ids $appId --subscription $subscription --api-version 2024-03-01 `
+            --custom 'properties.configuration.activeRevisionsMode == `"Single"` && properties.latestRevisionName != `null` && properties.latestReadyRevisionName == properties.latestRevisionName' `
+            --interval 5 --timeout 180 --only-show-errors
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Host 'Allowing public Info and static assets; preserving authentication for application data.'
+          $extraPaths = az resource show --ids $authId --subscription $subscription --api-version 2024-03-01 --query 'properties.globalValidation.excludedPaths[?!contains(`["/","/info","/static/*","/favicon.svg","/favicon.ico"]`, @)] || `[]`' --output json --only-show-errors
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host 'Allowing public home, Info, and static assets; preserving authentication for application data.'
           az resource update --ids $authId --subscription $subscription --api-version 2024-03-01 `
             --set "properties.globalValidation.excludedPaths=$($extraPaths -join "`n")" `
-            --add properties.globalValidation.excludedPaths /info '/static/*' /favicon.svg /favicon.ico `
+            --add properties.globalValidation.excludedPaths / /info '/static/*' /favicon.svg /favicon.ico `
             --only-show-errors --output none
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         } else {
