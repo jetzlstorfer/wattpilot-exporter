@@ -2,6 +2,7 @@ package wattpilot
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -23,13 +24,12 @@ type indexedData struct {
 }
 
 type dataCache struct {
-	main      *snapshot.Cache[indexedData]
-	mu        sync.Mutex
-	backups   map[string]*snapshot.Cache[indexedData]
-	ctx       context.Context
-	store     storage.DataStore
-	startOnce sync.Once
-	startDone chan struct{}
+	main         *snapshot.Cache[indexedData]
+	mu           sync.Mutex
+	backups      map[string]*snapshot.Cache[indexedData]
+	ctx          context.Context
+	store        storage.DataStore
+	storeCheckAt time.Time
 }
 
 var (
@@ -54,7 +54,7 @@ func activeCache() *dataCache {
 }
 
 func newDataCache(ctx context.Context, store storage.DataStore) *dataCache {
-	cache := &dataCache{ctx: ctx, store: store, backups: make(map[string]*snapshot.Cache[indexedData]), startDone: make(chan struct{})}
+	cache := &dataCache{ctx: ctx, store: store, backups: make(map[string]*snapshot.Cache[indexedData])}
 	path := dataFilePath(JSONFileName)
 	cache.main = snapshot.New(ctx, "charging data", cacheTimeout,
 		func(ctx context.Context) (snapshot.Value[indexedData], error) {
@@ -128,42 +128,14 @@ func canRefresh() bool {
 	return os.Getenv("WATTPILOT_KEY") != ""
 }
 
-// start attempts a live fetch once per process before any persisted data is served.
-func (c *dataCache) start(ctx context.Context) error {
-	c.startOnce.Do(func() {
-		go func() {
-			defer close(c.startDone)
-			if canRefresh() {
-				_, _ = c.main.Refresh(c.ctx)
-			}
-		}()
-	})
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-c.startDone:
-		return nil
-	}
-}
-
 func (c *dataCache) mainData(ctx context.Context) (snapshot.Value[indexedData], error) {
-	if err := c.start(ctx); err != nil {
-		return snapshot.Value[indexedData]{}, err
-	}
 	value, err := c.main.Get(ctx)
 	if ctx.Err() != nil {
 		return snapshot.Value[indexedData]{}, ctx.Err()
 	}
 	if canRefresh() {
-		fresh, refreshErr := c.main.RefreshIfStale(ctx, c.refreshTTL())
-		if ctx.Err() != nil {
-			return snapshot.Value[indexedData]{}, ctx.Err()
-		}
-		if refreshErr == nil {
-			return fresh, nil
-		}
-		if err != nil {
-			return snapshot.Value[indexedData]{}, fmt.Errorf("charging data unavailable: cached=%v, refresh=%w", err, refreshErr)
+		if err == nil {
+			c.main.Revalidate(c.refreshTTL())
 		}
 	}
 	return value, err
@@ -190,16 +162,47 @@ func DataCacheStatus() snapshot.Status {
 // using the same TTL, coalescing, and failure backoff as data requests.
 func CheckDataFreshness(ctx context.Context) snapshot.Status {
 	cache := activeCache()
-	if err := cache.start(ctx); err != nil {
-		return DataCacheStatus()
-	}
 	if _, err := cache.main.Get(ctx); err != nil && ctx.Err() != nil {
 		return DataCacheStatus()
 	}
+	cache.reloadExternalSnapshot(ctx)
 	if canRefresh() {
 		cache.main.Revalidate(cache.refreshTTL())
 	}
 	return DataCacheStatus()
+}
+
+// reloadExternalSnapshot observes scheduled refreshes written by another process.
+func (c *dataCache) reloadExternalSnapshot(ctx context.Context) {
+	c.mu.Lock()
+	if time.Since(c.storeCheckAt) < 30*time.Second {
+		c.mu.Unlock()
+		return
+	}
+	c.storeCheckAt = time.Now()
+	c.mu.Unlock()
+
+	status := c.main.Status()
+	modified, err := c.store.ModTime(ctx, dataFilePath(JSONFileName))
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) && ctx.Err() == nil {
+			slog.WarnContext(ctx, "Unable to check persisted charging snapshot", "error", err)
+		}
+		return
+	}
+	if !modified.After(status.UpdatedAt) {
+		return
+	}
+	value, err := loadSnapshot(ctx, c.store, dataFilePath(JSONFileName))
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.WarnContext(ctx, "Unable to reload persisted charging snapshot", "error", err)
+		}
+		return
+	}
+	if c.main.ReplaceIfNewer(value) {
+		slog.InfoContext(ctx, "Reloaded newer persisted charging snapshot", "updatedAt", value.UpdatedAt)
+	}
 }
 
 func statsForMonths(ctx context.Context, months []string) ([]WattpilotData, error) {
@@ -220,11 +223,28 @@ func statsForMonths(ctx context.Context, months []string) ([]WattpilotData, erro
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
+	if canRefresh() {
+		cache.main.Revalidate(0)
+	}
 
 	result := make([]WattpilotData, 0, len(months))
 	for _, month := range months {
 		backup, backupErr := cache.backup(month).Get(ctx)
 		if backupErr != nil {
+			if canRefresh() {
+				main, refreshErr := cache.main.RefreshIfStale(ctx, 0)
+				if refreshErr == nil {
+					result := make([]WattpilotData, 0, len(months))
+					for _, requestedMonth := range months {
+						result = append(result, monthlyData(main, requestedMonth))
+					}
+					return result, nil
+				}
+				if ctx.Err() != nil {
+					return result, ctx.Err()
+				}
+				return result, fmt.Errorf("charging data unavailable: main=%v, backup=%w, refresh=%v", mainErr, backupErr, refreshErr)
+			}
 			return result, fmt.Errorf("charging data unavailable: main=%v, backup=%w", mainErr, backupErr)
 		}
 		result = append(result, monthlyData(backup, month))

@@ -15,6 +15,7 @@ COPY . .
 
 # Build the Go app
 RUN go build -o /wattpilot-exporter ./cmd/server
+RUN go build -o /wattpilot-sync ./cmd/sync
 
 # Ensure the data directory exists even when it is empty and not tracked in git
 RUN mkdir -p /app/data
@@ -26,6 +27,7 @@ WORKDIR /app
 
 # Copy the Pre-built binary file from the previous stage
 COPY --from=builder /wattpilot-exporter .
+COPY --from=builder /wattpilot-sync .
 COPY --from=builder /app/templates ./templates
 COPY --from=builder /app/static ./static
 COPY --from=builder /app/data ./data
