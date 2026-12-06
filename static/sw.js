@@ -1,15 +1,37 @@
-const CACHE_NAME = "wattpilot-shell-v1";
+const CACHE_NAME = "wattpilot-shell-v2";
 const OFFLINE_DB = "wattpilot-offline-v1";
+const SHELL_URL = "/offline-shell";
 const SHELL_FILES = [
-    "/static/offline.html",
-    "/static/offline.css",
-    "/static/offline.js",
+    SHELL_URL,
+    "/static/tailwind.css",
+    "/static/dashboard.css",
+    "/static/dashboard.js",
+    "/static/dashboard-charts.js",
+    "/static/chart.min.js",
+    "/static/theme.js",
+    "/static/sync-status.js",
+    "/static/sync-icons.svg",
+    "/static/pwa-register.js",
     "/static/manifest.json",
     "/static/icon-192.png",
+    "/static/icon-512.png",
+    "/static/favicon-32x32.png",
+    "/static/apple-touch-icon.png",
+    "/favicon.svg",
 ];
 
 self.addEventListener("install", (event) => {
-    event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const shell = await fetch(SHELL_URL, { cache: "no-store", credentials: "same-origin" });
+        // Never cache an authentication redirect or a personalized dashboard as the shell.
+        if (!shell.ok || shell.redirected || shell.headers.get("X-Wattpilot-App-Shell") !== "1") {
+            throw new Error("The identity-free dashboard shell is unavailable");
+        }
+        await cache.addAll(SHELL_FILES.filter((file) => file !== SHELL_URL));
+        await cache.put(SHELL_URL, shell);
+        await self.skipWaiting();
+    })());
 });
 
 self.addEventListener("activate", (event) => {
@@ -61,10 +83,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
         try {
             const response = await fetchBeforeStartupFallback(event.request);
-            if (response.status >= 500) return (await caches.match("/static/offline.html")) || response;
+            if (response.status >= 500) return (await caches.match(SHELL_URL)) || response;
             return response;
         } catch {
-            return (await caches.match("/static/offline.html")) || Response.error();
+            return (await caches.match(SHELL_URL)) || Response.error();
         }
     })());
 });

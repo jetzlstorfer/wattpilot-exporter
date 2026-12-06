@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"html/template"
 	"log/slog"
@@ -31,24 +32,28 @@ type SessionPoint struct {
 
 // DashboardData is the template context for the main dashboard page.
 type DashboardData struct {
-	CheckFreshness   bool
-	DataUpdatedAt    string
-	DataUpdatedLabel string
-	DataFallback     bool
-	Date             string
-	FormattedDate    string
-	PrevMonth        string
-	NextMonth        string
-	IsCurrentMonth   bool
-	ChargingSessions int
-	LatestSession    string
-	IsCharging       bool
-	TotalEnergy      float64
-	TotalPrice       float64
-	TotalMargin      float64
-	Sessions         []SessionPoint
-	Forecast         forecast.DashboardForecast
-	Error            string
+	CheckFreshness   bool                       `json:"checkFreshness"`
+	OfflineShell     bool                       `json:"offlineShell"`
+	CacheScope       string                     `json:"cacheScope"`
+	DataUpdatedAt    string                     `json:"dataUpdatedAt"`
+	DataUpdatedLabel string                     `json:"dataUpdatedLabel"`
+	DataExpiresAt    string                     `json:"dataExpiresAt"`
+	RefreshState     string                     `json:"refreshState"`
+	DataFallback     bool                       `json:"dataFallback"`
+	Date             string                     `json:"date"`
+	FormattedDate    string                     `json:"formattedDate"`
+	PrevMonth        string                     `json:"prevMonth"`
+	NextMonth        string                     `json:"nextMonth"`
+	IsCurrentMonth   bool                       `json:"isCurrentMonth"`
+	ChargingSessions int                        `json:"chargingSessions"`
+	LatestSession    string                     `json:"latestSession"`
+	IsCharging       bool                       `json:"isCharging"`
+	TotalEnergy      float64                    `json:"totalEnergy"`
+	TotalPrice       float64                    `json:"totalPrice"`
+	TotalMargin      float64                    `json:"totalMargin"`
+	Sessions         []SessionPoint             `json:"sessions"`
+	Forecast         forecast.DashboardForecast `json:"forecast"`
+	Error            string                     `json:"error"`
 }
 
 func isActiveCharging(monthToCalculate string, latestSessionEnd time.Time, now time.Time, loc *time.Location) bool {
@@ -166,6 +171,8 @@ func calculateData(ctx context.Context, date string) (DashboardData, error) {
 		CheckFreshness:   true,
 		DataUpdatedAt:    snapshotTimestamp(parsedData.UpdatedAt),
 		DataUpdatedLabel: snapshotLabel(parsedData.UpdatedAt),
+		DataExpiresAt:    snapshotExpiry(parsedData.UpdatedAt),
+		RefreshState:     dataRefreshState(),
 		DataFallback:     wattpilot.DataCacheStatus().Err != nil,
 		Date:             monthToCalculate,
 		FormattedDate:    formattedDate,
@@ -188,6 +195,7 @@ func DashboardHandler(templateDir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		date := r.URL.Query().Get("date")
 		data, err := calculateData(r.Context(), date)
+		data.CacheScope = offlineCacheScope(r)
 		setDataCacheHeaders(w, data.DataUpdatedAt)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "mainHandler: error calculating data", "error", err)
@@ -198,15 +206,39 @@ func DashboardHandler(templateDir string) http.HandlerFunc {
 			data.Error = refreshErr
 		}
 
-		tmpl, err := template.ParseFiles(filepath.Join(templateDir, "template.html"))
-		if err != nil {
-			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			slog.ErrorContext(r.Context(), "mainHandler: template parse error", "error", err)
-			return
-		}
-		if err := tmpl.Execute(w, data); err != nil {
-			slog.ErrorContext(r.Context(), "mainHandler: template execute error", "error", err)
-		}
+		serveDashboard(w, r, templateDir, data)
+	}
+}
+
+// OfflineShellHandler renders the same dashboard without loading any account data.
+func OfflineShellHandler(templateDir string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		serveDashboard(w, r, templateDir, DashboardData{
+			OfflineShell: true, CheckFreshness: true, FormattedDate: "Monthly overview",
+		})
+	}
+}
+
+func serveDashboard(w http.ResponseWriter, r *http.Request, templateDir string, data DashboardData) {
+	tmpl, err := template.ParseFiles(filepath.Join(templateDir, "template.html"))
+	if err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		slog.ErrorContext(r.Context(), "dashboard: template parse error", "error", err)
+		return
+	}
+	var page bytes.Buffer
+	if err := tmpl.Execute(&page, data); err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		slog.ErrorContext(r.Context(), "dashboard: template execute error", "error", err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if data.OfflineShell {
+		w.Header().Set("X-Wattpilot-App-Shell", "1")
+	}
+	if _, err := w.Write(page.Bytes()); err != nil {
+		slog.ErrorContext(r.Context(), "dashboard: response write error", "error", err)
 	}
 }
 
@@ -249,16 +281,30 @@ func ServiceWorkerHandler(staticDir string) http.HandlerFunc {
 	}
 }
 
-// RefreshHandler handles GET /refresh.
+// RefreshHandler preserves navigation refreshes and supports in-place dashboard sync.
 func RefreshHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		w.Header().Set("Allow", "GET, POST")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	err := wattpilot.RefreshData(r.Context())
 	if err != nil {
 		slog.ErrorContext(r.Context(), "refreshHandler: failed to refresh data", "error", err)
+		if r.Method == http.MethodPost {
+			http.Error(w, "Unable to refresh charging data. Your saved data has been kept.", http.StatusBadGateway)
+			return
+		}
 		// Redirect back to the dashboard so the user still sees the cached data.
 		// The error message is surfaced via the ?error query parameter.
 		q := url.Values{}
 		q.Set("error", "Data could not be fetched from the API. Previous data is still displayed.")
 		http.Redirect(w, r, "/?"+q.Encode(), http.StatusSeeOther)
+		return
+	}
+	if r.Method == http.MethodPost {
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
