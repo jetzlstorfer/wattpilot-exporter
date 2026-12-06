@@ -18,8 +18,10 @@ A lightweight Go web application that fetches EV charging session data from [Fro
 - **Entra ID authentication** — Azure Easy Auth restricts access to your Azure AD tenant
 - **Custom domain support** — CNAME + managed TLS certificate configured in Bicep
 - **Live charging indicator** — dashboard status banner on the current month view that appears when charging seems active based on recent session updates
-- **Fresh charging data** — startup and expired snapshots are refreshed before serving; saved data remains available if refresh fails
+- **Installable offline dashboard** — the PWA shows the last locally saved month while offline or while the scale-to-zero web app starts, then syncs when connected
+- **Fresh charging data** — cached snapshots render immediately while stale data refreshes in the background; saved data remains available if refresh fails
 - **Data caching and backup fallback** — local filesystem or Azure Blob Storage provides persistence; monthly backups are stored as `data/*_backup.json`; use `/refresh` to force a refresh
+- **Daily Azure sync** — a scheduled Container Apps Job refreshes the shared Blob snapshot every day at 04:00 UTC
 - **OpenTelemetry observability** — automatic HTTP request traces, app-level spans, and structured logs
 - **Docker support** — multi-stage Docker build for minimal container images
 
@@ -82,11 +84,14 @@ so saving settings takes effect without refreshing charging data.
 - **Freshness:** the Settings page controls the charging data TTL (default 30 minutes)
   and forecast TTL (default 120 minutes). These control when requests trigger refreshes;
   they are not background polling schedules.
-- **Charging refresh:** the first request after startup attempts a live fetch, even if a
-  saved snapshot is within its TTL. Later requests wait for a refresh when the snapshot
-  expires; concurrent requests share that work instead of queueing duplicate API calls.
-  If fetching fails, the app serves saved data and displays a warning on the dashboard
-  and charts. Dashboard and charts pages
+- **Charging refresh:** requests serve a valid local or Blob snapshot immediately. If it
+  has passed the configured TTL, one shared background refresh starts; dashboard reads
+  don't wait for Wattpilot. If the main snapshot is missing or invalid, monthly backups
+  are tried, and a live fetch is required only when no usable snapshot exists. If
+  refreshing fails, the app keeps serving saved data and shows a warning. A daily
+  Container Apps Job also refreshes the shared Blob snapshot at 04:00 UTC. Open app
+  sessions check Blob modification time at most every 30 seconds so they can pick up
+  snapshots written by the job or another process. Dashboard and charts pages
   check `/data-status` every 30 seconds while visible (every second during a refresh)
   and reload automatically when a newer snapshot is available, preserving the URL and
   selected month. Returning to a tab checks immediately. These checks also trigger
@@ -94,10 +99,19 @@ so saving settings takes effect without refreshing charging data.
   Refresh failures are shown on the page while saved data stays visible and checks
   continue. Automatic checks require JavaScript;
   without it, reload the page to see updates.
-- **Cold cache:** if the live fetch fails, a new process reads persisted charging data;
-  missing or corrupt main data falls back to validated monthly backups. Forecasts retain
+- **Cold cache:** a new process reads persisted charging data first; missing or corrupt
+  main data falls back to validated monthly backups. It waits for Wattpilot only when
+  no usable snapshot exists. Forecasts retain
   a cached-first policy, with separate persisted files for each coordinate pair so location changes
-  cannot reuse another location's forecast.
+  cannot reuse another location's forecast. If no forecast is cached yet, the dashboard
+  displays without it while the first forecast fetch runs in the background.
+- **Offline app:** after the first successful online visit, the service worker caches a
+  small app shell and IndexedDB keeps dashboard snapshots by month on that device.
+  Opening the installed app can show a saved month while the Container App starts; it
+  then syncs the selected month in the background. Only months previously opened on
+  that device are available offline. The offline copy is cleared when signing out via
+  Easy Auth or with **Clear offline copy**; use that on shared devices. Clearing pauses
+  sync on that page until **Sync now** is selected or the dashboard is opened again.
 - **Failure safety:** failed fetches, invalid payloads, and failed main-cache writes
   preserve the previous in-memory and persisted snapshot. Automatic retries back off
   for one minute after failure. Errors are logged; stale data remains available.
@@ -110,7 +124,7 @@ so saving settings takes effect without refreshing charging data.
   cancel shared work, but server shutdown does.
 
 Run cache/handler regressions with `go test -race ./...`. The browser freshness
-script has dependency-free tests: `node --test tests/data-freshness.test.cjs`
+script and service worker have dependency-free tests: `node --test tests/*.test.cjs`
 (Node.js 18+; Node is not needed to run the application).
 
 Dashboard, charts, and Excel responses expose the rendered charging snapshot's
@@ -121,14 +135,22 @@ Data responses and freshness checks use `Cache-Control: no-store` so browser/pro
 caching cannot bypass the server's age check. Page timestamps identify the snapshot
 actually rendered, even if a background refresh finishes during rendering.
 
-The caches are process-local: a restart hydrates them from persistent storage, and
-out-of-process file/blob edits require a restart to be loaded reliably. Keep one
-replica until cross-replica refresh coordination and settings invalidation are added.
-Background refresh is best-effort on scale-to-zero hosting, not a durable scheduled
-job or a freshness guarantee. This optimization does not change Azure replica counts,
-resource allocation, or eliminate platform cold starts. Coordinate-specific forecast
-files replace the old unkeyed `forecast/open-meteo.json` cache; the first request for
-a location may need to fetch a new forecast.
+The application cache remains process-local; it checks for newer persisted charging
+snapshots during freshness checks, while settings and forecast caches are still
+process-local. Keep the web app at one replica until multi-replica settings/cache
+coordination is added. The scheduled job updates Azure Blob but cannot wake a closed
+browser; it also does not keep the web app warm or remove Azure's scale-to-zero startup
+time. The PWA shell is what lets a previously installed app show the device's last
+saved dashboard while that happens. Daily sync is a freshness baseline, not a
+guarantee that Wattpilot data is never more than a day old: TTL-based on-demand refresh
+continues when the web app is available. Coordinate-specific forecast files replace
+the old unkeyed `forecast/open-meteo.json` cache; the first request for a location
+fetches a new forecast in the background.
+
+Deploying the daily sync requires `azd provision` followed by `azd deploy`, including
+for existing environments. The `azure.yaml` post-deploy hook keeps the job on the
+same immutable image as the web app; CI does not provision the new resources.
+See [AZD-SETUP.md](AZD-SETUP.md) for rollout and manual job-execution commands.
 
 Example local collector setup:
 

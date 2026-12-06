@@ -3,6 +3,9 @@ package handlers
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -195,7 +198,11 @@ func TestDataRoutesReuseSnapshotAndExposeFreshness(t *testing.T) {
 				t.Fatal("cached charging energy is missing from page")
 			}
 			if test.name == "dashboard" || test.name == "charts" {
-				if !strings.Contains(recorder.Body.String(), `<meta id="data-freshness" data-updated-at="`+recorder.Header().Get("X-Wattpilot-Data-Updated-At")+`">`) ||
+				meta := `<meta id="data-freshness" data-updated-at="` + recorder.Header().Get("X-Wattpilot-Data-Updated-At") + `">`
+				if test.name == "dashboard" {
+					meta = `<meta id="data-freshness" data-updated-at="` + recorder.Header().Get("X-Wattpilot-Data-Updated-At") + `" data-month="`
+				}
+				if !strings.Contains(recorder.Body.String(), meta) ||
 					!strings.Contains(recorder.Body.String(), `/static/data-freshness.js`) {
 					t.Fatal("page does not track the rendered snapshot for automatic updates")
 				}
@@ -221,5 +228,50 @@ func TestInvalidDashboardDateDoesNotAutoReload(t *testing.T) {
 	}
 	if strings.Contains(page.Body.String(), `id="data-freshness"`) {
 		t.Fatal("invalid date page could enter a reload loop when charging data exists")
+	}
+}
+
+func TestOfflineSnapshotReturnsScopedNoStoreDashboardData(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WATTPILOT_DATA_DIR", dir)
+	t.Setenv("WATTPILOT_KEY", "")
+	path := filepath.Join(dir, "data.json")
+	if err := os.WriteFile(path, []byte(`{"columns":[],"data":[{"energy":12.5,"end":"01.06.2024 12:00:00"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	wattpilot.InitCache(ctx)
+	t.Cleanup(cancel)
+	request := httptest.NewRequest(http.MethodGet, "/offline-snapshot?date=2024-06", nil)
+	request.Header.Set("X-MS-CLIENT-PRINCIPAL-ID", "test-principal-id")
+	recorder := httptest.NewRecorder()
+	OfflineSnapshotHandler(recorder, request)
+	if recorder.Code != http.StatusOK || recorder.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("status=%d headers=%v body=%s", recorder.Code, recorder.Header(), recorder.Body.String())
+	}
+	var snapshot offlineSnapshot
+	if err := json.Unmarshal(recorder.Body.Bytes(), &snapshot); err != nil {
+		t.Fatalf("decode snapshot: %v", err)
+	}
+	sum := sha256.Sum256([]byte("test-principal-id"))
+	wantScope := hex.EncodeToString(sum[:])
+	if snapshot.CacheScope != wantScope || snapshot.Date != "2024-06" ||
+		snapshot.ChargingSessions != 1 || snapshot.TotalEnergy != 12.5 ||
+		len(snapshot.Sessions) != 1 || snapshot.Sessions[0].Energy != 12.5 {
+		t.Fatalf("offline snapshot = %+v", snapshot)
+	}
+	if strings.Contains(recorder.Body.String(), "test-principal-id") {
+		t.Fatal("snapshot exposed the raw authenticated principal")
+	}
+}
+
+func TestServiceWorkerCanControlWholeApp(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/service-worker.js", nil)
+	ServiceWorkerHandler(filepath.Join("..", "..", "static")).ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK || recorder.Header().Get("Service-Worker-Allowed") != "/" ||
+		!strings.Contains(recorder.Body.String(), "wattpilot-shell-v1") {
+		t.Fatalf("service worker response status=%d headers=%v", recorder.Code, recorder.Header())
 	}
 }

@@ -1,0 +1,109 @@
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const { test } = require('node:test');
+const { runInNewContext } = require('node:vm');
+
+const script = readFileSync(path.join(__dirname, '..', 'static', 'sw.js'), 'utf8');
+const origin = 'https://wattpilot.example';
+
+async function worker(fetchResponse = async () => { throw new Error('offline'); }) {
+    const listeners = {};
+    const saved = new Map();
+    const requests = [];
+    const timers = new Map();
+    let timerId = 0;
+    const cache = {
+        addAll: async (files) => files.forEach((file) => saved.set(file, new Response(`shell:${file}`))),
+        match: async (file) => saved.get(file)?.clone(),
+    };
+    runInNewContext(script, {
+        URL, Response,
+        self: {
+            location: { origin },
+            addEventListener: (name, handler) => { listeners[name] = handler; },
+            skipWaiting: async () => {},
+        },
+        caches: { open: async () => cache, match: cache.match },
+        fetch: async (request) => { requests.push(request); return fetchResponse(request); },
+        setTimeout: (fn, delay) => {
+            timers.set(++timerId, { fn, delay });
+            return timerId;
+        },
+        clearTimeout: (id) => timers.delete(id),
+    });
+    let installation;
+    listeners.install({ waitUntil: (promise) => { installation = promise; } });
+    await installation;
+    return {
+        saved, requests, timers,
+        request(pathname, { method = 'GET', mode = 'cors', requestOrigin = origin } = {}) {
+            let response;
+            listeners.fetch({
+                request: { url: `${requestOrigin}${pathname}`, method, mode },
+                respondWith: (promise) => { response = promise; },
+            });
+            return response;
+        },
+    };
+}
+
+test('the offline shell and all its precached assets work without an HTTP cache or network', async () => {
+    const sw = await worker();
+    for (const file of sw.saved.keys()) {
+        const response = await sw.request(file);
+        assert.ok(response, `${file} must be served by the service worker`);
+        assert.equal(await response.text(), `shell:${file}`);
+    }
+    assert.equal(sw.requests.length, 0);
+});
+
+test('a responsive dashboard stays on the network and cancels the startup timer', async () => {
+    const sw = await worker(async () => new Response('live dashboard'));
+    const response = await sw.request('/?date=2026-12', { mode: 'navigate' });
+    assert.equal(await response.text(), 'live dashboard');
+    assert.equal(sw.timers.size, 0);
+});
+
+test('a slow dashboard falls back after 1.5 seconds without waiting for the server', async () => {
+    let finishFetch;
+    const sw = await worker(() => new Promise((resolve) => { finishFetch = resolve; }));
+    const response = sw.request('/', { mode: 'navigate' });
+    assert.equal(sw.timers.size, 1);
+    const timer = [...sw.timers.values()][0];
+    assert.equal(timer.delay, 1500);
+    timer.fn();
+    assert.equal(await (await response).text(), 'shell:/static/offline.html');
+    finishFetch(new Response('late dashboard'));
+    await new Promise(setImmediate);
+    assert.equal(sw.timers.size, 0);
+});
+
+test('offline and server failures use the shell, but authentication failures are not hidden', async () => {
+    for (const status of [0, 500, 503, 401, 403]) {
+        const sw = await worker(async () => {
+            if (status === 0) throw new Error('offline');
+            return new Response('server response', { status });
+        });
+        const response = await sw.request('/', { mode: 'navigate' });
+        assert.equal(await response.text(), status === 0 || status >= 500
+            ? 'shell:/static/offline.html'
+            : 'server response');
+        assert.equal(sw.timers.size, 0);
+    }
+});
+
+test('private data endpoints, other pages, writes, and external origins are never served from the shell cache', async () => {
+    const sw = await worker();
+    for (const [pathname, options] of [
+        ['/offline-snapshot?date=2026-12', {}],
+        ['/data-status', {}],
+        ['/settings', { mode: 'navigate' }],
+        ['/download', { mode: 'navigate' }],
+        ['/', { method: 'POST', mode: 'navigate' }],
+        ['/static/offline.js', { requestOrigin: 'https://other.example' }],
+    ]) {
+        assert.equal(sw.request(pathname, options), undefined);
+    }
+    assert.equal(sw.requests.length, 0);
+});

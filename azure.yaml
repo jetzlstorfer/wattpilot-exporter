@@ -4,6 +4,43 @@ name: wattpilot-exporter
 metadata:
   template: wattpilot-exporter
 
+hooks:
+  postdeploy:
+    posix:
+      shell: sh
+      run: |
+        set -eu
+        resource_group="${AZURE_RESOURCE_GROUP:-rg-${AZURE_ENV_NAME:?AZURE_ENV_NAME is required}}"
+        app_name="${AZURE_CONTAINER_APP_NAME:-wattpilot}"
+        job_name="${AZURE_SYNC_JOB_NAME:-wattpilot-daily-sync}"
+        image="$(az containerapp show --resource-group "$resource_group" --name "$app_name" --query 'properties.template.containers[0].image' --output tsv)"
+        if [ -z "$image" ]; then
+          echo "Unable to determine the deployed Wattpilot image." >&2
+          exit 1
+        fi
+        echo "Updating $job_name to the web app image. The job must exist; run azd provision first."
+        az containerapp job update --resource-group "$resource_group" --name "$job_name" --image "$image" --only-show-errors --output none
+        azd env set CONTAINER_IMAGE "$image"
+    windows:
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $resourceGroup = $env:AZURE_RESOURCE_GROUP
+        if (-not $resourceGroup) {
+          if (-not $env:AZURE_ENV_NAME) { throw 'AZURE_ENV_NAME is required' }
+          $resourceGroup = "rg-$env:AZURE_ENV_NAME"
+        }
+        $appName = if ($env:AZURE_CONTAINER_APP_NAME) { $env:AZURE_CONTAINER_APP_NAME } else { 'wattpilot' }
+        $jobName = if ($env:AZURE_SYNC_JOB_NAME) { $env:AZURE_SYNC_JOB_NAME } else { 'wattpilot-daily-sync' }
+        $image = az containerapp show --resource-group $resourceGroup --name $appName --query 'properties.template.containers[0].image' --output tsv
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        if (-not $image) { throw 'Unable to determine the deployed Wattpilot image.' }
+        Write-Host "Updating $jobName to the web app image. The job must exist; run azd provision first."
+        az containerapp job update --resource-group $resourceGroup --name $jobName --image $image --only-show-errors --output none
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        azd env set CONTAINER_IMAGE $image
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 services:
   wattpilot:
     host: containerapp

@@ -24,9 +24,9 @@ var tracer = otel.Tracer("github.com/jetzlstorfer/wattpilot-exporter/internal/ha
 
 // SessionPoint represents a single charging session for dashboard display.
 type SessionPoint struct {
-	EndTime string
-	Energy  float64
-	Price   float64
+	EndTime string  `json:"endTime"`
+	Energy  float64 `json:"energy"`
+	Price   float64 `json:"price"`
 }
 
 // DashboardData is the template context for the main dashboard page.
@@ -238,6 +238,14 @@ func FaviconSVGHandler(staticDir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/svg+xml")
 		http.ServeFile(w, r, filepath.Join(staticDir, "favicon.svg"))
+	}
+}
+
+// ServiceWorkerHandler lets the app scope its service worker to the whole site.
+func ServiceWorkerHandler(staticDir string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Service-Worker-Allowed", "/")
+		http.ServeFile(w, r, filepath.Join(staticDir, "sw.js"))
 	}
 }
 
