@@ -86,6 +86,25 @@ func (c *Cache[T]) Refresh(ctx context.Context) (Value[T], error) {
 	return wait(ctx, c.startRefresh(true, 0))
 }
 
+// ReplaceIfNewer publishes a persisted snapshot when it is newer than the
+// process-local value. It never replaces a value while cache work is in flight.
+func (c *Cache[T]) ReplaceIfNewer(value Value[T]) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.loading != nil || c.refreshing != nil {
+		return false
+	}
+	if c.value != nil && !value.UpdatedAt.After(c.value.UpdatedAt) {
+		return false
+	}
+	c.value = &value
+	c.loadErr = nil
+	c.loadRetryAt = time.Time{}
+	c.refreshErr = nil
+	c.retryAt = time.Time{}
+	return true
+}
+
 func (c *Cache[T]) startRefresh(force bool, ttl time.Duration) *operation[T] {
 	c.mu.Lock()
 	defer c.mu.Unlock()

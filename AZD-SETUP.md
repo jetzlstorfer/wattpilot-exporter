@@ -97,10 +97,11 @@ This creates the following resources in Azure:
   - System-assigned **Managed Identity** for Azure Blob Storage access
   - External ingress on port 8080 (publicly accessible)
   - Resource limits: 0.5 vCPU, 1Gi memory; scales between zero and one replica
+- **Container Apps Job** (`wattpilot-daily-sync`) — runs the same image with the Wattpilot key and Blob access to publish a validated charging snapshot and monthly backups daily at 04:00 UTC.
 
 Provisioning typically takes 2-3 minutes.
 
-> **Important for first-time setup:** The initial provision uses a bootstrap container image. After provisioning completes, you must run `azd deploy` to build and deploy your actual application code.
+> **Required for existing environments too:** Run `azd provision` once to create the sync job and its Blob permissions before deploying this change. Provisioning uses `CONTAINER_IMAGE` (or the bootstrap image when unset). After provisioning completes, run `azd deploy`; its post-deploy hook updates the job to the web app's newly built image. The job cannot run the sync command until that image is deployed.
 
 ## Step 4: Deploy the application
 
@@ -112,13 +113,18 @@ azd deploy
 ```
 
 This:
-1. Builds the Docker image using the `Dockerfile` in `src/`
+1. Builds the Docker image using the repository-root `Dockerfile`, including both the web and sync executables
 2. Tags it with a unique identifier (format: `<env-name>-azd-deploy-<timestamp>`)
 3. Pushes it to Docker Hub as `jetzlstorfer/wattpilot-export:<unique-tag>`
 4. Updates the Container App to use the new image
 5. Automatically restarts the container with the new image
+6. Runs the cross-platform `azure.yaml` post-deploy hook to update `wattpilot-daily-sync` to that same image and save `CONTAINER_IMAGE` for later provisioning
 
 Each deployment creates a new immutable image tag on Docker Hub, allowing easy rollback if needed.
+The hook requires Azure CLI access to read the app and update the job. It fails the
+deployment if the job has not been provisioned or its image cannot be updated,
+rather than leaving scheduled refreshes on an old image. CI still deploys only;
+provision the new infrastructure separately before the first merge/deployment.
 
 Deployment typically takes 1-2 minutes.
 
@@ -136,6 +142,16 @@ azd deploy     # Build, push, and deploy your application code
 ```bash
 azd deploy     # Just redeploy with new code changes
 ```
+
+To trigger the provisioned job without waiting for 04:00 UTC:
+
+```bash
+az containerapp job start --name wattpilot-daily-sync --resource-group rg-<environment-name>
+az containerapp job execution list --name wattpilot-daily-sync --resource-group rg-<environment-name> --output table
+```
+
+The job updates the shared Blob snapshot, not browser storage. A previously installed
+PWA keeps displaying its device-local copy until it reconnects and syncs.
 
 **Full provisioning (if infrastructure already exists):**
 

@@ -130,6 +130,25 @@ module containerApp 'modules/container-app.bicep' = {
   }
 }
 
+// Daily scheduled fetch using the same image, managed identities, and Blob data as the web app.
+module syncJob 'modules/sync-job.bicep' = {
+  name: 'daily-sync-job'
+  scope: rg
+  params: {
+    name: 'wattpilot-daily-sync'
+    location: location
+    tags: tags
+    containerAppsEnvironmentId: containerAppsEnv.outputs.id
+    containerImage: containerImage
+    keyVaultSecretUri: keyVault.outputs.secretUri
+    keyVaultIdentityResourceId: keyVaultIdentity.outputs.id
+    storageAccountName: storageAccount.outputs.name
+    storageEndpoint: storageAccount.outputs.blobEndpoint
+    dockerUsername: dockerUsername
+    dockerPassword: dockerPassword
+  }
+}
+
 // Storage Account for persisting charging data
 module storageAccount 'modules/storage-account.bicep' = {
   name: 'storage-account'
@@ -171,8 +190,28 @@ module blobStorageAccess 'modules/blob-storage-access.bicep' = {
   }
 }
 
+// Allow the scheduled job to publish the shared charging snapshot and backups.
+module syncJobStorageAccess 'modules/storage-account-access.bicep' = {
+  name: 'sync-job-storage-access'
+  scope: rg
+  params: {
+    storageAccountName: storageAccount.outputs.name
+    principalId: syncJob.outputs.identityPrincipalId
+  }
+}
+
+module syncJobSettingsStorageAccess 'modules/blob-storage-access.bicep' = {
+  name: 'sync-job-settings-storage-access'
+  scope: rg
+  params: {
+    storageAccountName: blobStorage.outputs.name
+    principalId: syncJob.outputs.identityPrincipalId
+  }
+}
+
 output AZURE_RESOURCE_GROUP string = rg.name
 output AZURE_CONTAINER_APP_NAME string = containerApp.outputs.name
 output AZURE_CONTAINER_APP_FQDN string = containerApp.outputs.fqdn
 output AZURE_KEY_VAULT_NAME string = keyVault.outputs.name
 output AZURE_STORAGE_ACCOUNT_NAME string = storageAccount.outputs.name
+output AZURE_SYNC_JOB_NAME string = 'wattpilot-daily-sync'

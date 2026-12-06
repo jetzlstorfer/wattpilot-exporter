@@ -191,10 +191,11 @@ func TestInvalidMonthsDoNotAllocateBackupCaches(t *testing.T) {
 	}
 }
 
-func TestColdStartWaitsForFreshData(t *testing.T) {
+func TestColdStartServesSavedDataWhileRefreshRuns(t *testing.T) {
 	for _, backup := range []bool{false, true} {
 		t.Run(map[bool]string{false: "main", true: "backup"}[backup], func(t *testing.T) {
 			store := testStore()
+			store.modified = time.Now().Add(-24 * time.Hour)
 			if backup {
 				delete(store.files, dataFilePath(JSONFileName))
 				store.files[getMonthlyBackupFilename("2024-06")] = []byte(cachedJSON)
@@ -221,12 +222,19 @@ func TestColdStartWaitsForFreshData(t *testing.T) {
 			}()
 			await(t, started)
 			select {
-			case <-results:
-				t.Fatal("returned saved data before the live fetch completed")
-			default:
+			case got := <-results:
+				if err := <-errs; err != nil || len(got.Data) != 1 || got.Data[0].Energy != 1 {
+					t.Fatalf("cached data = %+v, %v", got, err)
+				}
+			case <-time.After(time.Second):
+				t.Fatal("request waited for the live fetch instead of serving cached data")
 			}
 			close(release)
-			got, err := <-results, <-errs
+			awaitStatus(t, func() bool {
+				status := cache.main.Status()
+				return !status.Refreshing && status.Err == nil
+			})
+			got, err := GetStatsForMonth(context.Background(), "2024-06")
 			if err != nil || got.Data[0].Energy != 9 || calls.Load() != 1 {
 				t.Fatalf("refreshed data = %+v, %v, calls=%d", got, err, calls.Load())
 			}
@@ -246,11 +254,12 @@ func TestColdStartFailureFallsBack(t *testing.T) {
 	for _, backup := range []bool{false, true} {
 		t.Run(map[bool]string{false: "main", true: "backup"}[backup], func(t *testing.T) {
 			store := testStore()
+			store.modified = time.Now().Add(-24 * time.Hour)
 			if backup {
 				delete(store.files, dataFilePath(JSONFileName))
 				store.files[getMonthlyBackupFilename("2024-06")] = []byte(cachedJSON)
 			}
-			useDataCache(t, store)
+			cache := useDataCache(t, store)
 			var calls atomic.Int32
 			useAPI(t, func(*http.Request) (*http.Response, error) {
 				calls.Add(1)
@@ -261,10 +270,11 @@ func TestColdStartFailureFallsBack(t *testing.T) {
 				if err != nil || len(got.Data) != 1 || got.Data[0].Energy != 1 {
 					t.Fatalf("fallback = %+v, %v", got, err)
 				}
-				if DataCacheStatus().Err == nil {
-					t.Fatal("fallback did not report failure")
-				}
 			}
+			awaitStatus(t, func() bool {
+				status := cache.main.Status()
+				return calls.Load() == 1 && !status.Refreshing && status.Err != nil
+			})
 			if calls.Load() != 1 {
 				t.Fatalf("failed refresh not backed off: calls=%d", calls.Load())
 			}
@@ -272,7 +282,7 @@ func TestColdStartFailureFallsBack(t *testing.T) {
 	}
 }
 
-func TestExpiredSnapshotWaitsForRefresh(t *testing.T) {
+func TestExpiredSnapshotServesStaleDataWhileRefreshRuns(t *testing.T) {
 	store := testStore()
 	store.modified = time.Now().Add(-24 * time.Hour)
 	cache := useDataCache(t, store)
@@ -292,13 +302,54 @@ func TestExpiredSnapshotWaitsForRefresh(t *testing.T) {
 	}()
 	await(t, started)
 	select {
-	case <-results:
-		t.Fatal("returned expired data before refresh completed")
-	default:
+	case got := <-results:
+		if len(got.Data) != 1 || got.Data[0].Energy != 1 {
+			t.Fatalf("stale data = %+v", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("request waited for the refresh instead of serving stale data")
 	}
 	close(release)
-	if got := <-results; len(got.Data) != 1 || got.Data[0].Energy != 9 {
-		t.Fatalf("expected refreshed data, got %+v", got)
+	awaitStatus(t, func() bool {
+		status := cache.main.Status()
+		return !status.Refreshing && status.Err == nil
+	})
+	if got, err := GetStatsForMonth(context.Background(), "2024-06"); err != nil || len(got.Data) != 1 || got.Data[0].Energy != 9 {
+		t.Fatalf("expected refreshed data, got %+v, %v", got, err)
+	}
+}
+
+func awaitStatus(t *testing.T, ready func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if ready() {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("timed out waiting for cache status")
+}
+
+func TestExternalSnapshotReplacesProcessCache(t *testing.T) {
+	store := testStore()
+	cache := useDataCache(t, store)
+	if _, err := GetStatsForMonth(context.Background(), "2024-06"); err != nil {
+		t.Fatal(err)
+	}
+	store.mu.Lock()
+	store.files[dataFilePath(JSONFileName)] = []byte(refreshedJSON)
+	store.modified = time.Now().Add(time.Second)
+	modified := store.modified
+	store.mu.Unlock()
+	cache.storeCheckAt = time.Time{}
+	status := CheckDataFreshness(context.Background())
+	if !status.UpdatedAt.Equal(modified) {
+		t.Fatalf("status timestamp = %v, want persisted snapshot %v", status.UpdatedAt, modified)
+	}
+	got, err := GetStatsForMonth(context.Background(), "2024-06")
+	if err != nil || len(got.Data) != 1 || got.Data[0].Energy != 9 {
+		t.Fatalf("reloaded data = %+v, %v", got, err)
 	}
 }
 
@@ -317,9 +368,6 @@ func TestFreshnessChecksRespectTTL(t *testing.T) {
 			store := testStore()
 			store.modified = time.Now().Add(-test.age)
 			cache := useDataCache(t, store)
-			if err := cache.start(context.Background()); err != nil {
-				t.Fatal(err)
-			}
 			started, release := make(chan struct{}), make(chan struct{})
 			var calls atomic.Int32
 			if test.key {
@@ -359,7 +407,7 @@ func TestFreshnessChecksRespectTTL(t *testing.T) {
 			}
 			store.mu.Lock()
 			defer store.mu.Unlock()
-			if store.reads[dataFilePath(JSONFileName)] != 1 || store.stats != 1 {
+			if store.reads[dataFilePath(JSONFileName)] != 1 || store.stats != 2 {
 				t.Fatalf("status checks repeated storage reads: reads=%v, stats=%d", store.reads, store.stats)
 			}
 		})

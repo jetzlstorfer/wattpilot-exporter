@@ -91,7 +91,8 @@ func loadForecastPayload(ctx context.Context, lat, lon float64) ([]byte, time.Ti
 	value, err := cache.Get(ctx)
 	ttl := time.Duration(settings.GetForecastTTLMinutes()) * time.Minute
 	if err != nil && ctx.Err() == nil {
-		value, err = cache.RefreshIfStale(ctx, ttl)
+		cache.Revalidate(0)
+		return nil, time.Time{}, err
 	}
 	if err != nil {
 		return nil, time.Time{}, err
