@@ -221,7 +221,7 @@ func OfflineShellHandler(templateDir string) http.HandlerFunc {
 }
 
 func serveDashboard(w http.ResponseWriter, r *http.Request, templateDir string, data DashboardData) {
-	tmpl, err := template.ParseFiles(filepath.Join(templateDir, "template.html"))
+	tmpl, err := parsePageTemplate(templateDir, "template.html")
 	if err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		slog.ErrorContext(r.Context(), "dashboard: template parse error", "error", err)
@@ -242,10 +242,14 @@ func serveDashboard(w http.ResponseWriter, r *http.Request, templateDir string, 
 	}
 }
 
+func parsePageTemplate(templateDir, name string) (*template.Template, error) {
+	return template.ParseFiles(filepath.Join(templateDir, name), filepath.Join(templateDir, "app-shell.html"))
+}
+
 // InfoHandler handles GET /info.
 func InfoHandler(templateDir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		tmpl, err := template.ParseFiles(filepath.Join(templateDir, "info.html"))
+		tmpl, err := parsePageTemplate(templateDir, "info.html")
 		if err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			slog.ErrorContext(r.Context(), "infoHandler: template parse error", "error", err)

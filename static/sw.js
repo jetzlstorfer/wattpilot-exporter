@@ -1,15 +1,19 @@
-const CACHE_NAME = "wattpilot-shell-v2";
+const CACHE_NAME = "wattpilot-shell-v3";
 const OFFLINE_DB = "wattpilot-offline-v1";
 const SHELL_URL = "/offline-shell";
 const SHELL_FILES = [
     SHELL_URL,
     "/static/tailwind.css",
-    "/static/dashboard.css",
-    "/static/dashboard.js",
-    "/static/dashboard-charts.js",
+    "/static/app-v3/dashboard.css",
+    "/static/app-v3/app-shell.js",
+    "/static/app-icons.svg",
+    "/static/app-v3/offline-storage.js",
+    "/static/app-v3/dashboard.js",
+    "/static/app-v3/dashboard-charts.js",
+    "/static/app-v3/data-freshness.js",
     "/static/chart.min.js",
-    "/static/theme.js",
-    "/static/sync-status.js",
+    "/static/app-v3/theme.js",
+    "/static/app-v3/sync-status.js",
     "/static/sync-icons.svg",
     "/static/pwa-register.js",
     "/static/manifest.json",

@@ -2,17 +2,16 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
     <title>Wattpilot Dashboard</title>
     {{ if .CheckFreshness }}
     <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}" data-month="{{ .Date }}">
     {{ end }}
     <script src="/static/chart.min.js" defer></script>
-    <script src="/static/theme.js" defer></script>
-    <script src="/static/sync-status.js" defer></script>
-    <script src="/static/dashboard-charts.js" defer></script>
-    <script src="/static/dashboard.js" defer></script>
+    {{ template "app-assets" }}
+    <script src="/static/app-v3/dashboard-charts.js" defer></script>
+    <script src="/static/app-v3/dashboard.js" defer></script>
     <script src="/static/pwa-register.js" defer></script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
@@ -23,7 +22,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v3/dashboard.css">
     <script>
         (function () {
             const stored = localStorage.getItem('theme');
@@ -36,46 +35,9 @@
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
-    <!-- Navigation -->
-    <nav class="sticky top-0 z-50 bg-gray-950/80 backdrop-blur-xl border-b border-white/5 px-6 py-4">
-        <div class="max-w-6xl mx-auto flex items-center justify-between">
-            <a href="/" class="flex items-center gap-3 group">
-                <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-lg shadow-lg group-hover:bg-blue-500 transition-colors">⚡</div>
-                <span class="text-lg font-bold text-white tracking-tight">Wattpilot</span>
-            </a>
-            <div class="flex items-center gap-1" style="position: relative;">
-                <div class="nav-links" id="navLinks">
-                    <a href="/" class="px-4 py-2 rounded-xl text-sm font-medium bg-white/10 text-white">Dashboard</a>
-                    <a href="/charts" data-online-only class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Charts</a>
-                    <a href="/settings" data-online-only class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Settings</a>
-                    <a href="/info" data-online-only class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Info</a>
-                    <button id="themeToggle" type="button" class="px-3 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all" aria-label="Toggle theme">🌙</button>
-                </div>
-                <button id="hamburger" type="button" class="hamburger px-3 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="navLinks">☰</button>
-            </div>
-        </div>
-    </nav>
+    {{ template "app-header" }}
 
-    <main class="max-w-6xl mx-auto px-6 py-10">
-
-        <section id="sync-panel" class="sync-panel" data-state="needs-sync" aria-label="Data synchronization">
-            <div class="sync-summary">
-                <svg class="sync-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                    <use href="/static/sync-icons.svg#cloud"></use>
-                    <use id="sync-glyph" href="/static/sync-icons.svg#pending"></use>
-                </svg>
-                <div>
-                    <p id="sync-status" class="sync-title" role="status" aria-live="polite" aria-atomic="true">Checking freshness</p>
-                    <p id="sync-detail" class="sync-detail">Opening your saved dashboard.</p>
-                    <p id="sync-updated" class="sync-updated"></p>
-                </div>
-            </div>
-            <div class="sync-actions">
-                <span id="connection-status" class="connection-status">Connecting</span>
-                <button id="sync-now" type="button" class="sync-button">Sync now</button>
-            </div>
-        </section>
-        <p id="device-notice" class="device-notice" role="status" hidden></p>
+    <main class="app-main max-w-6xl mx-auto px-6 py-10">
 
         <div id="dashboard-content">
         {{ block "dashboard-content" . }}
@@ -86,22 +48,23 @@
         {{ end }}{{ end }}
 
         <!-- Page header + month navigation -->
-        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-10">
+        <div class="dashboard-heading flex justify-between gap-4 mb-10">
             <div>
                 <h1 id="month-title" class="text-4xl font-extrabold text-white tracking-tight">{{ .FormattedDate }}</h1>
             </div>
             <div class="month-navigation">
-                <a id="prev-month" data-month="{{ .PrevMonth }}" href="?date={{ .PrevMonth }}" class="month-step" {{ if not .PrevMonth }}hidden{{ end }}>
-                    ← {{ .PrevMonth }}
+                <a id="prev-month" data-month="{{ .PrevMonth }}" href="?date={{ .PrevMonth }}" class="month-step" aria-label="Previous month: {{ .PrevMonth }}" {{ if not .PrevMonth }}hidden{{ end }}>
+                    &lsaquo;
                 </a>
                 <select id="month-select" class="month-select" aria-label="Choose a month">
                     <option value="{{ .Date }}">{{ .FormattedDate }}</option>
                 </select>
-                <a id="next-month" data-month="{{ .NextMonth }}" href="?date={{ .NextMonth }}" class="month-step" {{ if not .NextMonth }}hidden{{ end }}>
-                    {{ .NextMonth }} →
+                <a id="next-month" data-month="{{ .NextMonth }}" href="?date={{ .NextMonth }}" class="month-step" aria-label="Next month: {{ .NextMonth }}" {{ if not .NextMonth }}hidden{{ end }}>
+                    &rsaquo;
                 </a>
-                <a id="download-month" data-online-only href="/download?date={{ .Date }}" class="excel-button" title="Download monthly report as Excel">
-                    ⬇ Excel
+                <a id="download-month" data-online-only href="/download?date={{ .Date }}" class="excel-button" aria-label="Download {{ .FormattedDate }} as Excel" title="Download monthly report as Excel">
+                    <svg class="download-icon" width="22" height="22" aria-hidden="true"><use href="/static/app-icons.svg#download"></use></svg>
+                    <span class="download-label">Excel</span>
                 </a>
             </div>
         </div>
@@ -313,14 +276,7 @@
 
     </main>
 
-    <footer class="max-w-6xl mx-auto px-6 pb-10 pt-4 flex items-center justify-between text-xs text-gray-600">
-        <span>Wattpilot Dashboard</span>
-        <div class="flex gap-4">
-            <button id="clear-data" type="button" class="hover:text-gray-400 transition-colors">Clear offline copy</button>
-            <a href="/charts" data-online-only class="hover:text-gray-400 transition-colors">Full charts</a>
-            <a href="/info" data-online-only class="hover:text-gray-400 transition-colors">About</a>
-        </div>
-    </footer>
+    {{ template "app-navigation" "dashboard" }}
 
     <script id="dashboard-data" type="application/json">{{ . }}</script>
     <noscript><p class="max-w-6xl mx-auto px-6 pb-10">Automatic sync and offline viewing need JavaScript. <a href="/refresh">Refresh data</a>.</p></noscript>

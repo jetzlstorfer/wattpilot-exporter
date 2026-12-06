@@ -1,10 +1,8 @@
 package handlers
 
 import (
-	"html/template"
 	"log/slog"
 	"net/http"
-	"path/filepath"
 
 	"github.com/jetzlstorfer/wattpilot-exporter/internal/wattpilot"
 )
@@ -49,7 +47,7 @@ func ChartHandler(templateDir string) http.HandlerFunc {
 		if err != nil {
 			// Log the error but still render the page with a message
 			slog.ErrorContext(ctx, "chartHandler: failed to get stats", "error", err)
-			tmpl, tmplErr := template.ParseFiles(filepath.Join(templateDir, "charts.html"))
+			tmpl, tmplErr := parsePageTemplate(templateDir, "charts.html")
 			if tmplErr != nil {
 				slog.ErrorContext(ctx, "chartHandler: template parse error in error path", "error", tmplErr)
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
@@ -86,7 +84,7 @@ func ChartHandler(templateDir string) http.HandlerFunc {
 			})
 		}
 
-		tmpl, err := template.ParseFiles(filepath.Join(templateDir, "charts.html"))
+		tmpl, err := parsePageTemplate(templateDir, "charts.html")
 		if err != nil {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			slog.ErrorContext(ctx, "chartHandler: template parse error", "error", err)

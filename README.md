@@ -25,8 +25,10 @@ A lightweight Go web application that fetches EV charging session data from [Fro
 - **OpenTelemetry observability** — automatic HTTP request traces, app-level spans, and structured logs
 - **Docker support** — multi-stage Docker build for minimal container images
 
-![Dashboard Screenshot](./assets/screenshot-dashboard.png)
-![Settings Screenshot](./assets/screenshot-settings.png)
+Screenshots use synthetic preview data.
+
+![Dashboard Screenshot](./assets/mobile-nav-desktop.png)
+![Mobile Settings Screenshot](./assets/mobile-nav-settings.png)
 
 
 ## Prerequisites
@@ -95,6 +97,9 @@ so saving settings takes effect without refreshing charging data.
   `/offline-snapshot` every 30 seconds while visible (every second during an upstream
   refresh), updates in place, and saves the selected month without reloading the page.
   Charts use `/data-status` on the same intervals and reload when newer data arrives.
+  Settings and Info use it for their cloud menus without reloading or discarding form edits.
+  UI scripts and styles use the `/static/app-v3/` namespace so an older installed
+  service worker cannot supply incompatible cached assets during an app upgrade.
   Returning to a tab checks immediately. These checks also trigger
   TTL-based refreshes for pages left open; they do not force a fetch before the TTL.
   Refresh failures are shown on the page while saved data stays visible and checks
@@ -106,6 +111,11 @@ so saving settings takes effect without refreshing charging data.
   a cached-first policy, with separate persisted files for each coordinate pair so location changes
   cannot reuse another location's forecast. If no forecast is cached yet, the dashboard
   displays without it while the first forecast fetch runs in the background.
+- **Mobile-first navigation:** a shared header and fixed bottom bar keep Dashboard,
+  Charts, Settings, and Info one tap away. The cloud button opens a Splitty-style
+  sync menu with connection status, the data timestamp, **Sync now**, **Clear offline
+  copy**, and sync settings. The menu supports Escape and outside-tap dismissal;
+  the layout includes safe-area padding and touch-sized controls.
 - **Offline app:** online and offline views use the same `templates/template.html`,
   styles, charts, and theme preference. The identity-free `/offline-shell` contains
   no charging or account data; only that shell and its static assets enter CacheStorage.
@@ -117,7 +127,7 @@ so saving settings takes effect without refreshing charging data.
   unknown freshness until checked online. Full charts, settings, and downloads need
   a connection; the dashboard's own charts remain available offline. The offline copy is cleared when signing out via
   Easy Auth or with **Clear offline copy**; use that on shared devices. Clearing pauses
-  sync on that page until **Sync now** is selected or the dashboard is opened again.
+  dashboard saving on that page until **Sync now** is selected or the dashboard is opened again.
 - **Sync indicators:** the cloud icons in `static/sync-icons.svg` are copied from
   Splitty's `src/SyncIcon.tsx`. A check means **Up to date**: the server has been
   checked and the snapshot is still inside the configured charging-data TTL.

@@ -14,11 +14,12 @@ function response(version = oldVersion, state = 'idle', status = 204) {
         headers: new Map([
             ['X-Wattpilot-Data-Updated-At', version],
             ['X-Wattpilot-Refresh-Status', state],
+            ['X-Wattpilot-Data-Expires-At', '2026-10-28T12:30:00Z'],
         ]),
     };
 }
 
-async function browser(responses, { renderedAt = oldVersion, hidden = false, element = true } = {}) {
+async function browser(responses, { renderedAt = oldVersion, hidden = false, element = true, shell = false } = {}) {
     const snapshot = { dataset: { updatedAt: renderedAt } };
     const warning = { hidden: true };
     Object.defineProperty(snapshot, 'textContent', {
@@ -28,16 +29,21 @@ async function browser(responses, { renderedAt = oldVersion, hidden = false, ele
     const timers = new Map();
     const requests = [];
     const warnings = [];
+    const syncUpdates = [];
+    const navigator = { onLine: true };
     let timerId = 0;
     let reloads = 0;
     const document = {
         hidden,
-        getElementById: (id) => !element ? null : id === 'data-freshness' ? snapshot : warning,
+        getElementById: (id) => id === 'sync-now'
+            ? { addEventListener: (_event, fn) => { listeners.sync = fn; } }
+            : !element ? null : id === 'data-freshness' ? snapshot : warning,
         addEventListener: (event, fn) => { listeners[event] = fn; },
     };
     runInNewContext(script, {
-        document,
+        document, navigator,
         window: {
+            WattpilotShell: shell ? { updateSync: (update) => syncUpdates.push(update) } : undefined,
             location: { reload: () => { reloads++; } },
             addEventListener: (event, fn) => { listeners[event] = fn; },
         },
@@ -59,7 +65,7 @@ async function browser(responses, { renderedAt = oldVersion, hidden = false, ele
     const flush = () => new Promise(setImmediate);
     await flush();
     return {
-        document, requests, warnings, listeners, warning,
+        document, navigator, requests, warnings, listeners, warning, syncUpdates,
         get reloads() { return reloads; },
         get delay() { return [...timers.values()][0]?.delay; },
         async tick() {
@@ -156,4 +162,50 @@ test('pages without snapshot metadata do not poll', async () => {
     const page = await browser([], { element: false });
     assert.equal(page.requests.length, 0);
     assert.equal(page.delay, undefined);
+});
+
+test('the cloud menu checks freshness without reloading settings or info', async () => {
+    const page = await browser([response(), response(newVersion)], { element: false, shell: true });
+    await page.tick();
+    assert.equal(page.reloads, 0);
+    assert.equal(page.requests.length, 2);
+    const latest = page.syncUpdates.filter((update) => update.snapshot).at(-1);
+    assert.equal(latest.snapshot.dataUpdatedAt, newVersion);
+    assert.equal(latest.snapshot.dataExpiresAt, '2026-10-28T12:30:00Z');
+    assert.equal(latest.verified, true);
+});
+
+test('manual cloud sync posts a refresh and preserves an unsaved settings page', async () => {
+    const page = await browser([response(), response(), response(newVersion)], { element: false, shell: true });
+    await page.event('sync');
+    assert.equal(page.requests[1].url, '/refresh');
+    assert.equal(page.requests[1].options.method, 'POST');
+    assert.equal(page.requests[2].url, '/data-status');
+    assert.equal(page.reloads, 0);
+    assert.equal(page.syncUpdates.filter((update) => update.snapshot).at(-1).snapshot.dataUpdatedAt, newVersion);
+    assert.equal(page.syncUpdates.at(-1).busy, false);
+});
+
+test('failed manual sync reports the error without replacing the last status snapshot', async () => {
+    const page = await browser([response(), response(null, null, 502)], { element: false, shell: true });
+    await page.event('sync');
+    assert.equal(page.requests.length, 2);
+    assert.equal(page.reloads, 0);
+    assert.equal(page.syncUpdates.filter((update) => update.snapshot).length, 1);
+    const failure = page.syncUpdates.find((update) => update.refreshState === 'failed');
+    assert.equal(failure.verified, false);
+    assert.match(failure.error, /Live refresh failed/);
+});
+
+test('the cloud menu pauses offline and checks immediately on reconnect', async () => {
+    const page = await browser([response(), response(newVersion)], { element: false, shell: true });
+    page.navigator.onLine = false;
+    await page.event('offline');
+    await page.event('pageshow');
+    assert.equal(page.requests.length, 1);
+    assert.equal(page.delay, undefined);
+    page.navigator.onLine = true;
+    await page.event('online');
+    assert.equal(page.requests.length, 2);
+    assert.equal(page.reloads, 0);
 });
