@@ -6,9 +6,9 @@
     <meta name="color-scheme" content="light dark">
     <title>Charts – Wattpilot Dashboard</title>
     <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}">
-    <script src="/static/chart.min.js"></script>
+    <script src="/static/chart.min.js" defer></script>
     {{ template "app-assets" }}
-    <script src="/static/app-v4/data-freshness.js" defer></script>
+    <script src="/static/app-v5/data-freshness.js" defer></script>
     <script src="/static/pwa-register.js" defer></script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
@@ -19,7 +19,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v4/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v5/dashboard.css">
     <script>
         (function () {
             const stored = localStorage.getItem('theme');
@@ -109,7 +109,7 @@
 
     {{ template "app-navigation" "charts" }}
     <script>
-    (function(){
+    document.addEventListener('DOMContentLoaded', function () {
         const months  = [{{ range .Months }}"{{ .Month }}",{{ end }}];
         const kwh     = [{{ range .Months }}{{ .Energy }},{{ end }}];
         const euro    = [{{ range .Months }}{{ .Price }},{{ end }}];
@@ -159,6 +159,7 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                animation: false,
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
                     legend: { labels: { color: '#9CA3AF', font: { family: 'system-ui' } } },
@@ -195,6 +196,7 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                animation: false,
                 plugins: {
                     legend: { labels: { color: '#9CA3AF', font: { family: 'system-ui' } } },
                     tooltip: tooltipStyle,
@@ -205,7 +207,7 @@
                 }
             }
         });
-    })();
+    });
     </script>
 
     <script>

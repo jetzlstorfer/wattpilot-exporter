@@ -5,7 +5,7 @@
     const close = document.getElementById("sync-menu-close");
     const syncButton = document.getElementById("sync-now");
     const clearButton = document.getElementById("clear-data");
-    let state = { snapshot: null, verified: false, busy: false, clearing: false, canSync: true };
+    let state = { snapshot: null, verified: false, busy: false, checking: true, clearing: false, canSync: true };
 
     function setText(id, text) {
         const element = document.getElementById(id);
@@ -39,9 +39,13 @@
         syncButton.textContent = view.state === "syncing" ? "Syncing..." : "Sync now";
         clearButton.disabled = state.clearing;
         for (const link of document.querySelectorAll("[data-online-only]")) {
-            link.setAttribute("aria-disabled", String(!online));
-            if (!online) link.title = "Available when connected";
-            else link.removeAttribute("title");
+            if (!online) {
+                link.setAttribute("aria-disabled", "true");
+                link.title = "Available when connected";
+            } else if (link.getAttribute("aria-disabled") === "true") {
+                link.removeAttribute("aria-disabled");
+                link.removeAttribute("title");
+            }
         }
     }
 

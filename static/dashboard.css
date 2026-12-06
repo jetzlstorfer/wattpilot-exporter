@@ -53,9 +53,9 @@ main.app-main {
 .bottom-navigation svg { box-sizing: content-box; padding: .1875rem .875rem; border-radius: 1rem; }
 .bottom-navigation [aria-current="page"] { color: var(--app-accent); font-weight: 700; }
 .bottom-navigation [aria-current="page"] svg { background: var(--app-accent-soft); }
-.sync-trigger { display: flex; align-items: center; justify-content: center; gap: .375rem; min-width: 44px; min-height: 44px; padding: .5rem; border-radius: .75rem; color: var(--sync-accent); font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.sync-trigger { display: flex; align-items: center; justify-content: flex-start; gap: .375rem; width: 7rem; min-height: 44px; padding: .5rem; border-radius: .75rem; color: var(--sync-accent); font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .sync-trigger:hover, .sync-trigger[aria-expanded="true"] { background: var(--app-subtle); }
-.sync-control[data-state="up-to-date"] #sync-label { display: none; }
+.sync-control[data-state="checking"] { --sync-accent: var(--sync-muted); }
 .sync-icon { flex-shrink: 0; }
 .sync-popover {
     position: fixed;
