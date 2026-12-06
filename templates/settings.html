@@ -2,13 +2,12 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
     <title>Settings – Wattpilot Dashboard</title>
+    {{ template "app-assets" }}
+    <script src="/static/app-v3/data-freshness.js" defer></script>
     <script src="/static/pwa-register.js" defer></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
@@ -18,7 +17,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v3/dashboard.css">
     <script>
         (function () {
             const stored = localStorage.getItem('theme');
@@ -31,31 +30,11 @@
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
-    <!-- Navigation -->
-    <nav class="sticky top-0 z-50 bg-gray-950/80 backdrop-blur-xl border-b border-white/5 px-6 py-4">
-        <div class="max-w-6xl mx-auto flex items-center justify-between">
-            <a href="/" class="flex items-center gap-3 group">
-                <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-lg shadow-lg group-hover:bg-blue-500 transition-colors">⚡</div>
-                <span class="text-lg font-bold text-white tracking-tight">Wattpilot</span>
-            </a>
-            <div class="flex items-center gap-1" style="position: relative;">
-                <div class="nav-links" id="navLinks">
-                    <a href="/" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Dashboard</a>
-                    <a href="/charts" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Charts</a>
-                    <a href="/settings" class="px-4 py-2 rounded-xl text-sm font-medium bg-white/10 text-white">Settings</a>
-                    <a href="/info" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Info</a>
-                    <button id="themeToggle" type="button" class="px-3 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all" aria-label="Toggle theme">🌙</button>
-                </div>
-                <button id="hamburger" type="button" class="hamburger px-3 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="navLinks">☰</button>
-                <a href="/refresh" class="ml-2 px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors shadow-lg shadow-emerald-900/30">↻ Refresh</a>
-            </div>
-        </div>
-    </nav>
+    {{ template "app-header" }}
 
-    <main class="max-w-6xl mx-auto px-6 py-10">
+    <main class="app-main max-w-6xl mx-auto px-6 py-10">
 
         <div class="mb-10">
-            <p class="text-xs font-semibold uppercase tracking-widest text-blue-400 mb-1">Configuration</p>
             <h1 class="text-4xl font-extrabold text-white tracking-tight">Settings</h1>
             <p class="text-gray-400 mt-2">Configure pricing rates and vehicle information</p>
         </div>
@@ -77,7 +56,7 @@
         </div>
         {{ end }}
 
-        <form method="POST" action="/settings">
+        <form method="POST" action="/settings" class="settings-form">
 
             <!-- Car Model -->
             <div class="card rounded-2xl p-6 mb-6">
@@ -96,16 +75,16 @@
                 <p class="text-sm text-gray-500 mb-6">Austrian government-mandated rate per kWh — used to calculate what you charge your company. Use YYYY-MM for monthly rates or YYYY for year-level fallbacks.</p>
                 <div id="official_entries">
                     {{ range $i, $e := .OfficialPrices }}
-                    <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <div class="settings-price-row">
                         <input type="text" name="official_month_{{ $i }}" value="{{ $e.Month }}" placeholder="YYYY-MM or YYYY"
                             class="w-full sm:w-40 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
                         <input type="number" step="0.00001" name="official_price_{{ $i }}" value="{{ printf "%.5f" $e.Price }}" placeholder="€/kWh"
                             class="w-full sm:w-44 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-                        <button type="button" onclick="this.parentElement.remove(); reindex('official')" class="text-red-400 hover:text-red-300 text-xl font-bold px-2">&times;</button>
+                        <button type="button" onclick="this.parentElement.remove(); reindex('official')" aria-label="Remove official rate" class="icon-button settings-remove">&times;</button>
                     </div>
                     {{ end }}
                 </div>
-                <button type="button" onclick="addRow('official')" class="mt-2 px-4 py-2 rounded-xl text-sm font-semibold bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10 hover:text-white transition-all">+ Add Entry</button>
+                <button type="button" onclick="addRow('official')" class="secondary-button mt-2">+ Add Entry</button>
             </div>
 
             <!-- Purchase Prices -->
@@ -114,18 +93,18 @@
                 <p class="text-sm text-gray-500 mb-6">What you actually pay per kWh for electricity — used to calculate savings/margin. Use YYYY-MM for monthly rates or YYYY for year-level fallbacks.</p>
                 <div id="purchase_entries">
                     {{ range $i, $e := .PurchasePrices }}
-                    <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <div class="settings-price-row">
                         <input type="text" name="purchase_month_{{ $i }}" value="{{ $e.Month }}" placeholder="YYYY-MM or YYYY"
                             class="w-full sm:w-40 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
                         <input type="number" step="0.00001" name="purchase_price_{{ $i }}" value="{{ printf "%.5f" $e.Price }}" placeholder="€/kWh"
                             class="w-full sm:w-44 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-                        <button type="button" onclick="this.parentElement.remove(); reindex('purchase')" class="text-red-400 hover:text-red-300 text-xl font-bold px-2">&times;</button>
+                        <button type="button" onclick="this.parentElement.remove(); reindex('purchase')" aria-label="Remove purchase price" class="icon-button settings-remove">&times;</button>
                     </div>
                     {{ end }}
                 </div>
-                <div class="flex gap-3 mt-2">
-                    <button type="button" onclick="addRow('purchase')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10 hover:text-white transition-all">+ Add Entry</button>
-                    <button type="button" onclick="fetchSteirerStromFlex()" id="fetchPriceBtn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-700 hover:bg-emerald-600 text-white transition-colors shadow-lg shadow-emerald-900/30">⚡ Fetch SteirerStrom Flex</button>
+                <div class="settings-actions">
+                    <button type="button" onclick="addRow('purchase')" class="secondary-button">+ Add Entry</button>
+                    <button type="button" onclick="fetchSteirerStromFlex()" id="fetchPriceBtn" class="sync-button">⚡ Fetch SteirerStrom Flex</button>
                     <span id="fetchPriceStatus" class="self-center text-sm text-gray-400"></span>
                 </div>
             </div>
@@ -142,7 +121,7 @@
             </div>
 
             <!-- Timing Settings -->
-            <div class="card rounded-2xl p-6 mb-6">
+            <div id="sync-settings" class="card rounded-2xl p-6 mb-6">
                 <h2 class="text-lg font-bold text-white mb-1">Timing</h2>
                 <p class="text-sm text-gray-500 mb-6">Control how the dashboard detects active charging sessions and how often data is considered stale</p>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl">
@@ -207,8 +186,8 @@
             </div>
 
             <!-- Submit -->
-            <div class="flex justify-end mt-4">
-                <button type="submit" class="ml-2 px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors shadow-lg shadow-emerald-900/30">
+            <div class="settings-submit flex justify-end mt-4">
+                <button type="submit" class="sync-button">
                     💾 Save Settings
                 </button>
             </div>
@@ -216,29 +195,20 @@
 
     </main>
 
-    <footer class="max-w-6xl mx-auto px-6 pb-10 pt-4 flex items-center justify-between text-xs text-gray-600">
-        <span>Wattpilot Dashboard</span>
-        <div class="flex gap-4">
-            <a href="/" class="hover:text-gray-400 transition-colors">Dashboard</a>
-            <a href="/charts" class="hover:text-gray-400 transition-colors">Charts</a>
-            <a href="/info" class="hover:text-gray-400 transition-colors">About</a>
-        </div>
-    </footer>
-
-    <script src="/static/theme.js"></script>
+    {{ template "app-navigation" "settings" }}
 
     <script>
     function addRow(section) {
         const container = document.getElementById(section + '_entries');
         const idx = container.children.length;
         const row = document.createElement('div');
-        row.className = 'flex flex-wrap items-center gap-3 mb-3';
+        row.className = 'settings-price-row';
         row.innerHTML = `
             <input type="text" name="${section}_month_${idx}" placeholder="YYYY-MM or YYYY"
                 class="w-full sm:w-40 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
             <input type="number" step="0.00001" name="${section}_price_${idx}" placeholder="€/kWh"
                 class="w-full sm:w-44 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-            <button type="button" onclick="this.parentElement.remove(); reindex('${section}')" class="text-red-400 hover:text-red-300 text-xl font-bold px-2">&times;</button>
+            <button type="button" onclick="this.parentElement.remove(); reindex('${section}')" aria-label="Remove ${section === 'official' ? 'official rate' : 'purchase price'}" class="icon-button settings-remove">&times;</button>
         `;
         container.appendChild(row);
     }
@@ -291,23 +261,5 @@
     }
     </script>
 
-    <script>
-    (function() {
-        const hamburger = document.getElementById('hamburger');
-        const navLinks = document.getElementById('navLinks');
-        if (!hamburger || !navLinks) return;
-        hamburger.addEventListener('click', function(e) {
-            e.stopPropagation();
-            const isOpen = navLinks.classList.toggle('open');
-            hamburger.setAttribute('aria-expanded', String(isOpen));
-        });
-        document.addEventListener('click', function(e) {
-            if (!hamburger.contains(e.target) && !navLinks.contains(e.target)) {
-                navLinks.classList.remove('open');
-                hamburger.setAttribute('aria-expanded', 'false');
-            }
-        });
-    })();
-    </script>
 </body>
 </html>

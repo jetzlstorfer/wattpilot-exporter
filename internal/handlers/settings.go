@@ -3,10 +3,8 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -260,7 +258,7 @@ func FetchPriceHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func renderSettings(w http.ResponseWriter, templateDir string, data SettingsData) {
-	tmpl, err := template.ParseFiles(filepath.Join(templateDir, "settings.html"))
+	tmpl, err := parsePageTemplate(templateDir, "settings.html")
 	if err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		slog.Error("settingsHandler: template parse error", "error", err)
