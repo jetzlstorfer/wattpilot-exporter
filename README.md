@@ -134,6 +134,10 @@ so saving settings takes effect without refreshing charging data.
 - **Sync indicators:** the cloud icons in `static/sync-icons.svg` are copied from
   Splitty's `src/SyncIcon.tsx`. A check means **Up to date**: the server has been
   checked and the snapshot is still inside the configured charging-data TTL.
+  The cloud control keeps a fixed width across pages. **Checking** is a neutral
+  initial state; background freshness checks retain the last verified status
+  rather than flashing a warning or spinner. Unchanged dashboard snapshots keep
+  the existing content and charts, and the charts page does not replay entrance animations.
   Rotating arrows mean **Syncing**, including an upstream refresh still in progress.
   **Outdated** means the snapshot has expired or the server is using fallback data;
   **Needs sync** means data is missing, its age is unknown, or freshness cannot be

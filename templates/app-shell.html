@@ -1,9 +1,9 @@
 {{ define "app-assets" }}
-    <script src="/static/app-v4/theme.js" defer></script>
+    <script src="/static/app-v5/theme.js" defer></script>
     {{ if not .Public }}
-    <script src="/static/app-v4/sync-status.js" defer></script>
-    <script src="/static/app-v4/offline-storage.js" defer></script>
-    <script src="/static/app-v4/app-shell.js" defer></script>
+    <script src="/static/app-v5/sync-status.js" defer></script>
+    <script src="/static/app-v5/offline-storage.js" defer></script>
+    <script src="/static/app-v5/app-shell.js" defer></script>
     {{ end }}
 {{ end }}
 
@@ -18,13 +18,13 @@
                 {{ if .Public }}
                 <a href="/.auth/login/aad?post_login_redirect_uri=/dashboard" class="sync-button">Sign in</a>
                 {{ else }}
-                <div id="sync-panel" class="sync-control" data-state="needs-sync">
+                <div id="sync-panel" class="sync-control" data-state="checking">
                     <button id="sync-menu-toggle" type="button" class="sync-trigger" popovertarget="sync-menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="sync-menu" aria-label="Synchronization: checking freshness">
                         <svg class="sync-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <use href="/static/sync-icons.svg#cloud"></use>
                             <use id="sync-glyph" href="/static/sync-icons.svg#pending"></use>
                         </svg>
-                        <span id="sync-label">Needs sync</span>
+                        <span id="sync-label">Checking</span>
                     </button>
                     <span id="sync-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
                     <section id="sync-menu" class="sync-popover" popover="auto" role="dialog" aria-labelledby="sync-menu-heading">
