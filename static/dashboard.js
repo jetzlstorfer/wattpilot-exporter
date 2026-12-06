@@ -75,6 +75,7 @@
         for (const [id, label, arrow] of [["prev-month", "Previous month", "‹"], ["next-month", "Next month", "›"]]) {
             const link = document.getElementById(id);
             link.textContent = arrow;
+            link.href = `/dashboard?date=${encodeURIComponent(link.dataset.month || "")}`;
             link.setAttribute("aria-label", `${label}: ${link.dataset.month}`);
         }
         const download = document.getElementById("download-month");
@@ -120,7 +121,6 @@
             const link = document.getElementById(id);
             link.hidden = !month;
             link.dataset.month = month || "";
-            link.href = `?date=${encodeURIComponent(month || "")}`;
             link.textContent = id === "prev-month" ? `← ${month}` : `${month} →`;
         }
         document.getElementById("download-month").href = `/download?date=${encodeURIComponent(requestedMonth)}`;
@@ -259,7 +259,7 @@
         requestedMonth = month;
         verified = false;
         error = "";
-        if (push) history.pushState(null, "", `/?date=${encodeURIComponent(month)}`);
+        if (push) history.pushState(null, "", `/dashboard?date=${encodeURIComponent(month)}`);
         render(snapshots.find((snapshot) => snapshot.date === month) || null);
         void sync();
     }
@@ -284,7 +284,7 @@
                 const saved = wanted || latest || null;
                 if (saved) {
                     requestedMonth = saved.date;
-                    history.replaceState(null, "", `/?date=${encodeURIComponent(saved.date)}`);
+                    history.replaceState(null, "", `/dashboard?date=${encodeURIComponent(saved.date)}`);
                 }
                 render(saved);
             }

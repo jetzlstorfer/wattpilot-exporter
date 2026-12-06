@@ -119,24 +119,32 @@ This:
 4. Updates the Container App to use the new image
 5. Automatically restarts the container with the new image
 6. Runs the cross-platform `azure.yaml` post-deploy hook to update `wattpilot-daily-sync` to that same image and save `CONTAINER_IMAGE` for later provisioning
-7. If Easy Auth is enabled, adds public access to `/info` and static assets without changing the login provider or protection of application data
+7. If Easy Auth is enabled, waits for the new single revision to be ready, then opens the public home redirect, Info page, and static assets without changing the login provider or protection of application data
 
 Each deployment creates a new immutable image tag on Docker Hub, allowing easy rollback if needed.
 The hook requires Azure CLI access to read the app, update the job, and read/update
 the app's authentication configuration in the azd environment's
 `AZURE_SUBSCRIPTION_ID`. It fails the deployment if the job has not been provisioned,
-its image cannot be updated, or the authentication policy cannot be read or
-updated. CI still deploys only; provision new resources separately before the
+its image cannot be updated, the new single revision is not ready within three
+minutes, or the authentication policy cannot be read or updated. CI still deploys only; provision new resources separately before the
 first deployment.
 
-The public Info rule is applied after the new application image is deployed, so
+The public entry-point rule is applied after the new application image is ready, so
 existing environments receive it through normal GitHub Actions deployments without
-another provisioning run. The only added exclusions are `/info`, `/static/*`,
+another provisioning run. The only added exclusions are the exact `/` path, `/info`, `/static/*`,
 `/favicon.svg`, and `/favicon.ico`; other existing exclusions and provider settings
-are preserved. The dashboard, charts, settings, downloads, `/offline-snapshot`,
+are preserved. Home redirects signed-out visitors to Info and signed-in visitors
+to `/dashboard`; it never renders charging data. The dashboard, charts, settings, downloads, `/offline-snapshot`,
 `/offline-shell`, `/data-status`, and `/refresh` remain behind Easy Auth. Missing
-or disabled Easy Auth configurations are left unchanged. Bicep defines the same
-public paths for newly provisioned environments.
+or disabled Easy Auth configurations are left unchanged.
+
+Bicep intentionally omits `/` from its exclusions: provisioning may still be
+running an older image that serves charging data at home. Only the post-deploy
+hook opens home after the latest revision is ready in single-revision mode.
+Re-provisioning therefore protects home again until the next `azd deploy`.
+Before rolling back to an image from before this routing change, remove the exact
+`/` exclusion first. Never use `/*`; `/dashboard` and all data endpoints must
+remain protected.
 
 Deployment typically takes 1-2 minutes.
 
