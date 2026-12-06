@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -103,6 +104,57 @@ func TestForecastCacheWarmReadsAndBackgroundRefresh(t *testing.T) {
 	defer store.mu.Unlock()
 	if calls.Load() != 1 || store.reads != 1 || store.stats != 1 || store.writes != 1 {
 		t.Fatalf("operations: calls=%d reads=%d stats=%d writes=%d", calls.Load(), store.reads, store.stats, store.writes)
+	}
+}
+
+func TestForecastColdCacheDoesNotWaitForUpstream(t *testing.T) {
+	t.Setenv("WATTPILOT_DATA_DIR", t.TempDir())
+	ctx, cancel := context.WithCancel(context.Background())
+	InitCache(ctx)
+	t.Cleanup(func() {
+		cancel()
+		InitCache(context.Background())
+	})
+	started, release := make(chan struct{}), make(chan struct{})
+	useForecastAPI(t, func(r *http.Request) (*http.Response, error) {
+		close(started)
+		select {
+		case <-release:
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(validForecast))}, nil
+		case <-r.Context().Done():
+			return nil, r.Context().Err()
+		}
+	})
+	type result struct {
+		payload []byte
+		err     error
+	}
+	resultCh := make(chan result, 1)
+	go func() {
+		payload, _, err := loadForecastPayload(context.Background(), 48, 14)
+		resultCh <- result{payload: payload, err: err}
+	}()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("background forecast refresh did not start")
+	}
+	select {
+	case got := <-resultCh:
+		if got.err == nil || len(got.payload) != 0 {
+			t.Fatalf("cold forecast should be reported unavailable until saved: %+v", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("cold forecast request waited for upstream")
+	}
+	close(release)
+	cache := activeForecastCache(48, 14)
+	deadline := time.Now().Add(3 * time.Second)
+	for cache.Status().Refreshing && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if cache.Status().Err != nil || cache.Status().Refreshing {
+		t.Fatalf("background forecast refresh = %+v", cache.Status())
 	}
 }
 

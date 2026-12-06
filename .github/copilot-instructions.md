@@ -25,7 +25,8 @@ Go web application that fetches EV charging session data from the Fronius Wattpi
 - Uses Go's `net/http` standard library with `html/template` — no web framework.
 - **`internal/wattpilot/wattpilot.go`** — Core data layer: API client, JSON caching/refresh, backup fallback, date parsing, price calculation.
 - **`internal/wattpilot/storage.go`** — `DataStore` interface with two backends: `LocalStore` (filesystem) and `AzureBlobStore`. Selected at startup via `InitStore()` based on `AZURE_STORAGE_ACCOUNT_NAME`.
-- **`internal/handlers/`** — HTTP handlers for dashboard (`/`), charts (`/charts`), Excel download (`/download`), settings (`/settings`, `/settings/fetch-price`), info (`/info`), and refresh (`/refresh`).
+- **`internal/handlers/`** — HTTP handlers for dashboard (`/`), charts (`/charts`), Excel download (`/download`), settings (`/settings`, `/settings/fetch-price`), info (`/info`), refresh (`/refresh`), and the PWA snapshot/freshness endpoints.
+- **`cmd/sync/`** — Scheduled one-shot refresh command used by the Azure Container Apps Job; it validates and persists the same snapshot format as the web app.
 - **`cmd/server/telemetry.go`** — OpenTelemetry trace + log provider initialisation. Logs use `slog` bridged to OTel.
 - Static assets (Chart.js, Tailwind CSS) are served from `static/`. HTML templates live in `templates/`.
 
@@ -33,8 +34,9 @@ Go web application that fetches EV charging session data from the Fronius Wattpi
 
 - **Date parsing** — Wattpilot API dates use European format, parsed with Go layout `"02.01.2006 15:04:05"`. Month navigation uses `"2006-01"` format throughout.
 - **Electricity prices** — Yearly defaults live in `internal/settings/settings.go`; lookups use monthly overrides, then yearly overrides, then defaults. When adding an official yearly rate, update `Defaults().OfficialPrices`, the matching constant in `internal/wattpilot/wattpilot.go`, the info page, and the README. Loading settings merges missing official yearly defaults without replacing overrides. Purchase prices are independently configurable.
-- **Data caching** — The app fetches from the API once and saves to `data/data.json`. Monthly snapshots are written to `data/data-YYYY-MM_backup.json`. Auto-refresh triggers when data is older than `DataTTLMinutes` (default 60 min, configurable via `/settings`). Hit `/refresh` to force re-fetch.
+- **Data caching** — The app loads a persisted snapshot and serves it immediately; when it exceeds `DataTTLMinutes` (default 30 min, configurable via `/settings`), one refresh runs in the background. A missing main snapshot falls back to monthly backups, then performs a live fetch if no backup is available. Azure Container Apps runs `cmd/sync` daily at 04:00 UTC to refresh the shared snapshot. The dashboard PWA saves per-month offline snapshots in IndexedDB.
 - **Refresh safety** — Fetched payloads are parsed/validated before overwriting `data.json`. On failure, existing cached data is preserved and monthly backups remain available. Writes use atomic temp-file + rename.
+- **Cross-process refresh** — `/data-status` checks persisted snapshot modification time (throttled to once per 30 seconds) and reloads a newer validated snapshot written by the scheduled job.
 - **Historical data starts from June 2024** — `GetPrevMonth` enforces this lower bound.
 - **Observability** — Handlers and core functions create OTel spans via package-level `tracer` variables. Use `slog.InfoContext`/`slog.ErrorContext` (not `log.Printf`) for structured logging.
 - **Tests** — Use table-driven tests with `[]struct` patterns. Tests live alongside code in `_test.go` files within the same package (not a separate `_test` package). Example test files: `internal/wattpilot/wattpilot_test.go`, `internal/handlers/dashboard_test.go`.
@@ -45,6 +47,8 @@ Deployed to Azure Container Apps via Azure Developer CLI (`azd`). See [AZD-SETUP
 
 - Infrastructure as Code: Bicep templates in `infra/`.
 - `WATTPILOT_KEY` stored in Azure Key Vault; consumed via managed identity.
+- `wattpilot-daily-sync` is a scheduled Container Apps Job using the same image and managed identities; it runs at 04:00 UTC.
+- Run `azd provision` before first deploying the sync job. The `azure.yaml` post-deploy hook updates the job to the web app's image; CI deploys but does not provision infrastructure.
 - `azd deploy` builds the Docker image, pushes to Docker Hub (`jetzlstorfer/wattpilot-exporter`), and updates the Container App.
 - CI/CD: `.github/workflows/deploy-container-app.yml` — PR validation builds the image; push to `main` deploys via Azure OIDC (workload identity federation).
 

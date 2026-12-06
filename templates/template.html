@@ -6,10 +6,12 @@
     <meta name="color-scheme" content="light dark">
     <title>Wattpilot Dashboard</title>
     {{ if .CheckFreshness }}
-    <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}">
+    <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}" data-month="{{ .Date }}">
     {{ end }}
     <script src="/static/chart.min.js"></script>
     <script src="/static/data-freshness.js" defer></script>
+    <script src="/static/offline-cache.js" defer></script>
+    <script src="/static/pwa-register.js" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
