@@ -1,19 +1,19 @@
-const CACHE_NAME = "wattpilot-shell-v3";
+const CACHE_NAME = "wattpilot-shell-v4";
 const OFFLINE_DB = "wattpilot-offline-v1";
 const SHELL_URL = "/offline-shell";
 const SHELL_FILES = [
     SHELL_URL,
     "/static/tailwind.css",
-    "/static/app-v3/dashboard.css",
-    "/static/app-v3/app-shell.js",
+    "/static/app-v4/dashboard.css",
+    "/static/app-v4/app-shell.js",
     "/static/app-icons.svg",
-    "/static/app-v3/offline-storage.js",
-    "/static/app-v3/dashboard.js",
-    "/static/app-v3/dashboard-charts.js",
-    "/static/app-v3/data-freshness.js",
+    "/static/app-v4/offline-storage.js",
+    "/static/app-v4/dashboard.js",
+    "/static/app-v4/dashboard-charts.js",
+    "/static/app-v4/data-freshness.js",
     "/static/chart.min.js",
-    "/static/app-v3/theme.js",
-    "/static/app-v3/sync-status.js",
+    "/static/app-v4/theme.js",
+    "/static/app-v4/sync-status.js",
     "/static/sync-icons.svg",
     "/static/pwa-register.js",
     "/static/manifest.json",
@@ -83,11 +83,15 @@ self.addEventListener("fetch", (event) => {
         return;
     }
 
-    if (event.request.mode !== "navigate" || url.pathname !== "/") return;
+    const dashboardNavigation = url.pathname === "/dashboard";
+    if (event.request.mode !== "navigate" || (!dashboardNavigation && url.pathname !== "/")) return;
     event.respondWith((async () => {
         try {
-            const response = await fetchBeforeStartupFallback(event.request);
-            if (response.status >= 500) return (await caches.match(SHELL_URL)) || response;
+            // Old installations start at /. Never replace its live public redirect with a startup fallback.
+            const response = dashboardNavigation
+                ? await fetchBeforeStartupFallback(event.request)
+                : await fetch(event.request);
+            if (dashboardNavigation && response.status >= 500) return (await caches.match(SHELL_URL)) || response;
             return response;
         } catch {
             return (await caches.match(SHELL_URL)) || Response.error();

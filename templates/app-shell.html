@@ -1,22 +1,22 @@
 {{ define "app-assets" }}
-    <script src="/static/app-v3/theme.js" defer></script>
+    <script src="/static/app-v4/theme.js" defer></script>
     {{ if not .Public }}
-    <script src="/static/app-v3/sync-status.js" defer></script>
-    <script src="/static/app-v3/offline-storage.js" defer></script>
-    <script src="/static/app-v3/app-shell.js" defer></script>
+    <script src="/static/app-v4/sync-status.js" defer></script>
+    <script src="/static/app-v4/offline-storage.js" defer></script>
+    <script src="/static/app-v4/app-shell.js" defer></script>
     {{ end }}
 {{ end }}
 
 {{ define "app-header" }}
     <header class="app-header">
         <div class="app-header-inner">
-            <a href="{{ if .Public }}/info{{ else }}/{{ end }}" class="app-brand" aria-label="{{ if .Public }}Wattpilot info{{ else }}Wattpilot home{{ end }}">
+            <a href="{{ if .Public }}/info{{ else }}/dashboard{{ end }}" class="app-brand" aria-label="{{ if .Public }}Wattpilot info{{ else }}Wattpilot home{{ end }}">
                 <img src="/favicon.svg" width="32" height="32" alt="">
                 <span>Wattpilot</span>
             </a>
             <div class="app-header-actions">
                 {{ if .Public }}
-                <a href="/" class="sync-button">Sign in</a>
+                <a href="/.auth/login/aad?post_login_redirect_uri=/dashboard" class="sync-button">Sign in</a>
                 {{ else }}
                 <div id="sync-panel" class="sync-control" data-state="needs-sync">
                     <button id="sync-menu-toggle" type="button" class="sync-trigger" popovertarget="sync-menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="sync-menu" aria-label="Synchronization: checking freshness">
@@ -66,7 +66,7 @@
 {{ define "app-navigation" }}
     <nav id="app-navigation" class="bottom-navigation" aria-label="Main navigation">
         <div class="bottom-navigation-inner">
-            <a href="/" {{ if eq . "dashboard" }}aria-current="page"{{ end }}>
+            <a href="/dashboard" {{ if eq . "dashboard" }}aria-current="page"{{ end }}>
                 <svg width="24" height="24" aria-hidden="true"><use href="/static/app-icons.svg#dashboard"></use></svg>
                 <span>Dashboard</span>
             </a>

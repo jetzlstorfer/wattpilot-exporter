@@ -60,26 +60,7 @@ func main() {
 	wattpilot.InitCache(ctx)
 	forecast.InitCache(ctx)
 
-	templateDir := "templates"
-	staticDir := "static"
-
-	mux := http.NewServeMux()
-	// A new URL namespace prevents installed service workers from mixing UI releases.
-	mux.Handle("/static/app-v3/", http.StripPrefix("/static/app-v3/", http.FileServer(http.Dir(staticDir))))
-	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))))
-	mux.HandleFunc("/favicon.ico", handlers.FaviconHandler(staticDir))
-	mux.HandleFunc("/favicon.svg", handlers.FaviconSVGHandler(staticDir))
-	mux.HandleFunc("GET /service-worker.js", handlers.ServiceWorkerHandler(staticDir))
-	mux.HandleFunc("/", handlers.DashboardHandler(templateDir))
-	mux.HandleFunc("/refresh", handlers.RefreshHandler)
-	mux.HandleFunc("GET /data-status", handlers.DataStatusHandler)
-	mux.HandleFunc("GET /offline-snapshot", handlers.OfflineSnapshotHandler(templateDir))
-	mux.HandleFunc("GET /offline-shell", handlers.OfflineShellHandler(templateDir))
-	mux.HandleFunc("/charts", handlers.ChartHandler(templateDir))
-	mux.HandleFunc("/info", handlers.InfoHandler(templateDir))
-	mux.HandleFunc("/settings", handlers.SettingsHandler(templateDir))
-	mux.HandleFunc("/settings/fetch-price", handlers.FetchPriceHandler)
-	mux.HandleFunc("/download", handlers.DownloadHandler)
+	mux := newMux("templates", "static")
 
 	// Wrap the entire mux with the OTel HTTP middleware so every request gets
 	// a trace span, propagation headers are read/written, and standard HTTP
@@ -114,4 +95,27 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Error("Server shutdown error", "error", err)
 	}
+}
+
+func newMux(templateDir, staticDir string) *http.ServeMux {
+	mux := http.NewServeMux()
+	// Keep the previous namespace reachable while installed service workers upgrade.
+	mux.Handle("/static/app-v3/", http.StripPrefix("/static/app-v3/", http.FileServer(http.Dir(staticDir))))
+	mux.Handle("/static/app-v4/", http.StripPrefix("/static/app-v4/", http.FileServer(http.Dir(staticDir))))
+	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))))
+	mux.HandleFunc("/favicon.ico", handlers.FaviconHandler(staticDir))
+	mux.HandleFunc("/favicon.svg", handlers.FaviconSVGHandler(staticDir))
+	mux.HandleFunc("GET /service-worker.js", handlers.ServiceWorkerHandler(staticDir))
+	mux.HandleFunc("GET /{$}", handlers.HomeHandler)
+	mux.HandleFunc("/dashboard", handlers.DashboardHandler(templateDir))
+	mux.HandleFunc("/refresh", handlers.RefreshHandler)
+	mux.HandleFunc("GET /data-status", handlers.DataStatusHandler)
+	mux.HandleFunc("GET /offline-snapshot", handlers.OfflineSnapshotHandler(templateDir))
+	mux.HandleFunc("GET /offline-shell", handlers.OfflineShellHandler(templateDir))
+	mux.HandleFunc("/charts", handlers.ChartHandler(templateDir))
+	mux.HandleFunc("/info", handlers.InfoHandler(templateDir))
+	mux.HandleFunc("/settings", handlers.SettingsHandler(templateDir))
+	mux.HandleFunc("/settings/fetch-price", handlers.FetchPriceHandler)
+	mux.HandleFunc("/download", handlers.DownloadHandler)
+	return mux
 }
