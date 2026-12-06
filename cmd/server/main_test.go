@@ -55,6 +55,7 @@ func TestDashboardAndVersionedAssetsRemainReachable(t *testing.T) {
 		body   string
 	}{
 		{"/dashboard?date=invalid", "The requested month is invalid."},
+		{"/static/app-v5/dashboard.js", "/dashboard?date="},
 		{"/static/app-v4/dashboard.js", "/dashboard?date="},
 		{"/static/app-v3/dashboard.js", "/dashboard?date="},
 	} {

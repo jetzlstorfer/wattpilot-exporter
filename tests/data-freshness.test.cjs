@@ -166,6 +166,8 @@ test('pages without snapshot metadata do not poll', async () => {
 
 test('the cloud menu checks freshness without reloading settings or info', async () => {
     const page = await browser([response(), response(newVersion)], { element: false, shell: true });
+    assert.equal(page.syncUpdates[0].busy, true);
+    assert.equal(page.syncUpdates[0].checking, true);
     await page.tick();
     assert.equal(page.reloads, 0);
     assert.equal(page.requests.length, 2);
@@ -173,6 +175,7 @@ test('the cloud menu checks freshness without reloading settings or info', async
     assert.equal(latest.snapshot.dataUpdatedAt, newVersion);
     assert.equal(latest.snapshot.dataExpiresAt, '2026-10-28T12:30:00Z');
     assert.equal(latest.verified, true);
+    assert.equal(page.syncUpdates.at(-1).checking, false);
 });
 
 test('manual cloud sync posts a refresh and preserves an unsaved settings page', async () => {
@@ -184,6 +187,9 @@ test('manual cloud sync posts a refresh and preserves an unsaved settings page',
     assert.equal(page.reloads, 0);
     assert.equal(page.syncUpdates.filter((update) => update.snapshot).at(-1).snapshot.dataUpdatedAt, newVersion);
     assert.equal(page.syncUpdates.at(-1).busy, false);
+    assert.equal(page.syncUpdates.at(-1).checking, false);
+    assert.ok(page.syncUpdates.some((update) => update.busy && update.checking === false),
+        'manual refresh must still show syncing rather than a quiet background check');
 });
 
 test('failed manual sync reports the error without replacing the last status snapshot', async () => {

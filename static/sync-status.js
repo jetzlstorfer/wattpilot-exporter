@@ -1,5 +1,5 @@
 (function (root) {
-    function derive({ snapshot, online, busy, verified, refreshState, error, paused, now = Date.now() }) {
+    function derive({ snapshot, online, busy, checking, verified, refreshState, error, paused, now = Date.now() }) {
         const updated = Date.parse(snapshot?.dataUpdatedAt);
         const expires = Date.parse(snapshot?.dataExpiresAt);
         const hasData = !!snapshot && !snapshot.error;
@@ -17,7 +17,7 @@
             detail = hasData ? "Offline. Showing saved data; reconnect to check for updates." : "Offline. This month is not saved on this device.";
         } else if (paused) {
             detail = "Offline copy cleared. Choose Sync now to save it again.";
-        } else if (busy || refreshState === "refreshing") {
+        } else if ((busy && !checking) || refreshState === "refreshing") {
             state = "syncing";
             icon = "syncing";
             label = "Syncing";
@@ -37,6 +37,10 @@
             icon = "current";
             label = "Up to date";
             detail = "Latest available charging data. New updates sync automatically.";
+        } else if (checking) {
+            state = "checking";
+            label = "Checking";
+            detail = "Checking the latest charging data.";
         } else if (hasData && !knownAge) {
             detail = "The age of this saved copy is unknown. Sync to check its freshness.";
         }
