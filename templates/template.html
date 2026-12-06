@@ -4,14 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
+    {{ template "initial-theme" }}
     <title>Wattpilot Dashboard</title>
     {{ if .CheckFreshness }}
     <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}" data-month="{{ .Date }}">
     {{ end }}
     <script src="/static/chart.min.js" defer></script>
     {{ template "app-assets" }}
-    <script src="/static/app-v5/dashboard-charts.js" defer></script>
-    <script src="/static/app-v5/dashboard.js" defer></script>
+    <script src="/static/app-v6/dashboard-charts.js" defer></script>
+    <script src="/static/app-v6/dashboard.js" defer></script>
     <script src="/static/pwa-register.js" defer></script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
@@ -22,16 +23,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v5/dashboard.css">
-    <script>
-        (function () {
-            const stored = localStorage.getItem('theme');
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            if (stored === 'dark' || (!stored && prefersDark)) {
-                document.documentElement.classList.add('dark');
-            }
-        })();
-    </script>
+    <link rel="stylesheet" href="/static/app-v6/dashboard.css">
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
