@@ -110,6 +110,7 @@ test('private data endpoints, other pages, writes, and external origins are neve
     for (const [pathname, options] of [
         ['/offline-snapshot?date=2026-12', {}],
         ['/data-status', {}],
+        ['/info', { mode: 'navigate' }],
         ['/settings', { mode: 'navigate' }],
         ['/download', { mode: 'navigate' }],
         ['/', { method: 'POST', mode: 'navigate' }],

@@ -15,7 +15,7 @@ A lightweight Go web application that fetches EV charging session data from [Fro
 - **Configurable settings** — in-app settings page to manage car model, official rates, purchase prices (per month), network fees, and forecast location/PV parameters — persisted in Azure Blob Storage
 - **Address geocoding** — configure forecast location via street address or direct latitude/longitude; street addresses are geocoded automatically
 - **SteirerStrom Flex price fetch** — one-click fetch of the current electricity price from [tarife.at](https://www.tarife.at/energie/anbieter/energie-steiermark/steirerstrom-flex-391)
-- **Entra ID authentication** — Azure Easy Auth restricts access to your Azure AD tenant
+- **Entra ID authentication** — Azure Easy Auth restricts charging data and settings to your Azure AD tenant; the Info page is public
 - **Custom domain support** — CNAME + managed TLS certificate configured in Bicep
 - **Live charging indicator** — dashboard status banner on the current month view that appears when charging seems active based on recent session updates
 - **Installable offline dashboard** — the PWA shows the last locally saved month while offline or while the scale-to-zero web app starts, then syncs when connected
@@ -317,7 +317,20 @@ azd provision
 ```
 
 > **Without** `ENTRA_CLIENT_ID` and `ENTRA_CLIENT_SECRET`, the app deploys without authentication (publicly accessible).
-> Entra ID / Easy Auth is configured in the Azure infrastructure. Updating these values requires `azd provision`; `azd deploy` alone only updates the container image and will not apply auth configuration changes.
+> Entra ID / Easy Auth is configured in the Azure infrastructure. Enabling authentication or changing provider credentials requires `azd provision`. Normal `azd deploy` runs also apply the public Info exclusions to an already-enabled Easy Auth configuration.
+
+When Easy Auth is enabled, `/info`, `/static/*`, `/favicon.svg`, and `/favicon.ico`
+are accessible without signing in. Only static product information and assets are
+public; the dashboard, charts, settings, downloads, offline snapshots, and sync
+endpoints still require authentication. Anonymous Info visits show a sign-in link
+and theme control, without fetching private data, opening offline storage, or
+registering a service worker. Signed-in visitors retain the usual cloud menu.
+The Info response is not cached because its controls depend on sign-in state.
+
+The post-deploy hook uses the azd environment's `AZURE_SUBSCRIPTION_ID`, preserves
+existing authentication settings and other public-path exclusions, and fails if
+the policy cannot be read or updated. It does not enable authentication on
+deployments where Easy Auth is absent or disabled.
 
 #### 3. Custom Domain (optional)
 
