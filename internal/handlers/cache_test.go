@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -165,6 +166,11 @@ func TestDataRoutesReuseSnapshotAndExposeFreshness(t *testing.T) {
 				if recorder.Body.Len() != 0 {
 					t.Fatal("status endpoint returned a body")
 				}
+				updated, _ := time.Parse(time.RFC3339Nano, recorder.Header().Get("X-Wattpilot-Data-Updated-At"))
+				expires, err := time.Parse(time.RFC3339Nano, recorder.Header().Get("X-Wattpilot-Data-Expires-At"))
+				if err != nil || expires.Sub(updated) != time.Duration(settings.GetDataTTLMinutes())*time.Minute {
+					t.Fatal("cloud status did not expose the configured snapshot expiry")
+				}
 			} else if test.name == "download" {
 				if !strings.HasPrefix(recorder.Body.String(), "PK") {
 					t.Fatal("download is not an XLSX archive")
@@ -204,9 +210,9 @@ func TestDataRoutesReuseSnapshotAndExposeFreshness(t *testing.T) {
 				if test.name == "dashboard" {
 					meta = `<meta id="data-freshness" data-updated-at="` + recorder.Header().Get("X-Wattpilot-Data-Updated-At") + `" data-month="`
 				}
-				script := `/static/data-freshness.js`
+				script := `/static/app-v3/data-freshness.js`
 				if test.name == "dashboard" {
-					script = `/static/dashboard.js`
+					script = `/static/app-v3/dashboard.js`
 				}
 				if !strings.Contains(recorder.Body.String(), meta) ||
 					!strings.Contains(recorder.Body.String(), script) {
@@ -295,7 +301,7 @@ func TestServiceWorkerCanControlWholeApp(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/service-worker.js", nil)
 	ServiceWorkerHandler(filepath.Join("..", "..", "static")).ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK || recorder.Header().Get("Service-Worker-Allowed") != "/" ||
-		!strings.Contains(recorder.Body.String(), "wattpilot-shell-v2") {
+		!strings.Contains(recorder.Body.String(), "wattpilot-shell-v3") {
 		t.Fatalf("service worker response status=%d headers=%v", recorder.Code, recorder.Header())
 	}
 }
@@ -310,8 +316,9 @@ func TestOfflineShellIsSharedAndContainsNoAccountData(t *testing.T) {
 	if recorder.Code != http.StatusOK || recorder.Header().Get("X-Wattpilot-App-Shell") != "1" {
 		t.Fatalf("shell failed: %d %s", recorder.Code, recorder.Body.String())
 	}
+
 	body := recorder.Body.String()
-	for _, shared := range []string{"/static/dashboard.css", "/static/dashboard.js", "/static/sync-icons.svg", `id="sync-panel"`, `id="sessionsChart"`, `"offlineShell":true`} {
+	for _, shared := range []string{"/static/app-v3/dashboard.css", "/static/app-v3/dashboard.js", "/static/sync-icons.svg", `id="sync-panel"`, `id="sessionsChart"`, `"offlineShell":true`} {
 		if !strings.Contains(body, shared) {
 			t.Errorf("shell missing shared dashboard component %s", shared)
 		}
@@ -321,6 +328,44 @@ func TestOfflineShellIsSharedAndContainsNoAccountData(t *testing.T) {
 		if strings.Contains(body, private) {
 			t.Errorf("shell contains request-specific data: %s", private)
 		}
+	}
+}
+
+func TestAppNavigationIsSharedOnEveryPage(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		file  string
+		route string
+		data  any
+	}{
+		{"dashboard", "template.html", "/", DashboardData{}},
+		{"charts", "charts.html", "/charts", ChartsData{}},
+		{"settings", "settings.html", "/settings", SettingsData{}},
+		{"info", "info.html", "/info", nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tmpl, err := parsePageTemplate(filepath.Join("..", "..", "templates"), test.file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var output bytes.Buffer
+			if err := tmpl.Execute(&output, test.data); err != nil {
+				t.Fatal(err)
+			}
+			body := output.String()
+			current := regexp.MustCompile(`<a href="` + regexp.QuoteMeta(test.route) + `"[^>]*aria-current="page"`)
+			if !current.MatchString(body) || strings.Count(body, `aria-current="page"`) != 1 {
+				t.Fatal("bottom navigation does not identify the current page")
+			}
+			for _, shared := range []string{`id="app-navigation"`, `id="sync-menu"`, `id="sync-now"`, `id="clear-data"`, `/static/app-v3/app-shell.js`, `viewport-fit=cover`} {
+				if strings.Count(body, shared) != 1 {
+					t.Errorf("expected one shared app component %s", shared)
+				}
+			}
+			if strings.Contains(body, `id="hamburger"`) || !strings.Contains(body, `popover="auto"`) {
+				t.Fatal("page does not use the shared cloud menu and bottom navigation")
+			}
+		})
 	}
 }
 

@@ -1,7 +1,8 @@
 (function () {
     const initial = JSON.parse(document.getElementById("dashboard-data").textContent);
     const content = document.getElementById("dashboard-content");
-    const panel = document.getElementById("sync-panel");
+    const shell = window.WattpilotShell;
+    const { read: readSnapshots, save: saveSnapshot } = window.WattpilotOfflineStorage;
     const syncButton = document.getElementById("sync-now");
     const clearButton = document.getElementById("clear-data");
     const dateQuery = new URLSearchParams(location.search).get("date");
@@ -35,32 +36,15 @@
     }
 
     function deviceNotice(message) {
-        setText("device-notice", message);
-        document.getElementById("device-notice").hidden = !message;
+        shell.notice(message);
     }
 
     function updateStatus() {
         const online = navigator.onLine;
-        const view = window.WattpilotSyncStatus.derive({
+        shell.updateSync({
             snapshot: activeSnapshot, online, busy, verified, refreshState, error, paused: !syncEnabled,
+            clearing, canSync: validMonth(requestedMonth),
         });
-        panel.dataset.state = view.state;
-        panel.dataset.connection = online ? "online" : "offline";
-        panel.setAttribute("aria-busy", String(view.state === "syncing"));
-        document.getElementById("sync-glyph").setAttribute("href", `/static/sync-icons.svg#${view.icon}`);
-        setText("sync-status", clearing ? "Clearing offline copy" : view.label);
-        setText("sync-detail", view.detail);
-        const updated = activeSnapshot?.dataUpdatedLabel;
-        setText("sync-updated", updated ? `Data updated ${updated}` : "Data update time not yet known");
-        setText("connection-status", online ? "Online" : "Offline");
-        syncButton.disabled = !online || busy || clearing || refreshState === "refreshing" || !validMonth(requestedMonth);
-        syncButton.textContent = view.state === "syncing" ? "Syncing..." : "Sync now";
-        clearButton.disabled = clearing;
-        for (const link of document.querySelectorAll("[data-online-only]")) {
-            link.setAttribute("aria-disabled", String(!online));
-            if (!online) link.title = "Available when connected";
-            else link.removeAttribute("title");
-        }
         for (const note of document.querySelectorAll(".saved-forecast-note")) {
             note.hidden = online && verified && !error;
             note.textContent = online
@@ -69,71 +53,9 @@
         }
     }
 
-    function openDatabase() {
-        return new Promise((resolve, reject) => {
-            const request = indexedDB.open("wattpilot-offline-v1", 1);
-            request.onupgradeneeded = () => {
-                request.result.createObjectStore("snapshots", { keyPath: "key" });
-                request.result.createObjectStore("metadata", { keyPath: "key" });
-            };
-            request.onsuccess = () => {
-                request.result.onversionchange = () => request.result.close();
-                resolve(request.result);
-            };
-            request.onerror = () => reject(request.error);
-            request.onblocked = () => reject(new Error("Local storage is blocked by another tab."));
-        });
-    }
-
-    async function readSnapshots() {
-        const database = await openDatabase();
-        try {
-            return await new Promise((resolve, reject) => {
-                const transaction = database.transaction(["snapshots", "metadata"], "readonly");
-                const entries = transaction.objectStore("snapshots").getAll();
-                const scope = transaction.objectStore("metadata").get("activeScope");
-                transaction.oncomplete = () => resolve((entries.result || [])
-                    .filter((item) => item.cacheScope === scope.result?.value));
-                transaction.onabort = transaction.onerror = () => reject(transaction.error);
-            });
-        } finally {
-            database.close();
-        }
-    }
-
-    async function saveSnapshot(snapshot, scope = snapshot.cacheScope) {
-        const database = await openDatabase();
-        try {
-            return await new Promise((resolve, reject) => {
-                const transaction = database.transaction(["snapshots", "metadata"], "readwrite");
-                const store = transaction.objectStore("snapshots");
-                const metadata = transaction.objectStore("metadata");
-                const activeScope = metadata.get("activeScope");
-                let saved = snapshot;
-                activeScope.onsuccess = () => {
-                    if (activeScope.result?.value !== scope) store.clear();
-                    metadata.put({ key: "activeScope", value: scope });
-                    if (!snapshot) return;
-                    const key = `${scope}:${snapshot.date}`;
-                    const existing = store.get(key);
-                    existing.onsuccess = () => {
-                        if (Date.parse(existing.result?.dataUpdatedAt) > Date.parse(snapshot.dataUpdatedAt)) {
-                            saved = existing.result;
-                        } else {
-                            store.put({ ...snapshot, key });
-                        }
-                    };
-                };
-                transaction.oncomplete = () => resolve(saved);
-                transaction.onabort = transaction.onerror = () => reject(transaction.error);
-            });
-        } finally {
-            database.close();
-        }
-    }
-
     function renderMonthOptions() {
         const select = document.getElementById("month-select");
+        select.parentElement.parentElement.classList.add("dashboard-heading");
         const months = new Set(snapshots.map((snapshot) => snapshot.date).filter(validMonth));
         if (validMonth(requestedMonth)) months.add(requestedMonth);
         const date = new Date(`${currentMonth()}-01T12:00:00`);
@@ -150,6 +72,27 @@
             select.append(option);
         }
         select.value = requestedMonth;
+        for (const [id, label, arrow] of [["prev-month", "Previous month", "‹"], ["next-month", "Next month", "›"]]) {
+            const link = document.getElementById(id);
+            link.textContent = arrow;
+            link.setAttribute("aria-label", `${label}: ${link.dataset.month}`);
+        }
+        const download = document.getElementById("download-month");
+        if (!download.querySelector(".download-icon")) {
+            const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            icon.classList.add("download-icon");
+            icon.setAttribute("width", "22");
+            icon.setAttribute("height", "22");
+            icon.setAttribute("aria-hidden", "true");
+            const glyph = document.createElementNS("http://www.w3.org/2000/svg", "use");
+            glyph.setAttribute("href", "/static/app-icons.svg#download");
+            icon.append(glyph);
+            const label = document.createElement("span");
+            label.className = "download-label";
+            label.textContent = "Excel";
+            download.replaceChildren(icon, label);
+        }
+        download.setAttribute("aria-label", `Download ${monthLabel(requestedMonth)} as Excel`);
     }
 
     // Older installations have structured snapshots but no shared-template fragment.
@@ -367,18 +310,7 @@
         updateStatus();
         try {
             await Promise.all([pending, bootTask]);
-            const database = await openDatabase();
-            try {
-                await new Promise((resolve, reject) => {
-                    const transaction = database.transaction(["snapshots", "metadata"], "readwrite");
-                    transaction.objectStore("snapshots").clear();
-                    transaction.objectStore("metadata").clear();
-                    transaction.oncomplete = resolve;
-                    transaction.onabort = transaction.onerror = () => reject(transaction.error);
-                });
-            } finally {
-                database.close();
-            }
+            await window.WattpilotOfflineStorage.clear();
             snapshots = [];
             verified = false;
             error = "";
@@ -396,24 +328,11 @@
         if (event.target.id === "month-select") navigateMonth(event.target.value);
     });
     document.addEventListener("click", (event) => {
+        if (event.defaultPrevented) return;
         const link = event.target.closest("a");
-        if (link?.hasAttribute("data-online-only") && !navigator.onLine) {
-            event.preventDefault();
-            deviceNotice("Charts, settings and downloads need a connection. Your saved dashboard remains available.");
-        } else if (link?.dataset.month && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        if (link?.dataset.month && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
             event.preventDefault();
             navigateMonth(link.dataset.month);
-        }
-    });
-    const hamburger = document.getElementById("hamburger");
-    const navLinks = document.getElementById("navLinks");
-    hamburger.addEventListener("click", () => {
-        hamburger.setAttribute("aria-expanded", String(navLinks.classList.toggle("open")));
-    });
-    document.addEventListener("click", (event) => {
-        if (!hamburger.contains(event.target) && !navLinks.contains(event.target)) {
-            navLinks.classList.remove("open");
-            hamburger.setAttribute("aria-expanded", "false");
         }
     });
     window.addEventListener("popstate", () => navigateMonth(new URLSearchParams(location.search).get("date") || currentMonth(), false));
@@ -431,7 +350,6 @@
     });
     new MutationObserver(() => window.WattpilotCharts.render(activeSnapshot))
         .observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    setInterval(() => { if (!document.hidden) updateStatus(); }, 15_000);
     window.WattpilotCharts.render(activeSnapshot);
     updateStatus();
     const bootTask = initialize();

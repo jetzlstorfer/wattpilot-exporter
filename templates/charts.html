@@ -2,16 +2,14 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
     <title>Charts – Wattpilot Dashboard</title>
     <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}">
     <script src="/static/chart.min.js"></script>
-    <script src="/static/data-freshness.js" defer></script>
+    {{ template "app-assets" }}
+    <script src="/static/app-v3/data-freshness.js" defer></script>
     <script src="/static/pwa-register.js" defer></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
@@ -21,7 +19,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v3/dashboard.css">
     <script>
         (function () {
             const stored = localStorage.getItem('theme');
@@ -34,28 +32,9 @@
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
-    <!-- Navigation -->
-    <nav class="sticky top-0 z-50 bg-gray-950/80 backdrop-blur-xl border-b border-white/5 px-6 py-4">
-        <div class="max-w-6xl mx-auto flex items-center justify-between">
-            <a href="/" class="flex items-center gap-3 group">
-                <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-lg shadow-lg group-hover:bg-blue-500 transition-colors">⚡</div>
-                <span class="text-lg font-bold text-white tracking-tight">Wattpilot</span>
-            </a>
-            <div class="flex items-center gap-1" style="position: relative;">
-                <div class="nav-links" id="navLinks">
-                    <a href="/" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Dashboard</a>
-                    <a href="/charts" class="px-4 py-2 rounded-xl text-sm font-medium bg-white/10 text-white">Charts</a>
-                    <a href="/settings" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Settings</a>
-                    <a href="/info" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Info</a>
-                    <button id="themeToggle" type="button" class="px-3 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all" aria-label="Toggle theme">🌙</button>
-                </div>
-                <button id="hamburger" type="button" class="hamburger px-3 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="navLinks">☰</button>
-                <a href="/refresh" class="ml-2 px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors shadow-lg shadow-emerald-900/30">↻ Refresh</a>
-            </div>
-        </div>
-    </nav>
+    {{ template "app-header" }}
 
-    <main class="max-w-6xl mx-auto px-6 py-10">
+    <main class="app-main max-w-6xl mx-auto px-6 py-10">
 
         {{ if .Error }}
         <div class="data-fallback-warning" role="alert">{{ .Error }}</div>
@@ -66,7 +45,6 @@
         {{ end }}
 
         <div class="mb-10">
-            <p class="text-xs font-semibold uppercase tracking-widest text-blue-400 mb-1">Historical Data</p>
             <h1 class="text-4xl font-extrabold text-white tracking-tight">Charts</h1>
             <p class="text-gray-400 mt-2">Monthly energy consumption, cost, and savings since June 2024</p>
         </div>
@@ -129,15 +107,7 @@
 
     </main>
 
-    <footer class="max-w-6xl mx-auto px-6 pb-10 pt-4 flex items-center justify-between text-xs text-gray-600">
-        <span>Wattpilot Dashboard</span>
-        <div class="flex gap-4">
-            <a href="/" class="hover:text-gray-400 transition-colors">Dashboard</a>
-            <a href="/info" class="hover:text-gray-400 transition-colors">About</a>
-        </div>
-    </footer>
-
-    <script src="/static/theme.js"></script>
+    {{ template "app-navigation" "charts" }}
     <script>
     (function(){
         const months  = [{{ range .Months }}"{{ .Month }}",{{ end }}];
@@ -191,7 +161,7 @@
                 maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { labels: { color: '#9CA3AF', font: { family: 'Inter' } } },
+                    legend: { labels: { color: '#9CA3AF', font: { family: 'system-ui' } } },
                     tooltip: tooltipStyle,
                 },
                 scales: {
@@ -226,7 +196,7 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { labels: { color: '#9CA3AF', font: { family: 'Inter' } } },
+                    legend: { labels: { color: '#9CA3AF', font: { family: 'system-ui' } } },
                     tooltip: tooltipStyle,
                 },
                 scales: {
@@ -296,23 +266,5 @@
     })();
     </script>
 
-    <script>
-    (function() {
-        const hamburger = document.getElementById('hamburger');
-        const navLinks = document.getElementById('navLinks');
-        if (!hamburger || !navLinks) return;
-        hamburger.addEventListener('click', function(e) {
-            e.stopPropagation();
-            const isOpen = navLinks.classList.toggle('open');
-            hamburger.setAttribute('aria-expanded', String(isOpen));
-        });
-        document.addEventListener('click', function(e) {
-            if (!hamburger.contains(e.target) && !navLinks.contains(e.target)) {
-                navLinks.classList.remove('open');
-                hamburger.setAttribute('aria-expanded', 'false');
-            }
-        });
-    })();
-    </script>
 </body>
 </html>

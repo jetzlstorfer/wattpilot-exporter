@@ -3,7 +3,9 @@
     if (!toggle) return;
     const darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
     const setIcon = () => {
-        toggle.textContent = document.documentElement.classList.contains('dark') ? '☀️' : '🌙';
+        const dark = document.documentElement.classList.contains('dark');
+        document.getElementById('theme-glyph').setAttribute('href', `/static/app-icons.svg#${dark ? 'sun' : 'moon'}`);
+        toggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
     };
     setIcon();
     toggle.addEventListener('click', function () {

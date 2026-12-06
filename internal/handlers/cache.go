@@ -5,10 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"html/template"
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"time"
 
 	"github.com/jetzlstorfer/wattpilot-exporter/internal/settings"
@@ -59,6 +57,7 @@ func setDataCacheHeaders(w http.ResponseWriter, updatedAt string) {
 func DataStatusHandler(w http.ResponseWriter, r *http.Request) {
 	status := wattpilot.CheckDataFreshness(r.Context())
 	setDataCacheHeaders(w, snapshotTimestamp(status.UpdatedAt))
+	w.Header().Set("X-Wattpilot-Data-Expires-At", snapshotExpiry(status.UpdatedAt))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -89,7 +88,7 @@ func OfflineSnapshotHandler(templateDir string) http.HandlerFunc {
 			return
 		}
 		data.CacheScope = offlineCacheScope(r)
-		tmpl, err := template.ParseFiles(filepath.Join(templateDir, "template.html"))
+		tmpl, err := parsePageTemplate(templateDir, "template.html")
 		if err != nil {
 			slog.ErrorContext(r.Context(), "offlineSnapshotHandler: template parse error", "error", err)
 			http.Error(w, "Unable to render dashboard snapshot", http.StatusInternalServerError)
