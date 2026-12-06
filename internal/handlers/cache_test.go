@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"html/template"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jetzlstorfer/wattpilot-exporter/internal/settings"
 	"github.com/jetzlstorfer/wattpilot-exporter/internal/wattpilot"
 	"github.com/xuri/excelize/v2"
 )
@@ -202,8 +204,12 @@ func TestDataRoutesReuseSnapshotAndExposeFreshness(t *testing.T) {
 				if test.name == "dashboard" {
 					meta = `<meta id="data-freshness" data-updated-at="` + recorder.Header().Get("X-Wattpilot-Data-Updated-At") + `" data-month="`
 				}
+				script := `/static/data-freshness.js`
+				if test.name == "dashboard" {
+					script = `/static/dashboard.js`
+				}
 				if !strings.Contains(recorder.Body.String(), meta) ||
-					!strings.Contains(recorder.Body.String(), `/static/data-freshness.js`) {
+					!strings.Contains(recorder.Body.String(), script) {
 					t.Fatal("page does not track the rendered snapshot for automatic updates")
 				}
 				if !strings.Contains(recorder.Body.String(), "Live charging data is unavailable. Showing saved data") {
@@ -246,7 +252,8 @@ func TestOfflineSnapshotReturnsScopedNoStoreDashboardData(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/offline-snapshot?date=2024-06", nil)
 	request.Header.Set("X-MS-CLIENT-PRINCIPAL-ID", "test-principal-id")
 	recorder := httptest.NewRecorder()
-	OfflineSnapshotHandler(recorder, request)
+	templateDir := filepath.Join("..", "..", "templates")
+	OfflineSnapshotHandler(templateDir).ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK || recorder.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("status=%d headers=%v body=%s", recorder.Code, recorder.Header(), recorder.Body.String())
 	}
@@ -264,6 +271,23 @@ func TestOfflineSnapshotReturnsScopedNoStoreDashboardData(t *testing.T) {
 	if strings.Contains(recorder.Body.String(), "test-principal-id") {
 		t.Fatal("snapshot exposed the raw authenticated principal")
 	}
+	updated, err := time.Parse(time.RFC3339Nano, snapshot.DataUpdatedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expires, err := time.Parse(time.RFC3339Nano, snapshot.DataExpiresAt)
+	if err != nil || expires.Sub(updated) != time.Duration(settings.GetDataTTLMinutes())*time.Minute {
+		t.Fatalf("expiry %q does not use the configured TTL", snapshot.DataExpiresAt)
+	}
+	page := httptest.NewRecorder()
+	DashboardHandler(templateDir).ServeHTTP(page, request)
+	if snapshot.ViewVersion != 2 || snapshot.Markup == "" ||
+		!strings.Contains(page.Body.String(), snapshot.Markup) ||
+		!strings.Contains(snapshot.Markup, `id="sessionsChart"`) ||
+		!strings.Contains(snapshot.Markup, `id="forecast-panel"`) ||
+		strings.Contains(snapshot.Markup, "<script") {
+		t.Fatal("online and saved dashboards do not share the same script-free template content")
+	}
 }
 
 func TestServiceWorkerCanControlWholeApp(t *testing.T) {
@@ -271,7 +295,69 @@ func TestServiceWorkerCanControlWholeApp(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/service-worker.js", nil)
 	ServiceWorkerHandler(filepath.Join("..", "..", "static")).ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK || recorder.Header().Get("Service-Worker-Allowed") != "/" ||
-		!strings.Contains(recorder.Body.String(), "wattpilot-shell-v1") {
+		!strings.Contains(recorder.Body.String(), "wattpilot-shell-v2") {
 		t.Fatalf("service worker response status=%d headers=%v", recorder.Code, recorder.Header())
+	}
+}
+
+func TestOfflineShellIsSharedAndContainsNoAccountData(t *testing.T) {
+	t.Setenv("WATTPILOT_DATA_DIR", t.TempDir())
+	t.Setenv("WATTPILOT_KEY", "")
+	request := httptest.NewRequest(http.MethodGet, "/offline-shell?date=2024-06", nil)
+	request.Header.Set("X-MS-CLIENT-PRINCIPAL-ID", "private-principal")
+	recorder := httptest.NewRecorder()
+	OfflineShellHandler(filepath.Join("..", "..", "templates")).ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK || recorder.Header().Get("X-Wattpilot-App-Shell") != "1" {
+		t.Fatalf("shell failed: %d %s", recorder.Code, recorder.Body.String())
+	}
+	body := recorder.Body.String()
+	for _, shared := range []string{"/static/dashboard.css", "/static/dashboard.js", "/static/sync-icons.svg", `id="sync-panel"`, `id="sessionsChart"`, `"offlineShell":true`} {
+		if !strings.Contains(body, shared) {
+			t.Errorf("shell missing shared dashboard component %s", shared)
+		}
+	}
+	sum := sha256.Sum256([]byte("private-principal"))
+	for _, private := range []string{"private-principal", hex.EncodeToString(sum[:]), "2024-06", "Unable to fetch charging data"} {
+		if strings.Contains(body, private) {
+			t.Errorf("shell contains request-specific data: %s", private)
+		}
+	}
+}
+
+func TestSharedDashboardFragmentEscapesContent(t *testing.T) {
+	tmpl, err := template.ParseFiles(filepath.Join("..", "..", "templates", "template.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	unsafe := `<img src=x onerror="alert(1)">`
+	if err := tmpl.ExecuteTemplate(&output, "dashboard-content", DashboardData{FormattedDate: unsafe}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(output.String(), unsafe) || !strings.Contains(output.String(), "&lt;img") {
+		t.Fatal("saved dashboard content was not HTML-escaped")
+	}
+}
+
+func TestInPlaceRefreshReportsFailureWithoutRedirectOrDataLoss(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WATTPILOT_DATA_DIR", dir)
+	t.Setenv("WATTPILOT_KEY", "")
+	path := filepath.Join(dir, "data.json")
+	payload := []byte(`{"columns":[],"data":[{"energy":12.5,"end":"01.06.2024 12:00:00"}]}`)
+	if err := os.WriteFile(path, payload, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	wattpilot.InitCache(ctx)
+	recorder := httptest.NewRecorder()
+	RefreshHandler(recorder, httptest.NewRequest(http.MethodPost, "/refresh", nil))
+	if recorder.Code != http.StatusBadGateway || recorder.Header().Get("Location") != "" {
+		t.Fatalf("in-place refresh hid failure: %d %v", recorder.Code, recorder.Header())
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(saved, payload) {
+		t.Fatal("failed in-place sync changed the saved snapshot")
 	}
 }

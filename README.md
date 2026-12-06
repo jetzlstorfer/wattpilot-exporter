@@ -91,10 +91,11 @@ so saving settings takes effect without refreshing charging data.
   refreshing fails, the app keeps serving saved data and shows a warning. A daily
   Container Apps Job also refreshes the shared Blob snapshot at 04:00 UTC. Open app
   sessions check Blob modification time at most every 30 seconds so they can pick up
-  snapshots written by the job or another process. Dashboard and charts pages
-  check `/data-status` every 30 seconds while visible (every second during a refresh)
-  and reload automatically when a newer snapshot is available, preserving the URL and
-  selected month. Returning to a tab checks immediately. These checks also trigger
+  snapshots written by the job or another process. The dashboard checks
+  `/offline-snapshot` every 30 seconds while visible (every second during an upstream
+  refresh), updates in place, and saves the selected month without reloading the page.
+  Charts use `/data-status` on the same intervals and reload when newer data arrives.
+  Returning to a tab checks immediately. These checks also trigger
   TTL-based refreshes for pages left open; they do not force a fetch before the TTL.
   Refresh failures are shown on the page while saved data stays visible and checks
   continue. Automatic checks require JavaScript;
@@ -105,19 +106,35 @@ so saving settings takes effect without refreshing charging data.
   a cached-first policy, with separate persisted files for each coordinate pair so location changes
   cannot reuse another location's forecast. If no forecast is cached yet, the dashboard
   displays without it while the first forecast fetch runs in the background.
-- **Offline app:** after the first successful online visit, the service worker caches a
-  small app shell and IndexedDB keeps dashboard snapshots by month on that device.
+- **Offline app:** online and offline views use the same `templates/template.html`,
+  styles, charts, and theme preference. The identity-free `/offline-shell` contains
+  no charging or account data; only that shell and its static assets enter CacheStorage.
+  After the first successful online visit, IndexedDB keeps account-scoped dashboard
+  snapshots, including escaped template content and the saved forecast, by month.
   Opening the installed app can show a saved month while the Container App starts; it
   then syncs the selected month in the background. Only months previously opened on
-  that device are available offline. The offline copy is cleared when signing out via
+  that device are available offline. Older saved snapshots remain readable, with
+  unknown freshness until checked online. Full charts, settings, and downloads need
+  a connection; the dashboard's own charts remain available offline. The offline copy is cleared when signing out via
   Easy Auth or with **Clear offline copy**; use that on shared devices. Clearing pauses
   sync on that page until **Sync now** is selected or the dashboard is opened again.
+- **Sync indicators:** the cloud icons in `static/sync-icons.svg` are copied from
+  Splitty's `src/SyncIcon.tsx`. A check means **Up to date**: the server has been
+  checked and the snapshot is still inside the configured charging-data TTL.
+  Rotating arrows mean **Syncing**, including an upstream refresh still in progress.
+  **Outdated** means the snapshot has expired or the server is using fallback data;
+  **Needs sync** means data is missing, its age is unknown, or freshness cannot be
+  confirmed. Connection state and the data-update timestamp are shown separately.
+  Offline never claims a fresh connection, and a successful download of old data
+  never claims that the data is up to date. Motion respects reduced-motion preferences.
 - **Failure safety:** failed fetches, invalid payloads, and failed main-cache writes
   preserve the previous in-memory and persisted snapshot. Automatic retries back off
   for one minute after failure. Errors are logged; stale data remains available.
   `/refresh` waits for a charging refresh, joins an in-flight refresh if present, and
   bypasses failure backoff. A successful refresh updates storage and the in-memory
-  snapshot; monthly backups remain best-effort.
+  snapshot; monthly backups remain best-effort. **Sync now** uses `POST /refresh`
+  in the background (204 on success, 502 on failure), then downloads the selected
+  month's snapshot. The existing `GET /refresh` navigation flow remains available.
 - **Lifetime:** shared storage reads and charging refreshes have a 30-second overall
   deadline, with a five-second Wattpilot API timeout. Forecast cache operations have a
   15-second deadline and a six-second API timeout. A cancelled browser request does not
