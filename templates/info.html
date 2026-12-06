@@ -7,7 +7,7 @@
     <title>About – Wattpilot Dashboard</title>
     {{ template "app-assets" . }}
     {{ if not .Public }}
-    <script src="/static/app-v4/data-freshness.js" defer></script>
+    <script src="/static/app-v5/data-freshness.js" defer></script>
     <script src="/static/pwa-register.js" defer></script>
     <link rel="manifest" href="/static/manifest.json">
     {{ end }}
@@ -19,7 +19,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v4/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v5/dashboard.css">
     <script>
         (function () {
             const stored = localStorage.getItem('theme');

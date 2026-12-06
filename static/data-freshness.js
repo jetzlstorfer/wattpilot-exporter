@@ -14,7 +14,7 @@
         clearTimeout(timer);
         if (document.hidden || checking || !navigator.onLine) return;
         checking = true;
-        shell?.updateSync({ busy: true, error: '' });
+        shell?.updateSync({ busy: true, checking: !force, error: '' });
         let delay = 30000;
         try {
             if (force) {
@@ -74,7 +74,7 @@
             });
         } finally {
             checking = false;
-            shell?.updateSync({ busy: false });
+            shell?.updateSync({ busy: false, checking: false });
             if (!document.hidden && navigator.onLine) timer = setTimeout(() => check(), delay);
         }
     }

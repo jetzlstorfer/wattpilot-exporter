@@ -18,12 +18,14 @@
     let activeSnapshot = !initial.offlineShell && initial.dataUpdatedAt && !initial.error
         ? { ...initial, viewVersion: 2, markup: content.innerHTML }
         : null;
+    let renderedMarkup = activeSnapshot?.markup.trim() || null;
     let snapshots = [];
     let verified = !!activeSnapshot;
     let refreshState = initial.refreshState || "idle";
     let error = initial.error || "";
     let syncEnabled = true;
     let busy = false;
+    let checking = initial.checkFreshness || initial.offlineShell;
     let clearing = false;
     let syncTask;
     let controller;
@@ -42,7 +44,7 @@
     function updateStatus() {
         const online = navigator.onLine;
         shell.updateSync({
-            snapshot: activeSnapshot, online, busy, verified, refreshState, error, paused: !syncEnabled,
+            snapshot: activeSnapshot, online, busy, checking, verified, refreshState, error, paused: !syncEnabled,
             clearing, canSync: validMonth(requestedMonth),
         });
         for (const note of document.querySelectorAll(".saved-forecast-note")) {
@@ -63,15 +65,20 @@
             months.add(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`);
             date.setMonth(date.getMonth() - 1);
         }
-        select.replaceChildren();
-        for (const month of [...months].sort().reverse()) {
-            const option = document.createElement("option");
-            option.value = month;
+        const options = [...months].sort().reverse().map((month) => {
             const saved = snapshots.some((snapshot) => snapshot.date === month) || activeSnapshot?.date === month;
-            option.textContent = `${monthLabel(month)}${!navigator.onLine && !saved ? " (not saved)" : ""}`;
-            select.append(option);
+            return { value: month, label: `${monthLabel(month)}${!navigator.onLine && !saved ? " (not saved)" : ""}` };
+        });
+        if (select.options.length !== options.length || options.some((option, index) =>
+            select.options[index].value !== option.value || select.options[index].textContent !== option.label)) {
+            select.replaceChildren(...options.map(({ value, label }) => {
+                const option = document.createElement("option");
+                option.value = value;
+                option.textContent = label;
+                return option;
+            }));
         }
-        select.value = requestedMonth;
+        if (select.value !== requestedMonth) select.value = requestedMonth;
         for (const [id, label, arrow] of [["prev-month", "Previous month", "‹"], ["next-month", "Next month", "›"]]) {
             const link = document.getElementById(id);
             link.textContent = arrow;
@@ -127,17 +134,23 @@
     }
 
     function render(snapshot) {
-        const sameContent = snapshot?.viewVersion === 2 && snapshot.markup && activeSnapshot?.markup === snapshot.markup;
+        let fragment = null;
+        if (snapshot?.viewVersion === 2 && snapshot.markup) {
+            fragment = document.createElement("template");
+            // Compare browser-normalized HTML, not the server's raw boolean attributes or entities.
+            fragment.innerHTML = snapshot.markup.trim();
+        }
+        const markup = fragment?.innerHTML ?? null;
+        const sameContent = markup !== null && renderedMarkup === markup;
         const sameCharts = sameContent &&
             JSON.stringify(activeSnapshot.sessions) === JSON.stringify(snapshot.sessions) &&
             JSON.stringify(activeSnapshot.forecast?.Hours) === JSON.stringify(snapshot.forecast?.Hours);
         const focusedID = content.contains(document.activeElement) ? document.activeElement.id : "";
         activeSnapshot = snapshot;
-        if (!sameContent && snapshot?.viewVersion === 2 && snapshot.markup) {
+        renderedMarkup = markup;
+        if (!sameContent && fragment) {
             window.WattpilotCharts.clear();
             // Only our same-origin html/template output is saved here, never upstream HTML.
-            const fragment = document.createElement("template");
-            fragment.innerHTML = snapshot.markup;
             content.replaceChildren(fragment.content);
         } else if (!sameContent) {
             renderLegacy(snapshot);
@@ -153,6 +166,7 @@
         clearTimeout(timer);
         controller?.abort();
         busy = false;
+        checking = false;
         refreshState = "idle";
         const pending = syncTask;
         syncTask = undefined;
@@ -228,6 +242,7 @@
         } finally {
             if (currentGeneration === generation) {
                 busy = false;
+                checking = false;
                 controller = undefined;
                 syncTask = undefined;
                 updateStatus();
@@ -247,6 +262,7 @@
         }
         clearTimeout(timer);
         busy = true;
+        checking = !force;
         error = "";
         updateStatus();
         syncTask = fetchSnapshot(force, generation);
