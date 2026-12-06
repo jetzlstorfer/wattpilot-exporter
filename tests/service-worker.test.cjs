@@ -7,7 +7,7 @@ const { runInNewContext } = require('node:vm');
 const script = readFileSync(path.join(__dirname, '..', 'static', 'sw.js'), 'utf8');
 const origin = 'https://wattpilot.example';
 
-async function worker(fetchResponse = async () => { throw new Error('offline'); }) {
+async function worker(fetchResponse = async () => { throw new Error('offline'); }, shellResponse) {
     const listeners = {};
     const saved = new Map();
     const requests = [];
@@ -16,6 +16,7 @@ async function worker(fetchResponse = async () => { throw new Error('offline'); 
     const cache = {
         addAll: async (files) => files.forEach((file) => saved.set(file, new Response(`shell:${file}`))),
         match: async (file) => saved.get(file)?.clone(),
+        put: async (file, response) => saved.set(file, response),
     };
     runInNewContext(script, {
         URL, Response,
@@ -25,7 +26,15 @@ async function worker(fetchResponse = async () => { throw new Error('offline'); 
             skipWaiting: async () => {},
         },
         caches: { open: async () => cache, match: cache.match },
-        fetch: async (request) => { requests.push(request); return fetchResponse(request); },
+        fetch: async (request) => {
+            if (request === '/offline-shell') {
+                return shellResponse || new Response('shell:/offline-shell', {
+                    headers: { 'X-Wattpilot-App-Shell': '1' },
+                });
+            }
+            requests.push(request);
+            return fetchResponse(request);
+        },
         setTimeout: (fn, delay) => {
             timers.set(++timerId, { fn, delay });
             return timerId;
@@ -73,7 +82,7 @@ test('a slow dashboard falls back after 1.5 seconds without waiting for the serv
     const timer = [...sw.timers.values()][0];
     assert.equal(timer.delay, 1500);
     timer.fn();
-    assert.equal(await (await response).text(), 'shell:/static/offline.html');
+    assert.equal(await (await response).text(), 'shell:/offline-shell');
     finishFetch(new Response('late dashboard'));
     await new Promise(setImmediate);
     assert.equal(sw.timers.size, 0);
@@ -87,7 +96,7 @@ test('offline and server failures use the shell, but authentication failures are
         });
         const response = await sw.request('/', { mode: 'navigate' });
         assert.equal(await response.text(), status === 0 || status >= 500
-            ? 'shell:/static/offline.html'
+            ? 'shell:/offline-shell'
             : 'server response');
         assert.equal(sw.timers.size, 0);
     }
@@ -101,9 +110,19 @@ test('private data endpoints, other pages, writes, and external origins are neve
         ['/settings', { mode: 'navigate' }],
         ['/download', { mode: 'navigate' }],
         ['/', { method: 'POST', mode: 'navigate' }],
-        ['/static/offline.js', { requestOrigin: 'https://other.example' }],
+        ['/static/dashboard.js', { requestOrigin: 'https://other.example' }],
     ]) {
         assert.equal(sw.request(pathname, options), undefined);
     }
     assert.equal(sw.requests.length, 0);
+});
+
+test('installation rejects a login page or server error instead of caching it as the dashboard', async () => {
+    for (const response of [
+        new Response('sign in'),
+        new Response('server error', { status: 503 }),
+        new Response('private dashboard'),
+    ]) {
+        await assert.rejects(worker(undefined, response), /identity-free dashboard shell/);
+    }
 });
