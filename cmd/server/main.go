@@ -64,6 +64,8 @@ func main() {
 	staticDir := "static"
 
 	mux := http.NewServeMux()
+	// A new URL namespace prevents installed service workers from mixing UI releases.
+	mux.Handle("/static/app-v3/", http.StripPrefix("/static/app-v3/", http.FileServer(http.Dir(staticDir))))
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))))
 	mux.HandleFunc("/favicon.ico", handlers.FaviconHandler(staticDir))
 	mux.HandleFunc("/favicon.svg", handlers.FaviconSVGHandler(staticDir))
