@@ -1,9 +1,21 @@
+{{ define "initial-theme" }}
+    <script>
+        (function () {
+            const stored = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (stored === 'dark' || (!stored && prefersDark)) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+{{ end }}
+
 {{ define "app-assets" }}
-    <script src="/static/app-v5/theme.js" defer></script>
+    <script src="/static/app-v6/theme.js" defer></script>
     {{ if not .Public }}
-    <script src="/static/app-v5/sync-status.js" defer></script>
-    <script src="/static/app-v5/offline-storage.js" defer></script>
-    <script src="/static/app-v5/app-shell.js" defer></script>
+    <script src="/static/app-v6/sync-status.js" defer></script>
+    <script src="/static/app-v6/offline-storage.js" defer></script>
+    <script src="/static/app-v6/app-shell.js" defer></script>
     {{ end }}
 {{ end }}
 

@@ -59,7 +59,7 @@ async function worker(fetchResponse = async () => { throw new Error('offline'); 
 
 test('the offline shell and all its precached assets work without an HTTP cache or network', async () => {
     const sw = await worker();
-    for (const file of ['/static/app-v5/app-shell.js', '/static/app-icons.svg', '/static/app-v5/offline-storage.js']) {
+    for (const file of ['/static/app-v6/app-shell.js', '/static/app-icons.svg', '/static/app-v6/offline-storage.js']) {
         assert.ok(sw.saved.has(file), `${file} is needed by offline navigation and the cloud menu`);
     }
     for (const file of sw.saved.keys()) {
@@ -141,7 +141,7 @@ test('private data endpoints, other pages, writes, and external origins are neve
         ['/settings', { mode: 'navigate' }],
         ['/download', { mode: 'navigate' }],
         ['/', { method: 'POST', mode: 'navigate' }],
-        ['/static/app-v5/dashboard.js', { requestOrigin: 'https://other.example' }],
+        ['/static/app-v6/dashboard.js', { requestOrigin: 'https://other.example' }],
     ]) {
         assert.equal(sw.request(pathname, options), undefined);
     }
