@@ -5,13 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
     <title>About – Wattpilot Dashboard</title>
-    {{ template "app-assets" }}
+    {{ template "app-assets" . }}
+    {{ if not .Public }}
     <script src="/static/app-v3/data-freshness.js" defer></script>
     <script src="/static/pwa-register.js" defer></script>
+    <link rel="manifest" href="/static/manifest.json">
+    {{ end }}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
-    <link rel="manifest" href="/static/manifest.json">
     <meta name="theme-color" content="#059669">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -30,7 +32,7 @@
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
-    {{ template "app-header" }}
+    {{ template "app-header" . }}
 
     <main class="app-main max-w-3xl mx-auto px-6 py-16">
 
@@ -41,6 +43,9 @@
             <p class="text-xl text-gray-400 leading-relaxed max-w-xl mx-auto">
                 A personal dashboard for tracking your EV charging costs, energy consumption, and savings.
             </p>
+            {{ if .Public }}
+            <p class="text-sm text-gray-400 mt-4">This page is public. Sign in to access charging data, charts, and settings.</p>
+            {{ end }}
         </div>
 
         <!-- What it does -->

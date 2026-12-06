@@ -122,6 +122,12 @@ resource authConfig 'Microsoft.App/containerApps/authConfigs@2024-03-01' = if (h
     globalValidation: {
       unauthenticatedClientAction: 'RedirectToLoginPage'
       redirectToProvider: 'azureactivedirectory'
+      excludedPaths: [
+        '/info'
+        '/static/*'
+        '/favicon.svg'
+        '/favicon.ico'
+      ]
     }
     login: {
       tokenStore: {

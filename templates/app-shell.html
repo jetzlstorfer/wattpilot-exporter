@@ -1,18 +1,23 @@
 {{ define "app-assets" }}
     <script src="/static/app-v3/theme.js" defer></script>
+    {{ if not .Public }}
     <script src="/static/app-v3/sync-status.js" defer></script>
     <script src="/static/app-v3/offline-storage.js" defer></script>
     <script src="/static/app-v3/app-shell.js" defer></script>
+    {{ end }}
 {{ end }}
 
 {{ define "app-header" }}
     <header class="app-header">
         <div class="app-header-inner">
-            <a href="/" class="app-brand" aria-label="Wattpilot home">
+            <a href="{{ if .Public }}/info{{ else }}/{{ end }}" class="app-brand" aria-label="{{ if .Public }}Wattpilot info{{ else }}Wattpilot home{{ end }}">
                 <img src="/favicon.svg" width="32" height="32" alt="">
                 <span>Wattpilot</span>
             </a>
             <div class="app-header-actions">
+                {{ if .Public }}
+                <a href="/" class="sync-button">Sign in</a>
+                {{ else }}
                 <div id="sync-panel" class="sync-control" data-state="needs-sync">
                     <button id="sync-menu-toggle" type="button" class="sync-trigger" popovertarget="sync-menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="sync-menu" aria-label="Synchronization: checking freshness">
                         <svg class="sync-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -46,13 +51,16 @@
                         <p class="sync-footnote">Months opened in the dashboard are saved on this device for offline use.</p>
                     </section>
                 </div>
+                {{ end }}
                 <button id="themeToggle" type="button" class="icon-button" aria-label="Switch to dark theme">
                     <svg width="22" height="22" aria-hidden="true"><use id="theme-glyph" href="/static/app-icons.svg#moon"></use></svg>
                 </button>
             </div>
         </div>
     </header>
+    {{ if not .Public }}
     <p id="device-notice" class="device-notice" role="status" hidden></p>
+    {{ end }}
 {{ end }}
 
 {{ define "app-navigation" }}

@@ -341,7 +341,7 @@ func TestAppNavigationIsSharedOnEveryPage(t *testing.T) {
 		{"dashboard", "template.html", "/", DashboardData{}},
 		{"charts", "charts.html", "/charts", ChartsData{}},
 		{"settings", "settings.html", "/settings", SettingsData{}},
-		{"info", "info.html", "/info", nil},
+		{"info", "info.html", "/info", InfoData{}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			tmpl, err := parsePageTemplate(filepath.Join("..", "..", "templates"), test.file)
@@ -364,6 +364,55 @@ func TestAppNavigationIsSharedOnEveryPage(t *testing.T) {
 			}
 			if strings.Contains(body, `id="hamburger"`) || !strings.Contains(body, `popover="auto"`) {
 				t.Fatal("page does not use the shared cloud menu and bottom navigation")
+			}
+		})
+	}
+}
+
+func TestInfoHandlerSeparatesPublicAndAuthenticatedUI(t *testing.T) {
+	handler := InfoHandler(filepath.Join("..", "..", "templates"))
+	for _, test := range []struct {
+		name      string
+		principal string
+		public    bool
+	}{
+		{"signed in", "private-principal", false},
+		{"anonymous", "", true},
+		{"empty identity", " \t ", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, "/info", nil)
+			request.Header.Set("X-MS-CLIENT-PRINCIPAL-ID", test.principal)
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, request)
+			if recorder.Code != http.StatusOK || recorder.Header().Get("Cache-Control") != "no-store" ||
+				recorder.Header().Get("Content-Type") != "text/html; charset=utf-8" {
+				t.Fatalf("unexpected Info response: status=%d headers=%v", recorder.Code, recorder.Header())
+			}
+
+			body := recorder.Body.String()
+			for _, shared := range []string{"Wattpilot Exporter", "Official Price Rates", `id="themeToggle"`, `id="app-navigation"`, "/static/app-v3/theme.js", "/static/app-v3/dashboard.css"} {
+				if !strings.Contains(body, shared) {
+					t.Errorf("Info is missing %s", shared)
+				}
+			}
+			if strings.Contains(body, "private-principal") {
+				t.Fatal("Info contains an account identifier")
+			}
+			for _, private := range []string{
+				`id="sync-menu"`, `id="sync-now"`, `id="clear-data"`,
+				"/static/app-v3/sync-status.js", "/static/app-v3/offline-storage.js",
+				"/static/app-v3/app-shell.js", "/static/app-v3/data-freshness.js",
+				"/static/pwa-register.js", "/static/manifest.json",
+			} {
+				if strings.Contains(body, private) == test.public {
+					t.Errorf("unexpected private feature %s for public=%t", private, test.public)
+				}
+			}
+			for _, public := range []string{`<a href="/" class="sync-button">Sign in</a>`, "This page is public.", `aria-label="Wattpilot info"`} {
+				if strings.Contains(body, public) != test.public {
+					t.Errorf("unexpected guest content %s for public=%t", public, test.public)
+				}
 			}
 		})
 	}

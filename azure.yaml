@@ -10,21 +10,37 @@ hooks:
       shell: sh
       run: |
         set -eu
+        subscription="${AZURE_SUBSCRIPTION_ID:?AZURE_SUBSCRIPTION_ID is required}"
         resource_group="${AZURE_RESOURCE_GROUP:-rg-${AZURE_ENV_NAME:?AZURE_ENV_NAME is required}}"
         app_name="${AZURE_CONTAINER_APP_NAME:-wattpilot}"
         job_name="${AZURE_SYNC_JOB_NAME:-wattpilot-daily-sync}"
-        image="$(az containerapp show --resource-group "$resource_group" --name "$app_name" --query 'properties.template.containers[0].image' --output tsv)"
+        image="$(az containerapp show --subscription "$subscription" --resource-group "$resource_group" --name "$app_name" --query 'properties.template.containers[0].image' --output tsv)"
         if [ -z "$image" ]; then
           echo "Unable to determine the deployed Wattpilot image." >&2
           exit 1
         fi
         echo "Updating $job_name to the web app image. The job must exist; run azd provision first."
-        az containerapp job update --resource-group "$resource_group" --name "$job_name" --image "$image" --only-show-errors --output none
+        az containerapp job update --subscription "$subscription" --resource-group "$resource_group" --name "$job_name" --image "$image" --only-show-errors --output none
         azd env set CONTAINER_IMAGE "$image"
+        # Use ARM reads: containerapp auth show suppresses errors as empty configuration.
+        auth_url="/subscriptions/$subscription/resourceGroups/$resource_group/providers/Microsoft.App/containerApps/$app_name/authConfigs?api-version=2024-03-01"
+        auth_id="$(az rest --method get --url "$auth_url" --subscription "$subscription" --query 'value[?name == `current` && properties.platform.enabled == `true`].id | [0]' --output tsv --only-show-errors)"
+        if [ -n "$auth_id" ]; then
+          extra_paths="$(az resource show --ids "$auth_id" --subscription "$subscription" --api-version 2024-03-01 --query 'properties.globalValidation.excludedPaths[?!contains(`["/info","/static/*","/favicon.svg","/favicon.ico"]`, @)] || `[]`' --output json --only-show-errors)"
+          echo "Allowing public Info and static assets; preserving authentication for application data."
+          az resource update --ids "$auth_id" --subscription "$subscription" --api-version 2024-03-01 \
+            --set "properties.globalValidation.excludedPaths=$extra_paths" \
+            --add properties.globalValidation.excludedPaths /info '/static/*' /favicon.svg /favicon.ico \
+            --only-show-errors --output none
+        else
+          echo "Easy Auth is absent or disabled; no public-route update is needed."
+        fi
     windows:
       shell: pwsh
       run: |
         $ErrorActionPreference = 'Stop'
+        $subscription = $env:AZURE_SUBSCRIPTION_ID
+        if (-not $subscription) { throw 'AZURE_SUBSCRIPTION_ID is required' }
         $resourceGroup = $env:AZURE_RESOURCE_GROUP
         if (-not $resourceGroup) {
           if (-not $env:AZURE_ENV_NAME) { throw 'AZURE_ENV_NAME is required' }
@@ -32,14 +48,30 @@ hooks:
         }
         $appName = if ($env:AZURE_CONTAINER_APP_NAME) { $env:AZURE_CONTAINER_APP_NAME } else { 'wattpilot' }
         $jobName = if ($env:AZURE_SYNC_JOB_NAME) { $env:AZURE_SYNC_JOB_NAME } else { 'wattpilot-daily-sync' }
-        $image = az containerapp show --resource-group $resourceGroup --name $appName --query 'properties.template.containers[0].image' --output tsv
+        $image = az containerapp show --subscription $subscription --resource-group $resourceGroup --name $appName --query 'properties.template.containers[0].image' --output tsv
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         if (-not $image) { throw 'Unable to determine the deployed Wattpilot image.' }
         Write-Host "Updating $jobName to the web app image. The job must exist; run azd provision first."
-        az containerapp job update --resource-group $resourceGroup --name $jobName --image $image --only-show-errors --output none
+        az containerapp job update --subscription $subscription --resource-group $resourceGroup --name $jobName --image $image --only-show-errors --output none
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         azd env set CONTAINER_IMAGE $image
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        # Use ARM reads: containerapp auth show suppresses errors as empty configuration.
+        $authUrl = "/subscriptions/$subscription/resourceGroups/$resourceGroup/providers/Microsoft.App/containerApps/$appName/authConfigs?api-version=2024-03-01"
+        $authId = az rest --method get --url $authUrl --subscription $subscription --query 'value[?name == `current` && properties.platform.enabled == `true`].id | [0]' --output tsv --only-show-errors
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        if ($authId) {
+          $extraPaths = az resource show --ids $authId --subscription $subscription --api-version 2024-03-01 --query 'properties.globalValidation.excludedPaths[?!contains(`["/info","/static/*","/favicon.svg","/favicon.ico"]`, @)] || `[]`' --output json --only-show-errors
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host 'Allowing public Info and static assets; preserving authentication for application data.'
+          az resource update --ids $authId --subscription $subscription --api-version 2024-03-01 `
+            --set "properties.globalValidation.excludedPaths=$($extraPaths -join "`n")" `
+            --add properties.globalValidation.excludedPaths /info '/static/*' /favicon.svg /favicon.ico `
+            --only-show-errors --output none
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        } else {
+          Write-Host 'Easy Auth is absent or disabled; no public-route update is needed.'
+        }
 
 services:
   wattpilot:
