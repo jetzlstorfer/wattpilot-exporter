@@ -8,13 +8,12 @@
     {{ if .CheckFreshness }}
     <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}" data-month="{{ .Date }}">
     {{ end }}
-    <script src="/static/chart.min.js"></script>
-    <script src="/static/data-freshness.js" defer></script>
-    <script src="/static/offline-cache.js" defer></script>
+    <script src="/static/chart.min.js" defer></script>
+    <script src="/static/theme.js" defer></script>
+    <script src="/static/sync-status.js" defer></script>
+    <script src="/static/dashboard-charts.js" defer></script>
+    <script src="/static/dashboard.js" defer></script>
     <script src="/static/pwa-register.js" defer></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
@@ -47,19 +46,39 @@
             <div class="flex items-center gap-1" style="position: relative;">
                 <div class="nav-links" id="navLinks">
                     <a href="/" class="px-4 py-2 rounded-xl text-sm font-medium bg-white/10 text-white">Dashboard</a>
-                    <a href="/charts" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Charts</a>
-                    <a href="/settings" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Settings</a>
-                    <a href="/info" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Info</a>
+                    <a href="/charts" data-online-only class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Charts</a>
+                    <a href="/settings" data-online-only class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Settings</a>
+                    <a href="/info" data-online-only class="px-4 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">Info</a>
                     <button id="themeToggle" type="button" class="px-3 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all" aria-label="Toggle theme">🌙</button>
                 </div>
                 <button id="hamburger" type="button" class="hamburger px-3 py-2 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="navLinks">☰</button>
-                <a href="/refresh" class="ml-2 px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors shadow-lg shadow-emerald-900/30">↻ Refresh</a>
             </div>
         </div>
     </nav>
 
     <main class="max-w-6xl mx-auto px-6 py-10">
 
+        <section id="sync-panel" class="sync-panel" data-state="needs-sync" aria-label="Data synchronization">
+            <div class="sync-summary">
+                <svg class="sync-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <use href="/static/sync-icons.svg#cloud"></use>
+                    <use id="sync-glyph" href="/static/sync-icons.svg#pending"></use>
+                </svg>
+                <div>
+                    <p id="sync-status" class="sync-title" role="status" aria-live="polite" aria-atomic="true">Checking freshness</p>
+                    <p id="sync-detail" class="sync-detail">Opening your saved dashboard.</p>
+                    <p id="sync-updated" class="sync-updated"></p>
+                </div>
+            </div>
+            <div class="sync-actions">
+                <span id="connection-status" class="connection-status">Connecting</span>
+                <button id="sync-now" type="button" class="sync-button">Sync now</button>
+            </div>
+        </section>
+        <p id="device-notice" class="device-notice" role="status" hidden></p>
+
+        <div id="dashboard-content">
+        {{ block "dashboard-content" . }}
         {{ if .CheckFreshness }}{{ if not .Error }}
         <div id="data-fallback-warning" class="data-fallback-warning" role="status" {{ if not .DataFallback }}hidden{{ end }}>
             Live charging data is unavailable. Showing saved data{{ if .DataUpdatedAt }} (last updated <time datetime="{{ .DataUpdatedAt }}">{{ .DataUpdatedLabel }}</time>){{ end }}. Check the connection and configuration; the app will retry when possible.
@@ -69,21 +88,19 @@
         <!-- Page header + month navigation -->
         <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-10">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-widest text-blue-400 mb-1">Monthly Overview</p>
-                <h1 class="text-4xl font-extrabold text-white tracking-tight">{{ .FormattedDate }}</h1>
+                <h1 id="month-title" class="text-4xl font-extrabold text-white tracking-tight">{{ .FormattedDate }}</h1>
             </div>
-            <div class="flex items-center gap-2">
-                {{ if .PrevMonth }}
-                <a href="?date={{ .PrevMonth }}" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium card hover:bg-gray-800 transition-all text-gray-300">
+            <div class="month-navigation">
+                <a id="prev-month" data-month="{{ .PrevMonth }}" href="?date={{ .PrevMonth }}" class="month-step" {{ if not .PrevMonth }}hidden{{ end }}>
                     ← {{ .PrevMonth }}
                 </a>
-                {{ end }}
-                {{ if .NextMonth }}
-                <a href="?date={{ .NextMonth }}" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium card hover:bg-gray-800 transition-all text-gray-300">
+                <select id="month-select" class="month-select" aria-label="Choose a month">
+                    <option value="{{ .Date }}">{{ .FormattedDate }}</option>
+                </select>
+                <a id="next-month" data-month="{{ .NextMonth }}" href="?date={{ .NextMonth }}" class="month-step" {{ if not .NextMonth }}hidden{{ end }}>
                     {{ .NextMonth }} →
                 </a>
-                {{ end }}
-                <a href="/download?date={{ .Date }}" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-700 hover:bg-emerald-600 text-white transition-colors shadow-lg" title="Download monthly report as Excel">
+                <a id="download-month" data-online-only href="/download?date={{ .Date }}" class="excel-button" title="Download monthly report as Excel">
                     ⬇ Excel
                 </a>
             </div>
@@ -100,31 +117,31 @@
         </div>
         {{ end }}
 
+        <section id="empty-state" class="card rounded-2xl p-6 mb-8" {{ if not .OfflineShell }}hidden{{ end }}>
+            <h2 class="text-lg font-bold text-white mb-1">No saved dashboard yet</h2>
+            <p class="text-sm text-gray-400">Connect and choose Sync now to save this month's charging data on your device.</p>
+        </section>
+
+        <div id="dashboard" {{ if .OfflineShell }}hidden{{ end }}>
         <!-- Charging status banner -->
-        {{ if .IsCurrentMonth }}
-            {{ if .IsCharging }}
-            <div class="mb-8 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 px-6 py-4 flex items-center gap-4">
+            <div id="charging-banner" class="mb-8 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 px-6 py-4 flex items-center gap-4" {{ if not (and .IsCurrentMonth .IsCharging) }}hidden{{ end }}>
                 <span class="pulse-dot inline-block w-3 h-3 rounded-full bg-emerald-400"></span>
-                <span class="text-emerald-300 font-semibold">Vehicle is currently charging</span>
+                <span id="charging-label" class="text-emerald-300 font-semibold">Vehicle was charging at the last data update</span>
             </div>
-            {{ end }}
-        {{ end }}
 
         <!-- Charge to Company banner -->
-        {{ if .Sessions }}
-        <div class="card rounded-2xl p-6 mb-6 border border-amber-500/20 bg-gradient-to-r from-amber-950/30 to-transparent">
+        <div id="company-card" class="card rounded-2xl p-6 mb-6 border border-amber-500/20 bg-gradient-to-r from-amber-950/30 to-transparent" {{ if not .Sessions }}hidden{{ end }}>
             <div class="flex items-center justify-between">
                 <div>
                     <div class="flex items-center gap-2 mb-2">
                         <span class="text-2xl">🧾</span>
                         <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">Charge to Company</span>
                     </div>
-                    <div class="text-4xl font-extrabold text-amber-400">€ {{ printf "%.2f" .TotalPrice }}</div>
-                    <div class="text-sm text-gray-400 mt-1">Amount to invoice your employer for {{ .FormattedDate }}</div>
+                    <div id="company-total" class="text-4xl font-extrabold text-amber-400">€ {{ printf "%.2f" .TotalPrice }}</div>
+                    <div id="company-description" class="text-sm text-gray-400 mt-1">Amount to invoice your employer for {{ .FormattedDate }}</div>
                 </div>
             </div>
         </div>
-        {{ end }}
 
         <!-- KPI cards -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -133,7 +150,7 @@
                     <span class="text-2xl">⚡</span>
                     <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Total Energy</span>
                 </div>
-                <div class="text-3xl font-extrabold text-white">{{ printf "%.2f" .TotalEnergy }}</div>
+                <div id="energy" class="text-3xl font-extrabold text-white">{{ printf "%.2f" .TotalEnergy }}</div>
                 <div class="text-sm text-gray-500 mt-1">kWh charged</div>
             </div>
             <div class="card rounded-2xl p-6">
@@ -141,7 +158,7 @@
                     <span class="text-2xl">💶</span>
                     <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Total Cost</span>
                 </div>
-                <div class="text-3xl font-extrabold text-white">{{ printf "%.2f" .TotalPrice }}</div>
+                <div id="cost" class="text-3xl font-extrabold text-white">{{ printf "%.2f" .TotalPrice }}</div>
                 <div class="text-sm text-gray-500 mt-1">€ (official rate)</div>
             </div>
             <div class="card rounded-2xl p-6">
@@ -149,7 +166,7 @@
                     <span class="text-2xl">📈</span>
                     <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Est. Savings</span>
                 </div>
-                <div class="text-3xl font-extrabold text-emerald-400">{{ printf "%.2f" .TotalMargin }}</div>
+                <div id="margin" class="text-3xl font-extrabold text-emerald-400">{{ printf "%.2f" .TotalMargin }}</div>
                 <div class="text-sm text-gray-500 mt-1">€ margin</div>
             </div>
             <div class="card rounded-2xl p-6">
@@ -157,38 +174,32 @@
                     <span class="text-2xl">🔌</span>
                     <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Sessions</span>
                 </div>
-                <div class="text-3xl font-extrabold text-blue-400">{{ .ChargingSessions }}</div>
+                <div id="count" class="text-3xl font-extrabold text-blue-400">{{ .ChargingSessions }}</div>
                 <div class="text-sm text-gray-500 mt-1">charging sessions</div>
             </div>
         </div>
 
         <!-- Chart -->
-        {{ if .Sessions }}
-        <div class="card rounded-2xl p-6 mb-8">
+        <div id="sessions-card" class="card rounded-2xl p-6 mb-8" {{ if not .Sessions }}hidden{{ end }}>
             <h2 class="text-lg font-bold text-white mb-1">Charging Sessions</h2>
             <p class="text-sm text-gray-500 mb-6">Energy (kWh) and cost (€) per session</p>
             <div class="relative" style="height:280px;">
-                <canvas id="sessionsChart"></canvas>
+                <canvas id="sessionsChart" role="img" aria-label="Energy and cost for each charging session"></canvas>
             </div>
         </div>
-        {{ end }}
 
         <!-- Latest session footer -->
-        {{ if not .IsCharging }}
-        {{ if .LatestSession }}
-        <div class="card rounded-2xl px-6 py-4 flex items-center gap-3 mb-8">
+        <div id="latest-session-card" class="card rounded-2xl px-6 py-4 flex items-center gap-3 mb-8" {{ if or .IsCharging (not .LatestSession) }}hidden{{ end }}>
             <span class="text-gray-500 text-sm">🕒 Latest session ended:</span>
-            <span class="text-gray-300 font-medium text-sm">{{ .LatestSession }}</span>
+            <span id="latest-session" class="text-gray-300 font-medium text-sm">{{ .LatestSession }}</span>
         </div>
-        {{ end }}
-        {{ end }}
 
         <!-- Charging outlook -->
-        <div class="card rounded-2xl p-6 mb-8 border border-sky-500/20 bg-gradient-to-br from-sky-950/40 via-transparent to-emerald-950/20">
+        <div id="forecast-panel" class="card rounded-2xl p-6 mb-8 border border-sky-500/20 bg-gradient-to-br from-sky-950/40 via-transparent to-emerald-950/20">
             <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6 mb-6">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-widest text-sky-400 mb-1">Charging Outlook</p>
                     <h2 class="text-2xl font-extrabold text-white tracking-tight">Weather and PV forecast</h2>
+                    <p class="saved-forecast-note" hidden>Saved forecast, not live weather. Reconnect to update it.</p>
                     {{ if .Forecast.Configured }}
                     <p class="text-sm text-gray-400 mt-2">Plan charging around the next 24 hours of local weather and estimated solar production.</p>
                     {{ else }}
@@ -208,7 +219,7 @@
                         <div class="h-full rounded-2xl border border-sky-500/30 bg-sky-950/30 p-6 flex flex-col">
                             <div class="flex items-center gap-2 mb-3">
                                 <span class="text-2xl">🌡️</span>
-                                <span class="text-xs font-semibold uppercase tracking-wider text-sky-400">Current Weather</span>
+                                <span class="text-xs font-semibold uppercase tracking-wider text-sky-400">Weather Snapshot</span>
                             </div>
                             <div class="flex items-end gap-2">
                                 <div class="text-4xl font-extrabold text-white">{{ printf "%.1f" .Forecast.CurrentTemperature }}°C</div>
@@ -274,11 +285,11 @@
 
                 <div class="rounded-2xl border border-white/10 bg-black/10 p-5">
                     <div class="mb-4">
-                        <h3 class="text-lg font-bold text-white">Next 24 Hours</h3>
+                        <h3 class="text-lg font-bold text-white">24-hour forecast</h3>
                         <p class="text-sm text-gray-500">Temperature line with PV estimate bars. Highlighted bars mark the recommended charging window.</p>
                     </div>
                     <div class="relative" style="height:300px;">
-                        <canvas id="forecastChart"></canvas>
+                        <canvas id="forecastChart" role="img" aria-label="Temperature and estimated solar production for the next 24 hours"></canvas>
                     </div>
                 </div>
                 {{ else }}
@@ -292,9 +303,12 @@
                     <div class="text-white font-semibold mb-1">Enable weather and PV planning</div>
                     <div class="text-sm text-gray-400">Add latitude, longitude, and optional PV size in Settings to get a daily charging recommendation.</div>
                 </div>
-                <a href="/settings" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors">Configure Forecasts</a>
+                <a href="/settings" data-online-only class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors">Configure Forecasts</a>
             </div>
             {{ end }}
+        </div>
+        </div>
+        {{ end }}
         </div>
 
     </main>
@@ -302,189 +316,13 @@
     <footer class="max-w-6xl mx-auto px-6 pb-10 pt-4 flex items-center justify-between text-xs text-gray-600">
         <span>Wattpilot Dashboard</span>
         <div class="flex gap-4">
-            <a href="/refresh" class="hover:text-gray-400 transition-colors">Refresh data</a>
-            <a href="/charts" class="hover:text-gray-400 transition-colors">Full charts</a>
-            <a href="/info" class="hover:text-gray-400 transition-colors">About</a>
+            <button id="clear-data" type="button" class="hover:text-gray-400 transition-colors">Clear offline copy</button>
+            <a href="/charts" data-online-only class="hover:text-gray-400 transition-colors">Full charts</a>
+            <a href="/info" data-online-only class="hover:text-gray-400 transition-colors">About</a>
         </div>
     </footer>
 
-    <script src="/static/theme.js"></script>
-
-    {{ if .Sessions }}
-    <script>
-    (function(){
-        const isDark = document.documentElement.classList.contains('dark');
-        const tickColor = isDark ? '#6B7280' : '#4B5563';
-        const gridColor = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.10)';
-        const tooltipStyle = isDark
-            ? {
-                backgroundColor: 'rgba(17,24,39,0.95)',
-                borderColor: 'rgba(255,255,255,0.08)',
-                borderWidth: 1,
-                titleColor: '#F9FAFB',
-                bodyColor: '#D1D5DB',
-            }
-            : {
-                backgroundColor: 'rgba(255,255,255,0.98)',
-                borderColor: 'rgba(15,23,42,0.15)',
-                borderWidth: 1,
-                titleColor: '#0F172A',
-                bodyColor: '#334155',
-            };
-
-        const labels = [{{ range .Sessions }}"{{ .EndTime }}",{{ end }}];
-        const energyData = [{{ range .Sessions }}{{ .Energy }},{{ end }}];
-        const priceData = [{{ range .Sessions }}{{ .Price }},{{ end }}];
-
-        const ctx = document.getElementById('sessionsChart').getContext('2d');
-        new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: labels,
-                datasets: [
-                    {
-                        label: 'Energy (kWh)',
-                        data: energyData,
-                        backgroundColor: 'rgba(59,130,246,0.7)',
-                        borderColor: 'rgba(59,130,246,1)',
-                        borderWidth: 0,
-                        borderRadius: 5,
-                        yAxisID: 'y',
-                    },
-                    {
-                        label: 'Cost (€)',
-                        data: priceData,
-                        backgroundColor: 'rgba(16,185,129,0.7)',
-                        borderColor: 'rgba(16,185,129,1)',
-                        borderWidth: 0,
-                        borderRadius: 5,
-                        yAxisID: 'y1',
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                interaction: { mode: 'index', intersect: false },
-                plugins: {
-                    legend: { labels: { color: tickColor, font: { family: 'Inter' } } },
-                    tooltip: tooltipStyle
-                },
-                scales: {
-                    x: {
-                        ticks: { color: tickColor, maxRotation: 45, font: { size: 11 } },
-                        grid: { color: gridColor }
-                    },
-                    y: {
-                        type: 'linear',
-                        position: 'left',
-                        ticks: { color: tickColor },
-                        grid: { color: gridColor },
-                        title: { display: true, text: 'kWh', color: tickColor }
-                    },
-                    y1: {
-                        type: 'linear',
-                        position: 'right',
-                        ticks: { color: tickColor },
-                        grid: { drawOnChartArea: false },
-                        title: { display: true, text: '€', color: tickColor }
-                    }
-                }
-            }
-        });
-    })();
-    </script>
-    {{ end }}
-
-    {{ if .Forecast.Available }}
-    <script>
-    (function() {
-        const isDark = document.documentElement.classList.contains('dark');
-        const tickColor = isDark ? '#6B7280' : '#4B5563';
-        const gridColor = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.10)';
-        const labels = [{{ range .Forecast.Hours }}"{{ .TimeLabel }}",{{ end }}];
-        const temperatures = [{{ range .Forecast.Hours }}{{ printf "%.1f" .TemperatureC }},{{ end }}];
-        const pvData = [{{ range .Forecast.Hours }}{{ printf "%.2f" .PVKwh }},{{ end }}];
-        const pvColors = [{{ range .Forecast.Hours }}{{ if .Recommended }}'rgba(16,185,129,0.85)'{{ else }}'rgba(56,189,248,0.55)'{{ end }},{{ end }}];
-
-        const chartCanvas = document.getElementById('forecastChart');
-        if (!chartCanvas) return;
-
-        new Chart(chartCanvas.getContext('2d'), {
-            data: {
-                labels: labels,
-                datasets: [
-                    {
-                        type: 'bar',
-                        label: 'PV estimate (kWh)',
-                        data: pvData,
-                        backgroundColor: pvColors,
-                        borderRadius: 5,
-                        yAxisID: 'y',
-                    },
-                    {
-                        type: 'line',
-                        label: 'Temperature (°C)',
-                        data: temperatures,
-                        borderColor: 'rgba(251,191,36,0.95)',
-                        backgroundColor: 'rgba(251,191,36,0.18)',
-                        fill: false,
-                        pointRadius: 3,
-                        tension: 0.35,
-                        yAxisID: 'y1',
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                interaction: { mode: 'index', intersect: false },
-                plugins: {
-                    legend: { labels: { color: tickColor, font: { family: 'Inter' } } }
-                },
-                scales: {
-                    x: {
-                        ticks: { color: tickColor, maxRotation: 45, minRotation: 45, font: { size: 11 } },
-                        grid: { color: gridColor }
-                    },
-                    y: {
-                        type: 'linear',
-                        position: 'left',
-                        ticks: { color: tickColor },
-                        grid: { color: gridColor },
-                        title: { display: true, text: 'kWh', color: tickColor }
-                    },
-                    y1: {
-                        type: 'linear',
-                        position: 'right',
-                        ticks: { color: tickColor },
-                        grid: { drawOnChartArea: false },
-                        title: { display: true, text: '°C', color: tickColor }
-                    }
-                }
-            }
-        });
-    })();
-    </script>
-    {{ end }}
-
-    <script>
-    (function() {
-        const hamburger = document.getElementById('hamburger');
-        const navLinks = document.getElementById('navLinks');
-        if (!hamburger || !navLinks) return;
-        hamburger.addEventListener('click', function(e) {
-            e.stopPropagation();
-            const isOpen = navLinks.classList.toggle('open');
-            hamburger.setAttribute('aria-expanded', String(isOpen));
-        });
-        document.addEventListener('click', function(e) {
-            if (!hamburger.contains(e.target) && !navLinks.contains(e.target)) {
-                navLinks.classList.remove('open');
-                hamburger.setAttribute('aria-expanded', 'false');
-            }
-        });
-    })();
-    </script>
+    <script id="dashboard-data" type="application/json">{{ . }}</script>
+    <noscript><p class="max-w-6xl mx-auto px-6 pb-10">Automatic sync and offline viewing need JavaScript. <a href="/refresh">Refresh data</a>.</p></noscript>
 </body>
 </html>
