@@ -122,6 +122,7 @@ resource authConfig 'Microsoft.App/containerApps/authConfigs@2024-03-01' = if (h
     globalValidation: {
       unauthenticatedClientAction: 'RedirectToLoginPage'
       redirectToProvider: 'azureactivedirectory'
+      // Only postdeploy opens /, after the new revision is ready; older images serve charging data there.
       excludedPaths: [
         '/info'
         '/static/*'

@@ -8,8 +8,9 @@ const { test } = require('node:test');
 const root = path.join(__dirname, '..');
 const config = readFileSync(path.join(root, 'azure.yaml'), 'utf8');
 const bicep = readFileSync(path.join(root, 'infra', 'modules', 'container-app.bicep'), 'utf8');
-const publicPaths = [...bicep.match(/excludedPaths:\s*\[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)]
+const provisionPaths = [...bicep.match(/excludedPaths:\s*\[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)]
     .map((match) => match[1]);
+const publicPaths = ['/', ...provisionPaths];
 const subscription = '00000000-0000-0000-0000-000000000001';
 const authId = `/subscriptions/${subscription}/resourceGroups/rg-fixture/providers/Microsoft.App/containerApps/wattpilot/authConfigs/current`;
 const image = 'docker.io/example/wattpilot:immutable-fixture';
@@ -36,6 +37,8 @@ az() {
     'rest --method')
       [ "$TEST_FAILURE" != auth-list ] || return 19
       printf '%s\\n' "$TEST_AUTH_ID" ;;
+    'resource wait')
+      [ "$TEST_FAILURE" != revision-ready ] || return 22 ;;
     'resource show')
       [ "$TEST_FAILURE" != auth-read ] || return 20
       printf '%s\\n' "$TEST_EXTRA_PATHS" ;;
@@ -69,6 +72,9 @@ function az {
     'rest --method' {
       if ($env:TEST_FAILURE -eq 'auth-list') { $global:LASTEXITCODE = 19; return }
       $env:TEST_AUTH_ID
+    }
+    'resource wait' {
+      if ($env:TEST_FAILURE -eq 'revision-ready') { $global:LASTEXITCODE = 22 }
     }
     'resource show' {
       if ($env:TEST_FAILURE -eq 'auth-read') { $global:LASTEXITCODE = 20; return }
@@ -126,7 +132,8 @@ function runHook(t, shell, { paths = [], failure = '', enabled = true } = {}) {
 }
 
 for (const shell of shells) {
-    test(`${shell.name}: deploy adds only public Info routes and preserves existing auth exclusions`, (t) => {
+    test(`${shell.name}: deploy opens home only after revision readiness and preserves existing exclusions`, (t) => {
+        assert.ok(!provisionPaths.includes('/'), 'provisioning must not open an older image that still serves data at home');
         let paths = ['/healthz', '/custom/*', '/info'];
         for (let deployment = 0; deployment < 2; deployment++) {
             const result = runHook(t, shell, { paths });
@@ -135,21 +142,26 @@ for (const shell of shells) {
             const jobUpdate = result.calls.find((args) => args.slice(0, 4).join(' ') === 'az containerapp job update');
             assert.equal(jobUpdate[jobUpdate.indexOf('--image') + 1], image);
             const update = result.calls.find((args) => args.slice(0, 3).join(' ') === 'az resource update');
+            const ready = result.calls.find((args) => args.slice(0, 3).join(' ') === 'az resource wait');
+            assert.equal(ready[ready.indexOf('--ids') + 1], authId.replace('/authConfigs/current', ''));
+            assert.match(ready[ready.indexOf('--custom') + 1], /activeRevisionsMode == `"Single"`/);
+            assert.match(ready[ready.indexOf('--custom') + 1], /latestReadyRevisionName == properties.latestRevisionName/);
             assert.equal(update[update.indexOf('--ids') + 1], authId);
-            assert.ok(result.calls.indexOf(update) > result.calls.indexOf(jobUpdate));
+            assert.ok(result.calls.indexOf(ready) > result.calls.indexOf(jobUpdate));
+            assert.ok(result.calls.indexOf(update) > result.calls.indexOf(ready));
             const assignment = update[update.indexOf('--set') + 1];
             const property = 'properties.globalValidation.excludedPaths';
             assert.ok(assignment.startsWith(`${property}=`));
             const addIndex = update.indexOf('--add');
             assert.equal(update[addIndex + 1], property);
             const added = update.slice(addIndex + 2, update.indexOf('--only-show-errors'));
-            assert.deepEqual(added, publicPaths, 'deploy and provision must use the same public routes');
+            assert.deepEqual(added, publicPaths, 'only deploy may add home to the provisioning exclusions');
             paths = [...JSON.parse(assignment.slice(property.length + 1)), ...added];
             assert.deepEqual(paths, ['/healthz', '/custom/*', ...publicPaths], 'repeated deployments must not duplicate paths');
             assert.equal(update.filter((arg) => arg === '--set').length, 1, 'no other auth settings may be assigned');
             assert.ok(!update.includes('--enabled') && !update.includes('--action'));
 
-            for (const privatePath of ['/', '/charts', '/settings', '/settings/fetch-price', '/download', '/offline-snapshot', '/offline-shell', '/service-worker.js', '/data-status', '/refresh']) {
+            for (const privatePath of ['/dashboard', '/dashboard/', '/charts', '/settings', '/settings/fetch-price', '/download', '/offline-snapshot', '/offline-shell', '/service-worker.js', '/data-status', '/refresh']) {
                 assert.ok(!paths.some((publicPath) => publicPath.endsWith('*')
                     ? privatePath.startsWith(publicPath.slice(0, -1)) : privatePath === publicPath),
                 `${privatePath} must remain protected`);
@@ -165,7 +177,7 @@ for (const shell of shells) {
         assert.match(result.stdout, /Easy Auth is absent or disabled/);
     });
 
-    for (const [failure, status] of [['image-read', 17], ['job-update', 18], ['auth-list', 19], ['auth-read', 20], ['auth-update', 21]]) {
+    for (const [failure, status] of [['image-read', 17], ['job-update', 18], ['auth-list', 19], ['revision-ready', 22], ['auth-read', 20], ['auth-update', 21]]) {
         test(`${shell.name}: ${failure} errors fail the deployment`, (t) => {
             const result = runHook(t, shell, { failure });
             if (!result) return;

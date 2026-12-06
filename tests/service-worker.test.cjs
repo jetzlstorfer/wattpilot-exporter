@@ -59,7 +59,7 @@ async function worker(fetchResponse = async () => { throw new Error('offline'); 
 
 test('the offline shell and all its precached assets work without an HTTP cache or network', async () => {
     const sw = await worker();
-    for (const file of ['/static/app-v3/app-shell.js', '/static/app-icons.svg', '/static/app-v3/offline-storage.js']) {
+    for (const file of ['/static/app-v4/app-shell.js', '/static/app-icons.svg', '/static/app-v4/offline-storage.js']) {
         assert.ok(sw.saved.has(file), `${file} is needed by offline navigation and the cloud menu`);
     }
     for (const file of sw.saved.keys()) {
@@ -72,7 +72,7 @@ test('the offline shell and all its precached assets work without an HTTP cache 
 
 test('a responsive dashboard stays on the network and cancels the startup timer', async () => {
     const sw = await worker(async () => new Response('live dashboard'));
-    const response = await sw.request('/?date=2026-12', { mode: 'navigate' });
+    const response = await sw.request('/dashboard?date=2026-12', { mode: 'navigate' });
     assert.equal(await response.text(), 'live dashboard');
     assert.equal(sw.timers.size, 0);
 });
@@ -80,7 +80,7 @@ test('a responsive dashboard stays on the network and cancels the startup timer'
 test('a slow dashboard falls back after 1.5 seconds without waiting for the server', async () => {
     let finishFetch;
     const sw = await worker(() => new Promise((resolve) => { finishFetch = resolve; }));
-    const response = sw.request('/', { mode: 'navigate' });
+    const response = sw.request('/dashboard', { mode: 'navigate' });
     assert.equal(sw.timers.size, 1);
     const timer = [...sw.timers.values()][0];
     assert.equal(timer.delay, 1500);
@@ -97,12 +97,39 @@ test('offline and server failures use the shell, but authentication failures are
             if (status === 0) throw new Error('offline');
             return new Response('server response', { status });
         });
-        const response = await sw.request('/', { mode: 'navigate' });
+        const response = await sw.request('/dashboard', { mode: 'navigate' });
         assert.equal(await response.text(), status === 0 || status >= 500
             ? 'shell:/offline-shell'
             : 'server response');
         assert.equal(sw.timers.size, 0);
     }
+});
+
+test('the public home waits for its redirect instead of showing a saved dashboard during startup', async () => {
+    let finishFetch;
+    const sw = await worker(() => new Promise((resolve) => { finishFetch = resolve; }));
+    const response = sw.request('/', { mode: 'navigate' });
+    assert.equal(sw.timers.size, 0);
+    finishFetch(new Response('public Info'));
+    assert.equal(await (await response).text(), 'public Info');
+    assert.ok(!sw.saved.has('/'));
+});
+
+test('live home responses and authentication failures are never replaced with dashboard data', async () => {
+    for (const status of [200, 303, 401, 403, 500, 503]) {
+        const sw = await worker(async () => new Response('home response', { status }));
+        const response = await sw.request('/', { mode: 'navigate' });
+        assert.equal(response.status, status);
+        assert.equal(await response.text(), 'home response');
+        assert.equal(sw.timers.size, 0);
+    }
+});
+
+test('old installed apps that start at home can still read saved months while offline', async () => {
+    const sw = await worker();
+    const response = await sw.request('/?date=2024-06', { mode: 'navigate' });
+    assert.equal(await response.text(), 'shell:/offline-shell');
+    assert.equal(sw.timers.size, 0);
 });
 
 test('private data endpoints, other pages, writes, and external origins are never served from the shell cache', async () => {
@@ -114,7 +141,7 @@ test('private data endpoints, other pages, writes, and external origins are neve
         ['/settings', { mode: 'navigate' }],
         ['/download', { mode: 'navigate' }],
         ['/', { method: 'POST', mode: 'navigate' }],
-        ['/static/app-v3/dashboard.js', { requestOrigin: 'https://other.example' }],
+        ['/static/app-v4/dashboard.js', { requestOrigin: 'https://other.example' }],
     ]) {
         assert.equal(sw.request(pathname, options), undefined);
     }

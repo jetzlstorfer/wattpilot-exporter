@@ -210,9 +210,9 @@ func TestDataRoutesReuseSnapshotAndExposeFreshness(t *testing.T) {
 				if test.name == "dashboard" {
 					meta = `<meta id="data-freshness" data-updated-at="` + recorder.Header().Get("X-Wattpilot-Data-Updated-At") + `" data-month="`
 				}
-				script := `/static/app-v3/data-freshness.js`
+				script := `/static/app-v4/data-freshness.js`
 				if test.name == "dashboard" {
-					script = `/static/app-v3/dashboard.js`
+					script = `/static/app-v4/dashboard.js`
 				}
 				if !strings.Contains(recorder.Body.String(), meta) ||
 					!strings.Contains(recorder.Body.String(), script) {
@@ -234,7 +234,7 @@ func TestDataRoutesReuseSnapshotAndExposeFreshness(t *testing.T) {
 func TestInvalidDashboardDateDoesNotAutoReload(t *testing.T) {
 	page := httptest.NewRecorder()
 	DashboardHandler(filepath.Join("..", "..", "templates")).ServeHTTP(page,
-		httptest.NewRequest(http.MethodGet, "/?date=invalid", nil))
+		httptest.NewRequest(http.MethodGet, "/dashboard?date=invalid", nil))
 	if !strings.Contains(page.Body.String(), "The requested month is invalid.") {
 		t.Fatal("invalid date error is missing")
 	}
@@ -301,7 +301,7 @@ func TestServiceWorkerCanControlWholeApp(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/service-worker.js", nil)
 	ServiceWorkerHandler(filepath.Join("..", "..", "static")).ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK || recorder.Header().Get("Service-Worker-Allowed") != "/" ||
-		!strings.Contains(recorder.Body.String(), "wattpilot-shell-v3") {
+		!strings.Contains(recorder.Body.String(), "wattpilot-shell-v4") {
 		t.Fatalf("service worker response status=%d headers=%v", recorder.Code, recorder.Header())
 	}
 }
@@ -318,7 +318,7 @@ func TestOfflineShellIsSharedAndContainsNoAccountData(t *testing.T) {
 	}
 
 	body := recorder.Body.String()
-	for _, shared := range []string{"/static/app-v3/dashboard.css", "/static/app-v3/dashboard.js", "/static/sync-icons.svg", `id="sync-panel"`, `id="sessionsChart"`, `"offlineShell":true`} {
+	for _, shared := range []string{"/static/app-v4/dashboard.css", "/static/app-v4/dashboard.js", "/static/sync-icons.svg", `id="sync-panel"`, `id="sessionsChart"`, `"offlineShell":true`} {
 		if !strings.Contains(body, shared) {
 			t.Errorf("shell missing shared dashboard component %s", shared)
 		}
@@ -338,7 +338,7 @@ func TestAppNavigationIsSharedOnEveryPage(t *testing.T) {
 		route string
 		data  any
 	}{
-		{"dashboard", "template.html", "/", DashboardData{}},
+		{"dashboard", "template.html", "/dashboard", DashboardData{}},
 		{"charts", "charts.html", "/charts", ChartsData{}},
 		{"settings", "settings.html", "/settings", SettingsData{}},
 		{"info", "info.html", "/info", InfoData{}},
@@ -357,7 +357,7 @@ func TestAppNavigationIsSharedOnEveryPage(t *testing.T) {
 			if !current.MatchString(body) || strings.Count(body, `aria-current="page"`) != 1 {
 				t.Fatal("bottom navigation does not identify the current page")
 			}
-			for _, shared := range []string{`id="app-navigation"`, `id="sync-menu"`, `id="sync-now"`, `id="clear-data"`, `/static/app-v3/app-shell.js`, `viewport-fit=cover`} {
+			for _, shared := range []string{`id="app-navigation"`, `id="sync-menu"`, `id="sync-now"`, `id="clear-data"`, `/static/app-v4/app-shell.js`, `viewport-fit=cover`} {
 				if strings.Count(body, shared) != 1 {
 					t.Errorf("expected one shared app component %s", shared)
 				}
@@ -391,7 +391,7 @@ func TestInfoHandlerSeparatesPublicAndAuthenticatedUI(t *testing.T) {
 			}
 
 			body := recorder.Body.String()
-			for _, shared := range []string{"Wattpilot Exporter", "Official Price Rates", `id="themeToggle"`, `id="app-navigation"`, "/static/app-v3/theme.js", "/static/app-v3/dashboard.css"} {
+			for _, shared := range []string{"Wattpilot Exporter", "Official Price Rates", `id="themeToggle"`, `id="app-navigation"`, "/static/app-v4/theme.js", "/static/app-v4/dashboard.css"} {
 				if !strings.Contains(body, shared) {
 					t.Errorf("Info is missing %s", shared)
 				}
@@ -401,15 +401,15 @@ func TestInfoHandlerSeparatesPublicAndAuthenticatedUI(t *testing.T) {
 			}
 			for _, private := range []string{
 				`id="sync-menu"`, `id="sync-now"`, `id="clear-data"`,
-				"/static/app-v3/sync-status.js", "/static/app-v3/offline-storage.js",
-				"/static/app-v3/app-shell.js", "/static/app-v3/data-freshness.js",
+				"/static/app-v4/sync-status.js", "/static/app-v4/offline-storage.js",
+				"/static/app-v4/app-shell.js", "/static/app-v4/data-freshness.js",
 				"/static/pwa-register.js", "/static/manifest.json",
 			} {
 				if strings.Contains(body, private) == test.public {
 					t.Errorf("unexpected private feature %s for public=%t", private, test.public)
 				}
 			}
-			for _, public := range []string{`<a href="/" class="sync-button">Sign in</a>`, "This page is public.", `aria-label="Wattpilot info"`} {
+			for _, public := range []string{`<a href="/.auth/login/aad?post_login_redirect_uri=/dashboard" class="sync-button">Sign in</a>`, "This page is public.", `aria-label="Wattpilot info"`} {
 				if strings.Contains(body, public) != test.public {
 					t.Errorf("unexpected guest content %s for public=%t", public, test.public)
 				}
@@ -449,6 +449,12 @@ func TestInPlaceRefreshReportsFailureWithoutRedirectOrDataLoss(t *testing.T) {
 	RefreshHandler(recorder, httptest.NewRequest(http.MethodPost, "/refresh", nil))
 	if recorder.Code != http.StatusBadGateway || recorder.Header().Get("Location") != "" {
 		t.Fatalf("in-place refresh hid failure: %d %v", recorder.Code, recorder.Header())
+	}
+	navigation := httptest.NewRecorder()
+	RefreshHandler(navigation, httptest.NewRequest(http.MethodGet, "/refresh", nil))
+	location, err := navigation.Result().Location()
+	if err != nil || navigation.Code != http.StatusSeeOther || location.Path != "/dashboard" || location.Query().Get("error") == "" {
+		t.Fatalf("navigation refresh did not return the error to the dashboard: %d %v", navigation.Code, navigation.Header())
 	}
 	saved, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(saved, payload) {

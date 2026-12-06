@@ -8,7 +8,7 @@
     <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}">
     <script src="/static/chart.min.js"></script>
     {{ template "app-assets" }}
-    <script src="/static/app-v3/data-freshness.js" defer></script>
+    <script src="/static/app-v4/data-freshness.js" defer></script>
     <script src="/static/pwa-register.js" defer></script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
@@ -19,7 +19,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v3/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v4/dashboard.css">
     <script>
         (function () {
             const stored = localStorage.getItem('theme');
@@ -88,7 +88,7 @@
                         {{ range .Months }}
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-6">
-                                <a href="/?date={{ .Month }}" class="text-blue-400 hover:text-blue-300 font-medium transition-colors">{{ .Month }}</a>
+                                <a href="/dashboard?date={{ .Month }}" class="text-blue-400 hover:text-blue-300 font-medium transition-colors">{{ .Month }}</a>
                             </td>
                             <td class="py-3 pr-6 text-right text-gray-400">{{ .Sessions }}</td>
                             <td class="py-3 pr-6 text-right text-gray-300 font-medium">{{ printf "%.2f" .Energy }}</td>

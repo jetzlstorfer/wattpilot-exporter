@@ -15,7 +15,7 @@ A lightweight Go web application that fetches EV charging session data from [Fro
 - **Configurable settings** — in-app settings page to manage car model, official rates, purchase prices (per month), network fees, and forecast location/PV parameters — persisted in Azure Blob Storage
 - **Address geocoding** — configure forecast location via street address or direct latitude/longitude; street addresses are geocoded automatically
 - **SteirerStrom Flex price fetch** — one-click fetch of the current electricity price from [tarife.at](https://www.tarife.at/energie/anbieter/energie-steiermark/steirerstrom-flex-391)
-- **Entra ID authentication** — Azure Easy Auth restricts charging data and settings to your Azure AD tenant; the Info page is public
+- **Public introduction, private dashboard** — signed-out home visits open Info; sign-in returns to the dashboard, where Azure Easy Auth restricts charging data and settings to your Azure AD tenant
 - **Custom domain support** — CNAME + managed TLS certificate configured in Bicep
 - **Live charging indicator** — dashboard status banner on the current month view that appears when charging seems active based on recent session updates
 - **Installable offline dashboard** — the PWA shows the last locally saved month while offline or while the scale-to-zero web app starts, then syncs when connected
@@ -128,6 +128,9 @@ so saving settings takes effect without refreshing charging data.
   a connection; the dashboard's own charts remain available offline. The offline copy is cleared when signing out via
   Easy Auth or with **Clear offline copy**; use that on shared devices. Clearing pauses
   dashboard saving on that page until **Sync now** is selected or the dashboard is opened again.
+  The installed app starts at `/dashboard`, retaining its original app identity.
+  Older installations that start at `/` still have an offline fallback, but online
+  home visits wait for the server's redirect rather than showing saved data during startup.
 - **Sync indicators:** the cloud icons in `static/sync-icons.svg` are copied from
   Splitty's `src/SyncIcon.tsx`. A check means **Up to date**: the server has been
   checked and the snapshot is still inside the configured charging-data TTL.
@@ -317,20 +320,36 @@ azd provision
 ```
 
 > **Without** `ENTRA_CLIENT_ID` and `ENTRA_CLIENT_SECRET`, the app deploys without authentication (publicly accessible).
-> Entra ID / Easy Auth is configured in the Azure infrastructure. Enabling authentication or changing provider credentials requires `azd provision`. Normal `azd deploy` runs also apply the public Info exclusions to an already-enabled Easy Auth configuration.
+> Entra ID / Easy Auth is configured in the Azure infrastructure. Enabling authentication or changing provider credentials requires `azd provision`. Normal `azd deploy` runs also apply the public home and Info exclusions to an already-enabled Easy Auth configuration.
 
-When Easy Auth is enabled, `/info`, `/static/*`, `/favicon.svg`, and `/favicon.ico`
-are accessible without signing in. Only static product information and assets are
-public; the dashboard, charts, settings, downloads, offline snapshots, and sync
-endpoints still require authentication. Anonymous Info visits show a sign-in link
+After deployment, `/`, `/info`, `/static/*`, `/favicon.svg`, and `/favicon.ico`
+are accessible without signing in. Home only redirects: anonymous visitors go to
+`/info`, while signed-in visitors go to `/dashboard` with their existing query
+parameters (including bookmarked months). The Info page's **Sign in** action opens
+Entra authentication and returns to `/dashboard`.
+
+Home never renders charging data. When Easy Auth is enabled, `/dashboard`, charts,
+settings, downloads, offline snapshots, and sync endpoints still require
+authentication. Anonymous Info visits show a sign-in link
 and theme control, without fetching private data, opening offline storage, or
 registering a service worker. Signed-in visitors retain the usual cloud menu.
-The Info response is not cached because its controls depend on sign-in state.
+Neither the home redirect nor the Info response is cached because they depend on
+sign-in state. Local deployments without Easy Auth can open `/dashboard` directly
+or select **Dashboard** in the bottom navigation; the Entra sign-in endpoint is
+provided by Azure, not the local server.
 
 The post-deploy hook uses the azd environment's `AZURE_SUBSCRIPTION_ID`, preserves
 existing authentication settings and other public-path exclusions, and fails if
-the policy cannot be read or updated. It does not enable authentication on
-deployments where Easy Auth is absent or disabled.
+the policy cannot be read or updated. It waits for the new single active revision
+to be ready before adding the exact `/` exclusion (not `/*`). Bicep deliberately
+keeps home protected during provisioning because an older image may still be
+running; `azd deploy` then opens it safely. The hook does not enable authentication
+on deployments where Easy Auth is absent or disabled.
+
+Before rolling back to an image that predates the public home router, remove the
+exact `/` exclusion from Easy Auth: those older images render charging data at
+home. Re-provisioning also restores the conservative policy; redeploy afterward
+to re-enable the public entry point.
 
 #### 3. Custom Domain (optional)
 
