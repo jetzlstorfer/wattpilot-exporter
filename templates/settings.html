@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v9/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v10/dashboard.css">
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
@@ -47,6 +47,9 @@
                 <button id="key-save" type="submit" class="sync-button mt-4">Save / replace key</button>
             </form>
             <p class="text-sm text-gray-400 mt-4">Replacing an established account's key clears its history, views and settings in all open tabs. Back up first. The key passes through the Go host to Wattpilot during refresh; the host does not retain it.</p>
+            <h3 class="text-lg font-bold text-white mt-4">Charging history</h3>
+            <p class="text-sm text-gray-400 mt-2">This month updates automatically. Older months stay as saved on this browser. A full sync downloads all sessions since June 2024, including corrections to earlier months.</p>
+            <button id="full-sync" type="button" class="secondary-button mt-4" disabled>Sync full history</button>
             <div class="settings-actions mt-4">
                 <button id="backup-data" type="button" class="secondary-button">Download local backup</button>
                 <label class="secondary-button" for="restore-data">Restore backup
@@ -137,7 +140,7 @@
                         <label for="dataTTLMinutes" class="block text-sm font-medium text-gray-400 mb-2">Data refresh interval (minutes)</label>
                         <input type="number" step="1" min="1" id="dataTTLMinutes" name="dataTTLMinutes" value="{{ .DataTTLMinutes }}"
                             class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                        <p class="text-xs text-gray-600 mt-2">Cached data older than this is automatically re-fetched from the API (default: 30)</p>
+                        <p class="text-xs text-gray-600 mt-2">This month's sessions refresh automatically after this interval (default: 30).</p>
                     </div>
                 </div>
             </div>

@@ -1,5 +1,5 @@
 (function (root) {
-    function derive({ snapshot, online, busy, checking, verified, refreshState, error, paused, now = Date.now() }) {
+    function derive({ snapshot, online, busy, checking, verified, refreshState, error, paused, canSync, pendingCalculation, now = Date.now() }) {
         const updated = Date.parse(snapshot?.dataUpdatedAt);
         const expires = Date.parse(snapshot?.dataExpiresAt);
         const hasData = !!snapshot && !snapshot.error;
@@ -7,16 +7,16 @@
         const outdated = hasData && (snapshot.dataFallback || (knownAge && now >= expires));
         let state = "needs-sync";
         let icon = "pending";
-        let label = "Needs sync";
-        let detail = hasData ? "Check for newer charging data." : "Sync to load this month's charging data.";
+        let label = hasData ? "Saved locally" : canSync ? "Waiting" : "Not connected";
+        let detail = canSync ? "This month updates automatically." : "No export key is connected on this device.";
 
         if (!online) {
             state = outdated ? "outdated" : "needs-sync";
             icon = "offline";
-            label = outdated ? "Outdated" : "Needs sync";
-            detail = hasData ? "Offline. Showing saved data; reconnect to check for updates." : "Offline. This month is not saved on this device.";
+            label = "Offline";
+            detail = hasData ? "Offline. Showing saved data." : "Offline. This month is not saved on this device.";
         } else if (paused) {
-            detail = "Offline copy cleared. Choose Sync now to save it again.";
+            detail = "The offline copy was cleared.";
         } else if ((busy && !checking) || refreshState === "refreshing") {
             state = "syncing";
             icon = "syncing";
@@ -25,24 +25,27 @@
         } else if (error || refreshState === "failed" || snapshot?.dataFallback) {
             state = outdated ? "outdated" : "needs-sync";
             icon = "attention";
-            label = outdated ? "Outdated" : "Needs sync";
-            detail = error || "Live refresh failed. Saved data is still available; try Sync now.";
+            label = "Update unavailable";
+            detail = error || "The update failed. Saved data is still available.";
+        } else if (pendingCalculation) {
+            label = "Saved locally";
+            detail = "Saved views update automatically when recalculation completes.";
         } else if (outdated) {
             state = "outdated";
             icon = "attention";
-            label = "Outdated";
-            detail = "This snapshot has passed its refresh interval. Sync to update it.";
+            label = "Saved locally";
+            detail = canSync ? "Showing saved data until the automatic refresh completes." : "Showing saved data from this device.";
         } else if (hasData && knownAge && now >= updated && verified) {
             state = "up-to-date";
             icon = "current";
             label = "Up to date";
-            detail = "Latest available charging data. New updates sync automatically.";
+            detail = "This month's charging data is up to date. Updates sync automatically.";
         } else if (checking) {
             state = "checking";
             label = "Checking";
             detail = "Checking the latest charging data.";
         } else if (hasData && !knownAge) {
-            detail = "The age of this saved copy is unknown. Sync to check its freshness.";
+            detail = canSync ? "Showing saved data while waiting for the automatic check." : "Showing saved data without a connected export key.";
         }
         return { state, icon, label, detail };
     }

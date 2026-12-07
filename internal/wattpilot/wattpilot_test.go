@@ -279,6 +279,26 @@ type transportFunc func(*http.Request) (*http.Response, error)
 
 func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
+func TestFetchProviderRange(t *testing.T) {
+	original := httpClient
+	t.Cleanup(func() { httpClient = original })
+	for _, tt := range []struct{ month, first, last string }{
+		{"2026-03", "2026-03", "2026-03"}, // Vienna changes to daylight saving time in March.
+		{"", "2024-06", CurrentMonth()},
+	} {
+		httpClient = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+			q := r.URL.Query()
+			if q.Get("from") != GetUnixTimestampStart(tt.first) || q.Get("to") != GetUnixTimestampEnd(tt.last) || q.Get("timezone") != "Europe/Vienna" {
+				t.Error("unexpected provider month bounds")
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"columns":[{"key":"energy"}],"data":[]}`))}, nil
+		})}
+		if _, err := Fetch(context.Background(), "synthetic-only", tt.month); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestCredentialRedactionInErrorsAndSpans(t *testing.T) {
 	const secret = "synthetic-private-key"
 	exporter := tracetest.NewInMemoryExporter()
@@ -321,7 +341,7 @@ func TestFetchRejectsRedirectsAndInvalidBodies(t *testing.T) {
 			return &http.Response{StatusCode: tt.status, Header: http.Header{"Location": {"https://untrusted.invalid"}}, Body: io.NopCloser(strings.NewReader(tt.body)), Request: r}, nil
 		})
 		httpClient = &client
-		_, err := Fetch(context.Background(), "test-key")
+		_, err := Fetch(context.Background(), "test-key", "")
 		if err == nil || strings.Contains(err.Error(), "secret-key") {
 			t.Fatalf("unsafe validation: %v", err)
 		}
