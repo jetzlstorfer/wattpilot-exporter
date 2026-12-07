@@ -46,10 +46,10 @@ async function worker(fetchResponse = async () => { throw new Error('offline'); 
     await installation;
     return {
         saved, requests, timers,
-        request(pathname, { method = 'GET', mode = 'cors', requestOrigin = origin } = {}) {
+        request(pathname, { method = 'GET', mode = 'cors', requestOrigin = origin, headers = {} } = {}) {
             let response;
             listeners.fetch({
-                request: { url: `${requestOrigin}${pathname}`, method, mode },
+                request: { url: `${requestOrigin}${pathname}`, method, mode, headers: new Headers(headers) },
                 respondWith: (promise) => { response = promise; },
             });
             return response;
@@ -59,7 +59,7 @@ async function worker(fetchResponse = async () => { throw new Error('offline'); 
 
 test('the offline shell and all its precached assets work without an HTTP cache or network', async () => {
     const sw = await worker();
-    for (const file of ['/static/app-v6/app-shell.js', '/static/app-icons.svg', '/static/app-v6/offline-storage.js']) {
+    for (const file of ['/static/app-v7/app-shell.js', '/static/app-v7/navigation.js', '/static/app-v7/charts.js', '/static/app-v7/settings.js', '/static/app-icons.svg', '/static/app-v7/offline-storage.js']) {
         assert.ok(sw.saved.has(file), `${file} is needed by offline navigation and the cloud menu`);
     }
     for (const file of sw.saved.keys()) {
@@ -97,11 +97,28 @@ test('offline and server failures use the shell, but authentication failures are
             if (status === 0) throw new Error('offline');
             return new Response('server response', { status });
         });
+
         const response = await sw.request('/dashboard', { mode: 'navigate' });
         assert.equal(await response.text(), status === 0 || status >= 500
             ? 'shell:/offline-shell'
             : 'server response');
         assert.equal(sw.timers.size, 0);
+    }
+});
+
+test('in-app dashboard navigation has the same offline fallback without caching private pages', async () => {
+    for (const status of [0, 200, 401, 403, 503]) {
+        const sw = await worker(async () => {
+            if (!status) throw new Error('offline');
+            return new Response('live response', { status });
+        });
+        const response = await sw.request('/dashboard?date=2026-12', {
+            headers: { 'X-Wattpilot-Navigation': '1' },
+        });
+        assert.equal(await response.text(), status === 0 || status >= 500 ? 'shell:/offline-shell' : 'live response');
+        assert.equal(sw.saved.has('/dashboard?date=2026-12'), false);
+        assert.equal(sw.request('/charts', { headers: { 'X-Wattpilot-Navigation': '1' } }), undefined);
+        assert.equal(sw.request('/dashboard', { method: 'POST', headers: { 'X-Wattpilot-Navigation': '1' } }), undefined);
     }
 });
 
@@ -141,7 +158,7 @@ test('private data endpoints, other pages, writes, and external origins are neve
         ['/settings', { mode: 'navigate' }],
         ['/download', { mode: 'navigate' }],
         ['/', { method: 'POST', mode: 'navigate' }],
-        ['/static/app-v6/dashboard.js', { requestOrigin: 'https://other.example' }],
+        ['/static/app-v7/dashboard.js', { requestOrigin: 'https://other.example' }],
     ]) {
         assert.equal(sw.request(pathname, options), undefined);
     }

@@ -1,4 +1,4 @@
-(function () {
+window.WattpilotDashboard = function (signal, savedSnapshots) {
     const initial = JSON.parse(document.getElementById("dashboard-data").textContent);
     const content = document.getElementById("dashboard-content");
     const shell = window.WattpilotShell;
@@ -219,6 +219,7 @@
                 saved = await saveSnapshot(snapshot);
                 deviceNotice("");
             } catch (storageError) {
+                if (!syncEnabled || currentGeneration !== generation) return;
                 console.warn("Unable to save the offline dashboard", storageError);
                 deviceNotice("Data is loaded, but could not be saved on this device. Offline access may be unavailable.");
             }
@@ -275,7 +276,7 @@
         requestedMonth = month;
         verified = false;
         error = "";
-        if (push) history.pushState(null, "", `/dashboard?date=${encodeURIComponent(month)}`);
+        if (push) window.WattpilotNavigation.setURL(`/dashboard?date=${encodeURIComponent(month)}`);
         render(snapshots.find((snapshot) => snapshot.date === month) || null);
         void sync();
     }
@@ -289,7 +290,7 @@
         const startingGeneration = generation;
         try {
             if (initial.cacheScope) await saveSnapshot(activeSnapshot, initial.cacheScope);
-            const local = await readSnapshots();
+            const local = savedSnapshots ?? await readSnapshots();
             if (!syncEnabled || generation !== startingGeneration) return;
             snapshots = local;
             if (!activeSnapshot) {
@@ -300,11 +301,14 @@
                 const saved = wanted || latest || null;
                 if (saved) {
                     requestedMonth = saved.date;
-                    history.replaceState(null, "", `/dashboard?date=${encodeURIComponent(saved.date)}`);
+                    if (["/", "/dashboard", "/offline-shell"].includes(location.pathname)) {
+                        window.WattpilotNavigation.setURL(`/dashboard?date=${encodeURIComponent(saved.date)}`, true);
+                    }
                 }
                 render(saved);
             }
         } catch (storageError) {
+            if (signal.aborted) return;
             console.warn("Unable to load local dashboard storage", storageError);
             deviceNotice("Local storage is unavailable. You can still use the dashboard online, but data may not be saved for offline use.");
         }
@@ -317,7 +321,7 @@
     syncButton.addEventListener("click", () => {
         syncEnabled = true;
         void sync(true);
-    });
+    }, { signal });
     clearButton.addEventListener("click", async () => {
         if (!window.confirm("Clear saved dashboard data from this device?")) return;
         syncEnabled = false;
@@ -327,22 +331,24 @@
         try {
             await Promise.all([pending, bootTask]);
             await window.WattpilotOfflineStorage.clear();
+            if (signal.aborted) return;
             snapshots = [];
             verified = false;
             error = "";
             deviceNotice("");
             render(null);
         } catch (storageError) {
+            if (signal.aborted) return;
             console.warn("Unable to clear the offline dashboard", storageError);
             deviceNotice("The offline copy could not be cleared. Please try again.");
         } finally {
             clearing = false;
-            updateStatus();
+            if (!signal.aborted) updateStatus();
         }
-    });
+    }, { signal });
     content.addEventListener("change", (event) => {
         if (event.target.id === "month-select") navigateMonth(event.target.value);
-    });
+    }, { signal });
     document.addEventListener("click", (event) => {
         if (event.defaultPrevented) return;
         const link = event.target.closest("a");
@@ -350,23 +356,35 @@
             event.preventDefault();
             navigateMonth(link.dataset.month);
         }
-    });
-    window.addEventListener("popstate", () => navigateMonth(new URLSearchParams(location.search).get("date") || currentMonth(), false));
-    window.addEventListener("online", () => { renderMonthOptions(); void sync(); });
+    }, { signal });
+    window.addEventListener("online", () => { renderMonthOptions(); void sync(); }, { signal });
     window.addEventListener("offline", () => {
         cancelSync();
         verified = false;
         renderMonthOptions();
         updateStatus();
-    });
-    window.addEventListener("focus", () => void sync());
+    }, { signal });
+    window.addEventListener("focus", () => void sync(), { signal });
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) void sync();
         else clearTimeout(timer);
-    });
-    new MutationObserver(() => window.WattpilotCharts.render(activeSnapshot))
-        .observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    }, { signal });
+    const themeObserver = new MutationObserver(() => window.WattpilotCharts.render(activeSnapshot));
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    signal.addEventListener("abort", () => {
+        syncEnabled = false;
+        cancelSync();
+        themeObserver.disconnect();
+        window.WattpilotCharts.clear();
+    }, { once: true });
     window.WattpilotCharts.render(activeSnapshot);
     updateStatus();
     const bootTask = initialize();
-})();
+    return (url) => {
+        if (url.pathname !== "/dashboard" || [...url.searchParams.keys()].some((key) => key !== "date")) return false;
+        const month = url.searchParams.get("date") || currentMonth();
+        if (!validMonth(month)) return false;
+        if (month !== requestedMonth) navigateMonth(month, false);
+        return true;
+    };
+};

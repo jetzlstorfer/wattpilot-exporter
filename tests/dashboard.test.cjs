@@ -25,6 +25,7 @@ async function browser(responses) {
     const requests = [];
     const syncUpdates = [];
     const chartRenders = [];
+    const lifecycle = new AbortController();
     let timerID = 0;
     let replacements = 0;
     let clears = 0;
@@ -69,11 +70,11 @@ async function browser(responses) {
             };
         },
     };
-    runInNewContext(script, {
+    const context = {
         document, navigator: { onLine: true },
-        location: { search: '?date=2024-07' },
-        history: { pushState() {}, replaceState() {} },
+        location: { pathname: '/dashboard', search: '?date=2024-07' },
         window: {
+            WattpilotNavigation: { setURL() {} },
             WattpilotShell: { updateSync: (state) => syncUpdates.push(state), notice() {} },
             WattpilotOfflineStorage: {
                 read: async () => saved,
@@ -90,18 +91,22 @@ async function browser(responses) {
             assert.ok(responses.length, 'unexpected additional snapshot request');
             return responses.shift();
         },
-        MutationObserver: class { observe() {} },
+        MutationObserver: class { observe() {} disconnect() {} },
         URLSearchParams, AbortController, AbortSignal,
         console: { warn: (...args) => assert.fail(`unexpected warning: ${args.join(' ')}`) },
         setTimeout: (fn) => { timers.set(++timerID, fn); return timerID; },
         clearTimeout: (id) => timers.delete(id),
-    });
+    };
+    runInNewContext(script, context);
+    const restoreMonth = context.window.WattpilotDashboard(lifecycle.signal);
     const flush = () => new Promise(setImmediate);
     await flush();
     return {
-        requests, syncUpdates, chartRenders, select: getElementById('month-select'),
+        requests, syncUpdates, chartRenders, restoreMonth, select: getElementById('month-select'),
         get replacements() { return replacements; },
         get clears() { return clears; },
+        get timerCount() { return timers.size; },
+        unmount() { lifecycle.abort(); },
         async tick() {
             assert.equal(timers.size, 1);
             const [id, fn] = [...timers.entries()][0];
@@ -155,4 +160,28 @@ test('manual refresh still reports syncing and sends the explicit refresh reques
     assert.ok(page.syncUpdates.some((state) => state.busy && state.checking === false));
     assert.equal(page.syncUpdates.at(-1).busy, false);
     assert.equal(page.syncUpdates.at(-1).checking, false);
+});
+
+test('leaving the dashboard aborts its poller and ignores a late snapshot', async () => {
+    let finish;
+    const page = await browser([new Promise((resolve) => { finish = resolve; })]);
+    const updates = page.syncUpdates.length;
+    page.unmount();
+    assert.equal(page.requests[0].options.signal.aborted, true);
+    finish(response({ ...snapshot, markup: '<section>Late dashboard</section>' }));
+    await new Promise(setImmediate);
+    assert.equal(page.replacements, 0);
+    assert.equal(page.chartRenders.length, 1);
+    assert.equal(page.clears, 1, 'charts must be released when their screen is removed');
+    assert.equal(page.timerCount, 0);
+    assert.equal(page.syncUpdates.length, updates, 'the old page must not overwrite the persistent cloud state');
+});
+
+test('only valid month history is handled locally; invalid dates and page errors go to the server', async () => {
+    const page = await browser([response()]);
+    for (const target of ['/charts', '/dashboard?date=invalid', '/dashboard?error=refresh-failed']) {
+        assert.equal(page.restoreMonth(new URL(target, 'https://wattpilot.example')), false);
+    }
+    assert.equal(page.restoreMonth(new URL('https://wattpilot.example/dashboard?date=2024-07')), true);
+    assert.equal(page.requests.length, 1);
 });

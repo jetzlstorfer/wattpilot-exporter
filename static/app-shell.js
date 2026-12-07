@@ -82,24 +82,32 @@
             notice("This page needs a connection. Your saved dashboard is still available.");
         }
     });
-    if (!document.getElementById("dashboard-data")) {
-        clearButton.addEventListener("click", async () => {
-            if (!window.confirm("Clear saved dashboard data from this device?")) return;
-            updateSync({ clearing: true });
-            try {
-                await window.WattpilotOfflineStorage.clear();
-                notice("Offline copy cleared. Open the dashboard to save a month again.");
-            } catch (error) {
-                console.warn("Unable to clear the offline dashboard", error);
-                notice("The offline copy could not be cleared. Please try again.");
-            } finally {
-                updateSync({ clearing: false });
-            }
-        });
-    }
+    clearButton.addEventListener("click", async () => {
+        if (document.getElementById("dashboard-data")) return;
+        if (!window.confirm("Clear saved dashboard data from this device?")) return;
+        updateSync({ clearing: true });
+        try {
+            await window.WattpilotOfflineStorage.clear();
+            notice("Offline copy cleared. Open the dashboard to save a month again.");
+        } catch (error) {
+            console.warn("Unable to clear the offline dashboard", error);
+            notice("The offline copy could not be cleared. Please try again.");
+        } finally {
+            updateSync({ clearing: false });
+        }
+    });
     window.addEventListener("online", () => updateSync());
     window.addEventListener("offline", () => updateSync({ verified: false }));
     setInterval(() => { if (!document.hidden) updateSync(); }, 15_000);
-    window.WattpilotShell = { updateSync, notice };
+    window.WattpilotShell = {
+        updateSync, notice,
+        closeMenu: () => {
+            if (typeof menu.hidePopover === "function") menu.hidePopover();
+            else {
+                menu.hidden = true;
+                trigger.setAttribute("aria-expanded", "false");
+            }
+        },
+    };
     updateSync();
 })();
