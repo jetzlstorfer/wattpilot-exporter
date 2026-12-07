@@ -182,7 +182,12 @@ async function checkUpgrade(browser) {
 
         // Another tab must detach the old scope and reject an old in-flight response.
         const other = await context.newPage();
-        other.on("dialog", (dialog) => void dialog.accept());
+        let acceptReconnect = false;
+        const confirmations = [];
+        other.on("dialog", (dialog) => {
+            confirmations.push(dialog.message());
+            void (dialog.message().startsWith("Reconnect this restored profile") && !acceptReconnect ? dialog.dismiss() : dialog.accept());
+        });
         await other.goto(base + "/settings");
         await other.waitForFunction(() => !!window.WattpilotLocal.get()?.data);
         behavior = "delay";
@@ -201,9 +206,31 @@ async function checkUpgrade(browser) {
         await other.waitForFunction(() => !!window.WattpilotLocal.get()?.bundle);
         assert.equal(await other.evaluate(() => window.WattpilotLocal.get().key), "");
         assert.equal(await other.evaluate(() => window.WattpilotLocal.get().fetchedAt), "");
+        assert.equal(await other.locator("#carModel").inputValue(), "Synthetic offline EV");
+        const restoredScope = await other.evaluate(() => window.WattpilotLocal.get().scope);
+        await other.screenshot({ path: path.join(assets, "local-first-restored-profile.png") });
+        await other.locator("#wattpilot-key").fill("synthetic-browser-only");
+        await other.getByRole("button", { name: "Reconnect restored profile" }).click();
+        assert.equal(await other.evaluate(() => window.WattpilotLocal.get().scope), restoredScope);
+        assert.equal(await other.evaluate(() => window.WattpilotLocal.get().key), "", "cancel leaves the restored profile disconnected");
+        acceptReconnect = true;
+        behavior = "fail";
+        await other.getByRole("button", { name: "Reconnect restored profile" }).click();
+        await other.locator("#device-notice").filter({ hasText: "Refresh failed. Check your export key and connection. Saved data is unchanged." }).waitFor();
+        assert.notEqual(await other.evaluate(() => window.WattpilotLocal.get().scope), restoredScope);
+        assert.equal(await other.locator("#carModel").inputValue(), "Synthetic offline EV");
+        assert.equal(await other.evaluate(() => window.WattpilotLocal.get().data.data.length), 5);
+        assert.equal(await other.evaluate(() => window.WattpilotLocal.get().fetchedAt), "");
+        assert.ok(confirmations.some((message) => message.includes("same Wattpilot account")));
+        behavior = "valid";
+        await other.locator("#wattpilot-key").fill("synthetic-corrected-key");
+        await other.getByRole("button", { name: "Reconnect restored profile" }).click();
+        await other.waitForFunction(() => !!window.WattpilotLocal.get()?.fetchedAt);
+        assert.equal(await other.locator("#carModel").inputValue(), "Synthetic offline EV");
+        // A later actual account replacement must still discard the old profile.
         await other.locator("#wattpilot-key").fill("synthetic-second-account");
         await other.getByRole("button", { name: "Save / replace key" }).click();
-        await other.waitForFunction(() => !!window.WattpilotLocal.get()?.fetchedAt);
+        await other.waitForFunction(() => window.WattpilotLocal.get()?.key === "synthetic-second-account" && !!window.WattpilotLocal.get()?.fetchedAt);
         assert.equal(await other.locator("#carModel").inputValue(), "Volvo EX40", "key replacement clears old settings");
         await other.setViewportSize({ width: 1440, height: 1100 });
         await other.screenshot({ path: path.join(assets, "local-first-settings-desktop.png") });
@@ -221,7 +248,7 @@ async function checkUpgrade(browser) {
         assert.equal(cacheLeak, false);
         assert.deepEqual(errors, []);
         await checkUpgrade(browser);
-        console.log(JSON.stringify({ result: "passed", offlineSavedPaintMs: offlineMs, screenshots: 4, syntheticFetches: fetchCount,
-            covered: ["setup", "refresh", "settings/draft", "charts", "Excel", "backup/restore", "offline reopen", "failure preservation", "cross-tab clear", "late response", "key replacement", "private cache exclusion", "v7-to-v8 worker upgrade / draft and database preservation"] }, null, 2));
+        console.log(JSON.stringify({ result: "passed", offlineSavedPaintMs: offlineMs, screenshots: 5, syntheticFetches: fetchCount,
+            covered: ["setup", "refresh", "settings/draft", "charts", "Excel", "backup/restore", "restore reconnect confirmation/cancel", "restore reconnect failed/successful sync", "offline reopen", "failure preservation", "cross-tab clear", "late response", "key replacement", "private cache exclusion", "v7-to-v8 worker upgrade / draft and database preservation"] }, null, 2));
     } finally { await context.close(); await browser.close(); }
 })().catch((e) => { console.error(e); process.exitCode = 1; });

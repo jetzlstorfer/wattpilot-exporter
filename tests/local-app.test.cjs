@@ -223,6 +223,86 @@ test("backup excludes key and HTML; restore cannot inject markup or claim verifi
     assert.equal(restored.pendingCalculation, true);
 });
 
+test("explicit restore reconnect keeps the profile during successful and failed refreshes", async () => {
+    for (const succeeds of [true, false]) {
+        let finish;
+        const responses = [json(bundle()), new Promise((resolve) => { finish = resolve; })];
+        const a = await app({ online: false, responses });
+        const restoredSettings = { ...defaults, carModel: "Restored EV", networkFeeMonthly: 9 };
+        await a.api.restore(new Blob([JSON.stringify({ format: "wattpilot-backup", version: 1, settings: restoredSettings, data })]));
+        a.context.navigator.onLine = true;
+        await a.api.sync(); // Rebuild trusted views without a key.
+        const restored = a.api.get();
+        await a.api.replaceKey("synthetic-reconnected", { reconnect: true });
+        await eventually(() => a.calls.length === 2);
+        assert.deepEqual(a.api.get().data, restored.data);
+        assert.deepEqual(a.api.get().bundle, restored.bundle);
+        assert.deepEqual(a.api.get().settings, restored.settings);
+        assert.notEqual(a.api.get().scope, restored.scope);
+        assert.equal(a.api.get().reconnectPending, true);
+        assert.equal(a.api.get().fetchedAt, "");
+        assert.equal(JSON.parse(a.calls[1].options.body).settings.carModel, "Restored EV");
+        finish(succeeds ? json(bundle(99)) : new Response("outage", { status: 502 }));
+        await eventually(() => !a.updates.at(-1).busy);
+        const current = await a.storage.read();
+        assert.deepEqual(current.settings, restored.settings);
+        assert.equal(current.key, "synthetic-reconnected");
+        assert.equal(current.data.data[0].energy, succeeds ? 99 : 10);
+        assert.equal(!!current.fetchedAt, succeeds);
+        assert.equal(current.reconnectPending, !succeeds);
+        assert.equal(a.updates.at(-1).refreshState, succeeds ? "idle" : "failed");
+        if (!succeeds) {
+            assert.deepEqual(current.bundle, restored.bundle);
+            responses.push(json(bundle(99)));
+            await a.api.replaceKey("synthetic-corrected-key", { reconnect: true });
+            await eventually(() => !!a.api.get().fetchedAt);
+            assert.deepEqual(a.api.get().settings, restored.settings);
+            assert.equal(a.api.get().data.data[0].energy, 99);
+            assert.equal(a.api.get().reconnectPending, false);
+        }
+        await assert.rejects(a.api.replaceKey("synthetic-other", { reconnect: true }), /Only a restored profile/);
+        a.context.navigator.onLine = false;
+        await a.api.replaceKey("synthetic-other");
+        const replacement = await a.storage.read();
+        assert.notEqual(replacement.scope, current.scope);
+        assert.equal(replacement.data, null);
+        assert.equal(replacement.bundle, null);
+        assert.equal(replacement.fetchedAt, "");
+        assert.equal(replacement.settings.carModel, defaults.carModel);
+    }
+});
+
+test("a restored profile's reconnect eligibility persists but cannot override another tab's replacement", async () => {
+    const idb = new IDBFactory();
+    const a = await app({ idb, online: false });
+    await a.api.restore(new Blob([JSON.stringify({ format: "wattpilot-backup", version: 1, settings: defaults, data })]));
+    const b = await app({ idb, online: false });
+    assert.equal(b.api.get().reconnectPending, true);
+    await b.api.replaceKey("synthetic-different-account");
+    await assert.rejects(a.api.replaceKey("synthetic-restored", { reconnect: true }), /active key changed/);
+    const current = await a.storage.read();
+    assert.equal(current.key, "synthetic-different-account");
+    assert.equal(current.data, null);
+});
+
+test("a late restored-profile fetch cannot resurrect an account replaced in another tab", async () => {
+    let finish;
+    const idb = new IDBFactory();
+    const a = await app({ idb, online: false, responses: [new Promise((resolve) => { finish = resolve; })] });
+    await a.api.restore(new Blob([JSON.stringify({ format: "wattpilot-backup", version: 1, settings: defaults, data })]));
+    a.context.navigator.onLine = true;
+    await a.api.replaceKey("synthetic-restored", { reconnect: true });
+    await eventually(() => a.calls.length === 1);
+    const b = await app({ idb, online: false });
+    await b.api.replaceKey("synthetic-different-account");
+    finish(json(bundle(99)));
+    await eventually(() => !a.updates.at(-1).busy);
+    const current = await a.storage.read();
+    assert.equal(current.key, "synthetic-different-account");
+    assert.equal(current.data, null);
+    assert.equal(current.reconnectPending, false);
+});
+
 test("IndexedDB compare-and-write rejects stale revisions and does not touch the legacy database", async () => {
     const idb = new IDBFactory();
     const a = await app({ idb });
