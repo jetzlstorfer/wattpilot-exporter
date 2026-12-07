@@ -311,10 +311,11 @@ html:not(.dark) body.dashboard-page {
     font-size: .875rem;
 }
 .charging-state .pulse-dot { width: .55rem; height: .55rem; flex: 0 0 auto; border-radius: 50%; background: #258d70; }
+.monthly-summary { margin: 1.25rem 0 2rem; }
 .ledger-totals {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin: 1.25rem 0 1.75rem;
+    margin: 0;
     border-top: 1px solid var(--ledger-rule);
 }
 .ledger-total {
@@ -331,13 +332,32 @@ html:not(.dark) body.dashboard-page {
 .ledger-value-line { display: flex; align-items: baseline; gap: .25rem; }
 .ledger-total-value {
     color: var(--ledger-ink);
-    font-size: 1.125rem;
+    font-size: 1.5rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
 }
 .ledger-total-unit,
 .session-energy-value small { font-size: .75em; font-weight: 500; }
+.dashboard-disclosure > summary {
+    min-height: 44px;
+    padding: .75rem 0;
+    color: var(--ledger-muted);
+    font-size: .875rem;
+    cursor: pointer;
+}
+.dashboard-disclosure > summary:hover { color: var(--ledger-ink); }
+.dashboard-disclosure > summary:focus-visible { outline: 2px solid var(--ledger-data); outline-offset: 2px; }
+.dashboard-disclosure > summary h2 { display: inline; font-size: 1rem; font-weight: 600; }
+.ledger-secondary { border-top: 0; }
+.ledger-secondary .ledger-total { border-bottom: 0; }
+.ledger-secondary .ledger-total-value { font-size: 1.125rem; font-weight: 600; }
+.forecast-disclosure { border-top: 1px solid var(--ledger-rule); margin-bottom: 2rem; }
+.forecast-group { min-width: 0; padding: 1rem 0; border-top: 1px solid var(--ledger-rule); }
+.forecast-group-label { margin-bottom: .75rem; color: var(--ledger-muted); font-size: .875rem; }
+.forecast-reading { color: var(--ledger-ink); font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.forecast-reading small { font-size: .75em; font-weight: 400; }
+.forecast-chart { padding-top: 1rem; border-top: 1px solid var(--ledger-rule); }
 .session-ledger { margin-bottom: 2rem; }
 .session-ledger-heading {
     display: flex;
@@ -435,10 +455,9 @@ html:not(.dark) body.dashboard-page {
 }
 .dashboard-page #forecast-panel {
     border: 0;
-    border-top: 1px solid var(--ledger-rule);
     border-radius: 0;
     background: transparent;
-    padding: 1.25rem 0 0;
+    padding: .5rem 0 0;
     box-shadow: none;
 }
 .dashboard-page #forecast-panel h2,
@@ -449,7 +468,6 @@ html:not(.dark) body.dashboard-page {
     .dashboard-page #month-title { font-size: 2rem; }
     .dashboard-page #download-month { width: auto; padding: .625rem .75rem; }
     .dashboard-page .download-label { display: inline; }
-    .ledger-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .ledger-total:nth-child(even) { padding-left: 0; }
     .ledger-total:not(:last-child) { border-right: 1px solid var(--ledger-rule); }
     .ledger-total + .ledger-total { padding-left: 1rem; }
