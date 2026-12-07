@@ -312,3 +312,31 @@ test("IndexedDB compare-and-write rejects stale revisions and does not touch the
     assert.equal((await a.storage.read()).key, "new");
     assert.deepEqual((await idb.databases()).map((d) => d.name), ["wattpilot-local-v1"]);
 });
+
+test("export keys and data.wattpilot.io links normalize to the same key", async () => {
+    const a = await app();
+    Object.assign(a.context, { URL, URLSearchParams });
+    const { normalizeKey } = a.api;
+    const ok = [
+        ["synthetic-key_123", "synthetic-key_123"],
+        ["  synthetic-key  ", "synthetic-key"],
+        ["https://data.wattpilot.io/export?e=synthetic-key", "synthetic-key"],
+        ["https://data.wattpilot.io/api/v1/direct_json?e=synthetic-key&from=1&to=2", "synthetic-key"],
+        ["data.wattpilot.io/export?e=synthetic-key", "synthetic-key"],
+        ["?e=synthetic-key", "synthetic-key"],
+        ["e=synthetic-key", "synthetic-key"],
+        ["synthetic%2Dkey", "synthetic-key"],
+    ];
+    for (const [input, want] of ok) assert.equal(normalizeKey(input), want, input);
+    for (const bad of ["", "https://example.com/export?e=synthetic", "https://data.wattpilot.io/export", "ftp://data.wattpilot.io/?e=x", "synthetic key", "x".repeat(2049)]) {
+        assert.throws(() => normalizeKey(bad), /Wattpilot export key/, bad);
+    }
+});
+
+test("an authentication redirect is reported as sign-in, not an unreachable host", async () => {
+    const redirect = Object.defineProperty(new Response(null, { status: 200 }), "type", { value: "opaqueredirect" });
+    const a = await app({ responses: [redirect] });
+    await assert.rejects(a.api.request("/api/fetch", {}), /requires sign-in/);
+    assert.equal(a.calls[0].options.credentials, "same-origin");
+    assert.equal(a.calls[0].options.redirect, "manual");
+});

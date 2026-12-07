@@ -139,9 +139,52 @@ func FetchJSON(ctx context.Context, fetchURL string) ([]byte, error) {
 	return body, nil
 }
 
+const MaxKeyLength = 2048
+const MaxKeyInputLength = 4096
+
+var errInvalidKey = errors.New("invalid export key")
+
+// NormalizeKey accepts the bare export key or a data.wattpilot.io link (export page,
+// direct_json or direct_export) and returns only the e parameter value.
+func NormalizeKey(input string) (string, error) {
+	value := strings.TrimSpace(input)
+	if value == "" || len(value) > MaxKeyInputLength {
+		return "", errInvalidKey
+	}
+	lower := strings.ToLower(value)
+	switch {
+	case strings.Contains(value, "://") || strings.HasPrefix(lower, "data.wattpilot.io"):
+		if !strings.Contains(value, "://") {
+			value = "https://" + value
+		}
+		u, err := url.Parse(value)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || !strings.EqualFold(u.Hostname(), "data.wattpilot.io") {
+			return "", errInvalidKey
+		}
+		value = u.Query().Get("e")
+	case strings.HasPrefix(value, "?") || strings.HasPrefix(lower, "e="):
+		query, err := url.ParseQuery(strings.TrimPrefix(value, "?"))
+		if err != nil {
+			return "", errInvalidKey
+		}
+		value = query.Get("e")
+	case strings.Contains(value, "%"):
+		decoded, err := url.PathUnescape(value)
+		if err != nil {
+			return "", errInvalidKey
+		}
+		value = decoded
+	}
+	if value == "" || len(value) > MaxKeyLength || strings.ContainsAny(value, " \t\r\n") {
+		return "", errInvalidKey
+	}
+	return value, nil
+}
+
 func Fetch(ctx context.Context, key string) (WattpilotData, error) {
-	if len(key) < 1 || len(key) > 2048 || strings.ContainsAny(key, "\r\n\t ") {
-		return WattpilotData{}, errors.New("invalid export key")
+	key, err := NormalizeKey(key)
+	if err != nil {
+		return WattpilotData{}, err
 	}
 	end := time.Now().In(location).Format("2006-01")
 	payload, err := FetchJSON(ctx, PrepUrl(WattpilotDataUrl, GetUnixTimestampStart("2024-06"), GetUnixTimestampEnd(end), key))
