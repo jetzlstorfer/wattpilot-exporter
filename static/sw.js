@@ -1,4 +1,4 @@
-const CACHE_NAME = "wattpilot-shell-v8";
+const CACHE_NAME = "wattpilot-shell-v9";
 const PAGES = ["/dashboard", "/charts", "/settings", "/info", "/offline-shell"];
 const FILES = [
     "/static/tailwind.css", "/static/chart.min.js", "/static/app-icons.svg", "/static/sync-icons.svg",
@@ -6,14 +6,14 @@ const FILES = [
     "/static/apple-touch-icon.png", "/favicon.svg",
     ...["dashboard.css", "theme-init.js", "theme.js", "sync-status.js", "offline-storage.js", "app-shell.js",
         "local-app.js", "dashboard-charts.js", "dashboard.js", "charts.js", "settings.js", "navigation.js", "pwa-register.js"]
-        .map((file) => `/static/app-v8/${file}`),
+        .map((file) => `/static/app-v9/${file}`),
 ];
 self.addEventListener("install", (event) => {
     event.waitUntil((async () => {
         const cache = await caches.open(CACHE_NAME);
         for (const page of PAGES) {
             const response = await fetch(page, { cache: "no-store", credentials: "omit" });
-            if (!response.ok || response.redirected || response.headers.get("X-Wattpilot-App-Shell") !== "8") {
+            if (!response.ok || response.redirected || response.headers.get("X-Wattpilot-App-Shell") !== "9") {
                 throw new Error("Public local-first shell unavailable");
             }
             await cache.put(page, response);
