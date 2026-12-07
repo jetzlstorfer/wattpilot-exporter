@@ -6,14 +6,7 @@
     <meta name="color-scheme" content="light dark">
     {{ template "initial-theme" }}
     <title>Wattpilot Dashboard</title>
-    {{ if .CheckFreshness }}
-    <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}" data-month="{{ .Date }}">
-    {{ end }}
-    <script src="/static/chart.min.js" defer></script>
     {{ template "app-assets" }}
-    <script src="/static/app-v6/dashboard-charts.js" defer></script>
-    <script src="/static/app-v6/dashboard.js" defer></script>
-    <script src="/static/pwa-register.js" defer></script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
@@ -23,13 +16,17 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v6/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v7/dashboard.css">
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
     {{ template "app-header" }}
 
-    <main class="app-main max-w-6xl mx-auto px-6 py-10">
+    <main data-page="dashboard" class="app-main max-w-6xl mx-auto px-6 py-10">
+
+        {{ if .CheckFreshness }}
+        <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}" data-month="{{ .Date }}">
+        {{ end }}
 
         <div id="dashboard-content">
         {{ block "dashboard-content" . }}
@@ -266,11 +263,11 @@
         {{ end }}
         </div>
 
+        <script id="dashboard-data" type="application/json">{{ . }}</script>
     </main>
 
     {{ template "app-navigation" "dashboard" }}
 
-    <script id="dashboard-data" type="application/json">{{ . }}</script>
     <noscript><p class="max-w-6xl mx-auto px-6 pb-10">Automatic sync and offline viewing need JavaScript. <a href="/refresh">Refresh data</a>.</p></noscript>
 </body>
 </html>
