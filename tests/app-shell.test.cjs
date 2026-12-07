@@ -5,6 +5,25 @@ const { test } = require('node:test');
 const { runInNewContext } = require('node:vm');
 
 const script = readFileSync(path.join(__dirname, '..', 'static', 'app-shell.js'), 'utf8');
+const shellTemplate = readFileSync(path.join(__dirname, '..', 'templates', 'app-shell.html'), 'utf8');
+
+test('initial theme honors the saved preference before the page is painted', () => {
+    const initialTheme = shellTemplate.match(/{{ define "initial-theme" }}\s*<script>([\s\S]*?)<\/script>/)[1];
+    for (const [stored, prefersDark, expectedDark] of [
+        ['dark', false, true],
+        ['light', true, false],
+        [null, true, true],
+        [null, false, false],
+    ]) {
+        const classes = new Set();
+        runInNewContext(initialTheme, {
+            localStorage: { getItem: () => stored },
+            window: { matchMedia: () => ({ matches: prefersDark }) },
+            document: { documentElement: { classList: classes } },
+        });
+        assert.equal(classes.has('dark'), expectedDark, `stored=${stored}, prefersDark=${prefersDark}`);
+    }
+});
 
 function browser(online) {
     const elements = new Map();
