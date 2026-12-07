@@ -123,6 +123,15 @@ func TestMonthlyFetchOnlyRendersChangedDashboardAndKeepsChartHistory(t *testing.
 		t.Fatal("unexpected monthly delta or lost historical chart row")
 	}
 	snapshot = fixture()
+	current := snapshot.Data[0]
+	day := "01." + month[5:] + "." + month[:4]
+	current.Start, current.End = day+" 10:00:00", day+" 11:00:00"
+	snapshot.Data = append(snapshot.Data, current)
+	w = apiRequest(a, "fetch", input)
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &b) != nil || len(b.Data.Data) != 1 || b.Data.Data[0] != current || b.Views[month].ChargingSessions != 1 {
+		t.Fatal("an extra provider row blocked or contaminated the requested month's refresh")
+	}
+	snapshot = fixture()
 	if w := apiRequest(a, "fetch", input); w.Code != http.StatusBadGateway {
 		t.Fatal("out-of-month provider response accepted")
 	}

@@ -68,13 +68,34 @@ type WattpilotEntry struct {
 
 var location, _ = time.LoadLocation("Europe/Vienna")
 
+var (
+	ErrProviderData    = errors.New("invalid Wattpilot response")
+	ErrProviderKey     = errors.New("Wattpilot rejected the export key")
+	ErrProviderTimeout = errors.New("Wattpilot did not respond in time")
+)
+
 func ParseJSON(payload []byte) (WattpilotData, error) {
 	var data WattpilotData
 	if len(payload) > MaxPayload || json.Unmarshal(payload, &data) != nil {
-		return WattpilotData{}, errors.New("invalid charging payload")
+		return WattpilotData{}, ErrProviderData
+	}
+	// Export display strings may be localized. The provider's Unix fields are milliseconds.
+	const layout = "02.01.2006 15:04:05"
+	for i := range data.Data {
+		e := &data.Data[i]
+		_, startErr := time.ParseInLocation(layout, e.Start, location)
+		_, endErr := time.ParseInLocation(layout, e.End, location)
+		if startErr == nil && endErr == nil {
+			continue
+		}
+		start, end := time.UnixMilli(e.StartUnix).In(location), time.UnixMilli(e.EndUnix).In(location)
+		if start.Year() < 2024 || end.Year() > 2099 || end.Before(start) {
+			return WattpilotData{}, ErrProviderData
+		}
+		e.Start, e.End = start.Format(layout), end.Format(layout)
 	}
 	if err := Validate(data); err != nil {
-		return WattpilotData{}, err
+		return WattpilotData{}, ErrProviderData
 	}
 	return data, nil
 }
@@ -113,28 +134,33 @@ func Validate(data WattpilotData) error {
 func FetchJSON(ctx context.Context, fetchURL string) ([]byte, error) {
 	ctx, span := tracer.Start(ctx, "FetchWattpilot")
 	defer span.End()
-	fail := func(message string) ([]byte, error) {
-		err := errors.New(message)
+	fail := func(err error) ([]byte, error) {
 		span.RecordError(err)
-		span.SetStatus(codes.Error, message)
+		span.SetStatus(codes.Error, err.Error())
 		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fetchURL, nil)
 	if err != nil {
-		return fail("unable to create Wattpilot request")
+		return fail(errors.New("unable to create Wattpilot request"))
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return fail("Wattpilot could not be reached")
+		if errors.Is(err, context.DeadlineExceeded) {
+			return fail(ErrProviderTimeout)
+		}
+		return fail(errors.New("Wattpilot could not be reached"))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	span.SetAttributes(attribute.Int("http.status_code", resp.StatusCode))
 	if resp.StatusCode != http.StatusOK {
-		return fail("Wattpilot rejected the request")
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+			return fail(ErrProviderKey)
+		}
+		return fail(errors.New("Wattpilot rejected the request"))
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxPayload+1))
 	if err != nil || len(body) > MaxPayload {
-		return fail("unable to read bounded Wattpilot response")
+		return fail(errors.New("unable to read bounded Wattpilot response"))
 	}
 	return body, nil
 }

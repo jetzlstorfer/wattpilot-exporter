@@ -265,6 +265,22 @@ func TestParseJSON_Invalid(t *testing.T) {
 	}
 }
 
+func TestFetchUsesProviderTimestampsForLocalizedDates(t *testing.T) {
+	original := httpClient
+	t.Cleanup(func() { httpClient = original })
+	// A session crossing midnight in Vienna. Display dates are localized; Unix fields are milliseconds.
+	start := time.Date(2026, 11, 30, 22, 40, 0, 0, time.UTC)
+	end := start.Add(40 * time.Minute)
+	payload := fmt.Sprintf(`{"columns":[{"key":"energy"}],"data":[{"energy":4.5,"start":"30.11.2026, 23:40:00","end":"01.12.2026, 00:20:00","startUnix":%d,"endUnix":%d}]}`, start.UnixMilli(), end.UnixMilli())
+	httpClient = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(payload))}, nil
+	})}
+	data, err := Fetch(context.Background(), "synthetic-only", "2026-12")
+	if err != nil || len(data.Data) != 1 || data.Data[0].Start != "30.11.2026 23:40:00" || data.Data[0].End != "01.12.2026 00:20:00" {
+		t.Fatal("valid session timestamps did not produce the December charging session", err)
+	}
+}
+
 func TestParseJSON_APIErrorPayload(t *testing.T) {
 	_, err := ParseJSON([]byte(`{"success":false,"message":"Cannot parse key"}`))
 	if err == nil {

@@ -1,5 +1,5 @@
 const CACHE_NAME = "wattpilot-shell-v10";
-// Shell release 10. Change this marker for compatible asset releases so installed workers refresh this cache generation.
+// Shell release 10.1. Change this marker for compatible asset releases so installed workers refresh this cache generation.
 const PAGES = ["/dashboard", "/charts", "/settings", "/info", "/offline-shell"];
 const FILES = [
     "/static/tailwind.css", "/static/chart.min.js", "/static/app-icons.svg", "/static/sync-icons.svg",
