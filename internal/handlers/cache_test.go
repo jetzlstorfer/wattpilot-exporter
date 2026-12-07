@@ -210,9 +210,9 @@ func TestDataRoutesReuseSnapshotAndExposeFreshness(t *testing.T) {
 				if test.name == "dashboard" {
 					meta = `<meta id="data-freshness" data-updated-at="` + recorder.Header().Get("X-Wattpilot-Data-Updated-At") + `" data-month="`
 				}
-				script := `/static/app-v6/data-freshness.js`
+				script := `/static/app-v7/data-freshness.js`
 				if test.name == "dashboard" {
-					script = `/static/app-v6/dashboard.js`
+					script = `/static/app-v7/dashboard.js`
 				}
 				if !strings.Contains(recorder.Body.String(), meta) ||
 					!strings.Contains(recorder.Body.String(), script) {
@@ -301,7 +301,7 @@ func TestServiceWorkerCanControlWholeApp(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/service-worker.js", nil)
 	ServiceWorkerHandler(filepath.Join("..", "..", "static")).ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK || recorder.Header().Get("Service-Worker-Allowed") != "/" ||
-		!strings.Contains(recorder.Body.String(), "wattpilot-shell-v6") {
+		!strings.Contains(recorder.Body.String(), "wattpilot-shell-v7") {
 		t.Fatalf("service worker response status=%d headers=%v", recorder.Code, recorder.Header())
 	}
 }
@@ -318,7 +318,7 @@ func TestOfflineShellIsSharedAndContainsNoAccountData(t *testing.T) {
 	}
 
 	body := recorder.Body.String()
-	for _, shared := range []string{"/static/app-v6/dashboard.css", "/static/app-v6/dashboard.js", "/static/sync-icons.svg", `id="sync-panel"`, `id="sessionsChart"`, `"offlineShell":true`} {
+	for _, shared := range []string{"/static/app-v7/dashboard.css", "/static/app-v7/dashboard.js", "/static/app-v7/navigation.js", "/static/sync-icons.svg", `id="sync-panel"`, `id="sessionsChart"`, `"offlineShell":true`} {
 		if !strings.Contains(body, shared) {
 			t.Errorf("shell missing shared dashboard component %s", shared)
 		}
@@ -362,13 +362,24 @@ func TestAppNavigationIsSharedOnEveryPage(t *testing.T) {
 			if !current.MatchString(body) || strings.Count(body, `aria-current="page"`) != 1 {
 				t.Fatal("bottom navigation does not identify the current page")
 			}
-			for _, shared := range []string{`id="app-navigation"`, `id="sync-menu"`, `id="sync-now"`, `id="clear-data"`, `/static/app-v6/app-shell.js`, `viewport-fit=cover`} {
+			for _, shared := range []string{`id="app-navigation"`, `id="sync-menu"`, `id="sync-now"`, `id="clear-data"`, `/static/app-v7/app-shell.js`, `/static/app-v7/navigation.js`, `viewport-fit=cover`} {
 				if strings.Count(body, shared) != 1 {
 					t.Errorf("expected one shared app component %s", shared)
 				}
 			}
 			if strings.Contains(body, `id="hamburger"`) || !strings.Contains(body, `popover="auto"`) {
 				t.Fatal("page does not use the shared cloud menu and bottom navigation")
+			}
+			main := regexp.MustCompile(`(?s)<main data-page="` + test.name + `"[^>]*>(.*?)</main>`).FindStringSubmatch(body)
+			if len(main) != 2 {
+				t.Fatal("page is not an in-place navigation target")
+			}
+			if test.name == "dashboard" || test.name == "charts" {
+				id := test.name + "-data"
+				data := regexp.MustCompile(`<script id="` + id + `" type="application/json">(.*?)</script>`).FindStringSubmatch(main[1])
+				if len(data) != 2 || !json.Valid([]byte(data[1])) {
+					t.Fatal("navigation must carry valid screen data inside main")
+				}
 			}
 		})
 	}
@@ -396,7 +407,7 @@ func TestInfoHandlerSeparatesPublicAndAuthenticatedUI(t *testing.T) {
 			}
 
 			body := recorder.Body.String()
-			for _, shared := range []string{"Wattpilot Exporter", "Official Price Rates", `id="themeToggle"`, `id="app-navigation"`, "/static/app-v6/theme.js", "/static/app-v6/dashboard.css"} {
+			for _, shared := range []string{"Wattpilot Exporter", "Official Price Rates", `id="themeToggle"`, `id="app-navigation"`, "/static/app-v7/theme.js", "/static/app-v7/dashboard.css"} {
 				if !strings.Contains(body, shared) {
 					t.Errorf("Info is missing %s", shared)
 				}
@@ -406,8 +417,10 @@ func TestInfoHandlerSeparatesPublicAndAuthenticatedUI(t *testing.T) {
 			}
 			for _, private := range []string{
 				`id="sync-menu"`, `id="sync-now"`, `id="clear-data"`,
-				"/static/app-v6/sync-status.js", "/static/app-v6/offline-storage.js",
-				"/static/app-v6/app-shell.js", "/static/app-v6/data-freshness.js",
+				"/static/app-v7/sync-status.js", "/static/app-v7/offline-storage.js",
+				"/static/app-v7/app-shell.js", "/static/app-v7/data-freshness.js",
+				"/static/app-v7/navigation.js", "/static/app-v7/dashboard.js",
+				"/static/app-v7/charts.js", "/static/app-v7/settings.js",
 				"/static/pwa-register.js", "/static/manifest.json",
 			} {
 				if strings.Contains(body, private) == test.public {

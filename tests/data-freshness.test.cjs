@@ -19,7 +19,7 @@ function response(version = oldVersion, state = 'idle', status = 204) {
     };
 }
 
-async function browser(responses, { renderedAt = oldVersion, hidden = false, element = true, shell = false } = {}) {
+async function browser(responses, { renderedAt = oldVersion, hidden = false, element = true, shell = false, refreshResult = true } = {}) {
     const snapshot = { dataset: { updatedAt: renderedAt } };
     const warning = { hidden: true };
     Object.defineProperty(snapshot, 'textContent', {
@@ -32,7 +32,8 @@ async function browser(responses, { renderedAt = oldVersion, hidden = false, ele
     const syncUpdates = [];
     const navigator = { onLine: true };
     let timerId = 0;
-    let reloads = 0;
+    let refreshes = 0;
+    const lifecycle = new AbortController();
     const document = {
         hidden,
         getElementById: (id) => id === 'sync-now'
@@ -40,11 +41,12 @@ async function browser(responses, { renderedAt = oldVersion, hidden = false, ele
             : !element ? null : id === 'data-freshness' ? snapshot : warning,
         addEventListener: (event, fn) => { listeners[event] = fn; },
     };
-    runInNewContext(script, {
+    const context = {
         document, navigator,
         window: {
             WattpilotShell: shell ? { updateSync: (update) => syncUpdates.push(update) } : undefined,
-            location: { reload: () => { reloads++; } },
+            location: { reload: () => assert.fail('freshness must not reload the document') },
+            WattpilotNavigation: { refresh: async () => { refreshes++; return refreshResult; } },
             addEventListener: (event, fn) => { listeners[event] = fn; },
         },
         fetch: async (url, options) => {
@@ -61,13 +63,16 @@ async function browser(responses, { renderedAt = oldVersion, hidden = false, ele
             return timerId;
         },
         clearTimeout: (id) => timers.delete(id),
-    });
+    };
+    runInNewContext(script, context);
+    context.window.WattpilotFreshness(lifecycle.signal);
     const flush = () => new Promise(setImmediate);
     await flush();
     return {
         document, navigator, requests, warnings, listeners, warning, syncUpdates,
-        get reloads() { return reloads; },
+        get refreshes() { return refreshes; },
         get delay() { return [...timers.values()][0]?.delay; },
+        unmount() { lifecycle.abort(); },
         async tick() {
             assert.equal(timers.size, 1, 'checks must not overlap');
             const [id, timer] = [...timers.entries()][0];
@@ -86,7 +91,7 @@ test('fresh snapshots are checked every 30 seconds without browser caching or re
     assert.equal(page.delay, 30000);
     assert.equal(page.warnings.length, 0);
     await page.tick();
-    assert.equal(page.reloads, 0);
+    assert.equal(page.refreshes, 0);
     assert.equal(page.requests.length, 2);
     assert.equal(page.requests[0].url, '/data-status');
     assert.equal(page.requests[0].options.cache, 'no-store');
@@ -98,35 +103,43 @@ test('an in-flight refresh updates the open page as soon as the new snapshot arr
     assert.equal(page.warnings.length, 0);
     assert.equal(page.delay, 1000);
     await page.tick();
-    assert.equal(page.reloads, 1);
+    assert.equal(page.refreshes, 1);
 });
 
 test('a refresh completed during rendering is detected on the first check', async () => {
     const page = await browser([response(newVersion)]);
     // Both versions are in the same second; do not truncate the snapshot token.
-    assert.equal(page.reloads, 1);
+    assert.equal(page.refreshes, 1);
 });
 
 test('a page rendered without data recovers automatically', async () => {
     const page = await browser([response(newVersion)], { renderedAt: '' });
-    assert.equal(page.reloads, 1);
+    assert.equal(page.refreshes, 1);
+});
+
+test('a failed in-place chart update does not claim the old screen is up to date', async () => {
+    const page = await browser([response(newVersion)], { shell: true, refreshResult: false });
+    const failure = page.syncUpdates.find((update) => update.refreshState === 'failed');
+    assert.equal(failure.verified, false);
+    assert.match(failure.error, /screen could not be updated/);
+    assert.equal(page.delay, 30000);
 });
 
 test('refresh failures retain cached data and continue checking for recovery', async () => {
     const page = await browser([response(oldVersion, 'failed'), response(newVersion)]);
-    assert.equal(page.reloads, 0);
+    assert.equal(page.refreshes, 0);
     assert.equal(page.warnings.length, 1);
     assert.equal(page.warning.hidden, false);
     assert.match(page.warnings[0][0], /refresh failed.*cached data.*retrying automatically/);
     assert.equal(page.delay, 30000);
     await page.tick();
-    assert.equal(page.reloads, 1);
+    assert.equal(page.refreshes, 1);
 });
 
 test('network failures and authentication redirects are reported and retried', async () => {
     for (const failure of [new Error('offline'), response(null, null, 200)]) {
         const page = await browser([failure, response()]);
-        assert.equal(page.reloads, 0);
+        assert.equal(page.refreshes, 0);
         assert.equal(page.warnings.length, 1);
         assert.match(page.warnings[0][0], /Unable to check charging data freshness/);
         assert.equal(page.delay, 30000);
@@ -169,7 +182,7 @@ test('the cloud menu checks freshness without reloading settings or info', async
     assert.equal(page.syncUpdates[0].busy, true);
     assert.equal(page.syncUpdates[0].checking, true);
     await page.tick();
-    assert.equal(page.reloads, 0);
+    assert.equal(page.refreshes, 0);
     assert.equal(page.requests.length, 2);
     const latest = page.syncUpdates.filter((update) => update.snapshot).at(-1);
     assert.equal(latest.snapshot.dataUpdatedAt, newVersion);
@@ -184,7 +197,7 @@ test('manual cloud sync posts a refresh and preserves an unsaved settings page',
     assert.equal(page.requests[1].url, '/refresh');
     assert.equal(page.requests[1].options.method, 'POST');
     assert.equal(page.requests[2].url, '/data-status');
-    assert.equal(page.reloads, 0);
+    assert.equal(page.refreshes, 0);
     assert.equal(page.syncUpdates.filter((update) => update.snapshot).at(-1).snapshot.dataUpdatedAt, newVersion);
     assert.equal(page.syncUpdates.at(-1).busy, false);
     assert.equal(page.syncUpdates.at(-1).checking, false);
@@ -196,7 +209,7 @@ test('failed manual sync reports the error without replacing the last status sna
     const page = await browser([response(), response(null, null, 502)], { element: false, shell: true });
     await page.event('sync');
     assert.equal(page.requests.length, 2);
-    assert.equal(page.reloads, 0);
+    assert.equal(page.refreshes, 0);
     assert.equal(page.syncUpdates.filter((update) => update.snapshot).length, 1);
     const failure = page.syncUpdates.find((update) => update.refreshState === 'failed');
     assert.equal(failure.verified, false);
@@ -213,5 +226,19 @@ test('the cloud menu pauses offline and checks immediately on reconnect', async 
     page.navigator.onLine = true;
     await page.event('online');
     assert.equal(page.requests.length, 2);
-    assert.equal(page.reloads, 0);
+    assert.equal(page.refreshes, 0);
+});
+
+test('leaving a screen aborts freshness work without updating the next screen or scheduling a retry', async () => {
+    let finish;
+    const page = await browser([new Promise((resolve) => { finish = resolve; })], { shell: true });
+    const updates = page.syncUpdates.length;
+    page.unmount();
+    assert.equal(page.requests[0].options.signal.aborted, true);
+    finish(response(newVersion));
+    await new Promise(setImmediate);
+    assert.equal(page.refreshes, 0);
+    assert.equal(page.syncUpdates.length, updates);
+    assert.equal(page.delay, undefined);
+    assert.equal(page.warnings.length, 0);
 });

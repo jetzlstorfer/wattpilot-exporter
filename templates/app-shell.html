@@ -11,11 +11,20 @@
 {{ end }}
 
 {{ define "app-assets" }}
-    <script src="/static/app-v6/theme.js" defer></script>
+    <meta name="wattpilot-shell" content="7">
+    <script src="/static/app-v7/theme.js" defer></script>
     {{ if not .Public }}
-    <script src="/static/app-v6/sync-status.js" defer></script>
-    <script src="/static/app-v6/offline-storage.js" defer></script>
-    <script src="/static/app-v6/app-shell.js" defer></script>
+    <script src="/static/chart.min.js" defer></script>
+    <script src="/static/app-v7/sync-status.js" defer></script>
+    <script src="/static/app-v7/offline-storage.js" defer></script>
+    <script src="/static/app-v7/app-shell.js" defer></script>
+    <script src="/static/app-v7/dashboard-charts.js" defer></script>
+    <script src="/static/app-v7/dashboard.js" defer></script>
+    <script src="/static/app-v7/charts.js" defer></script>
+    <script src="/static/app-v7/settings.js" defer></script>
+    <script src="/static/app-v7/data-freshness.js" defer></script>
+    <script src="/static/app-v7/navigation.js" defer></script>
+    <script src="/static/pwa-register.js" defer></script>
     {{ end }}
 {{ end }}
 
@@ -72,6 +81,7 @@
     </header>
     {{ if not .Public }}
     <p id="device-notice" class="device-notice" role="status" hidden></p>
+    <p id="navigation-notice" class="device-notice" role="alert" hidden></p>
     {{ end }}
 {{ end }}
 

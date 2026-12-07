@@ -8,8 +8,6 @@
     <title>About – Wattpilot Dashboard</title>
     {{ template "app-assets" . }}
     {{ if not .Public }}
-    <script src="/static/app-v6/data-freshness.js" defer></script>
-    <script src="/static/pwa-register.js" defer></script>
     <link rel="manifest" href="/static/manifest.json">
     {{ end }}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -20,13 +18,13 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v6/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v7/dashboard.css">
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
     {{ template "app-header" . }}
 
-    <main class="app-main max-w-3xl mx-auto px-6 py-16">
+    <main data-page="info" class="app-main max-w-3xl mx-auto px-6 py-16">
 
         <!-- Hero -->
         <div class="text-center mb-16">

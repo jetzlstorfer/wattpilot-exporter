@@ -7,8 +7,6 @@
     {{ template "initial-theme" }}
     <title>Settings – Wattpilot Dashboard</title>
     {{ template "app-assets" }}
-    <script src="/static/app-v6/data-freshness.js" defer></script>
-    <script src="/static/pwa-register.js" defer></script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
@@ -18,13 +16,13 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v6/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v7/dashboard.css">
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
     {{ template "app-header" }}
 
-    <main class="app-main max-w-6xl mx-auto px-6 py-10">
+    <main data-page="settings" class="app-main max-w-6xl mx-auto px-6 py-10">
 
         <div class="mb-10">
             <h1 class="text-4xl font-extrabold text-white tracking-tight">Settings</h1>
@@ -32,7 +30,7 @@
         </div>
 
         {{ if .Success }}
-        <div class="mb-8 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 px-6 py-4 flex items-center gap-4">
+        <div role="status" class="mb-8 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 px-6 py-4 flex items-center gap-4">
             <span class="text-2xl">✅</span>
             <span class="text-emerald-300 font-semibold">Settings saved successfully</span>
         </div>
@@ -72,11 +70,11 @@
                             class="w-full sm:w-40 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
                         <input type="number" step="0.00001" name="official_price_{{ $i }}" value="{{ printf "%.5f" $e.Price }}" placeholder="€/kWh"
                             class="w-full sm:w-44 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-                        <button type="button" onclick="this.parentElement.remove(); reindex('official')" aria-label="Remove official rate" class="icon-button settings-remove">&times;</button>
+                        <button type="button" data-remove-price="official" aria-label="Remove official rate" class="icon-button settings-remove">&times;</button>
                     </div>
                     {{ end }}
                 </div>
-                <button type="button" onclick="addRow('official')" class="secondary-button mt-2">+ Add Entry</button>
+                <button type="button" data-add-price="official" class="secondary-button mt-2">+ Add Entry</button>
             </div>
 
             <!-- Purchase Prices -->
@@ -90,13 +88,13 @@
                             class="w-full sm:w-40 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
                         <input type="number" step="0.00001" name="purchase_price_{{ $i }}" value="{{ printf "%.5f" $e.Price }}" placeholder="€/kWh"
                             class="w-full sm:w-44 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-                        <button type="button" onclick="this.parentElement.remove(); reindex('purchase')" aria-label="Remove purchase price" class="icon-button settings-remove">&times;</button>
+                        <button type="button" data-remove-price="purchase" aria-label="Remove purchase price" class="icon-button settings-remove">&times;</button>
                     </div>
                     {{ end }}
                 </div>
                 <div class="settings-actions">
-                    <button type="button" onclick="addRow('purchase')" class="secondary-button">+ Add Entry</button>
-                    <button type="button" onclick="fetchSteirerStromFlex()" id="fetchPriceBtn" class="sync-button">⚡ Fetch SteirerStrom Flex</button>
+                    <button type="button" data-add-price="purchase" class="secondary-button">+ Add Entry</button>
+                    <button type="button" id="fetchPriceBtn" class="sync-button">⚡ Fetch SteirerStrom Flex</button>
                     <span id="fetchPriceStatus" class="self-center text-sm text-gray-400"></span>
                 </div>
             </div>
@@ -188,70 +186,6 @@
     </main>
 
     {{ template "app-navigation" "settings" }}
-
-    <script>
-    function addRow(section) {
-        const container = document.getElementById(section + '_entries');
-        const idx = container.children.length;
-        const row = document.createElement('div');
-        row.className = 'settings-price-row';
-        row.innerHTML = `
-            <input type="text" name="${section}_month_${idx}" placeholder="YYYY-MM or YYYY"
-                class="w-full sm:w-40 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-            <input type="number" step="0.00001" name="${section}_price_${idx}" placeholder="€/kWh"
-                class="w-full sm:w-44 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-            <button type="button" onclick="this.parentElement.remove(); reindex('${section}')" aria-label="Remove ${section === 'official' ? 'official rate' : 'purchase price'}" class="icon-button settings-remove">&times;</button>
-        `;
-        container.appendChild(row);
-    }
-
-    function reindex(section) {
-        const container = document.getElementById(section + '_entries');
-        const rows = container.children;
-        for (let i = 0; i < rows.length; i++) {
-            const inputs = rows[i].querySelectorAll('input');
-            if (inputs.length >= 2) {
-                inputs[0].name = section + '_month_' + i;
-                inputs[1].name = section + '_price_' + i;
-            }
-        }
-    }
-
-    function fetchSteirerStromFlex() {
-        const btn = document.getElementById('fetchPriceBtn');
-        const status = document.getElementById('fetchPriceStatus');
-        btn.disabled = true;
-        btn.textContent = '⏳ Fetching…';
-        status.textContent = '';
-
-        fetch('/settings/fetch-price')
-            .then(r => r.json())
-            .then(data => {
-                if (data.error) {
-                    status.textContent = '❌ ' + data.error;
-                    status.className = 'self-center text-sm text-red-400';
-                } else {
-                    // Add a new row with the current month and fetched price
-                    addRow('purchase');
-                    const container = document.getElementById('purchase_entries');
-                    const lastRow = container.children[container.children.length - 1];
-                    const inputs = lastRow.querySelectorAll('input');
-                    if (inputs[0]) inputs[0].value = data.month;
-                    if (inputs[1]) inputs[1].value = data.price.toFixed(5);
-                    status.textContent = '✅ Added ' + data.month + ': ' + (data.price * 100).toFixed(2) + ' ct/kWh — click Save Settings to persist';
-                    status.className = 'self-center text-sm text-emerald-400';
-                }
-            })
-            .catch(err => {
-                status.textContent = '❌ ' + err.message;
-                status.className = 'self-center text-sm text-red-400';
-            })
-            .finally(() => {
-                btn.disabled = false;
-                btn.textContent = '⚡ Fetch SteirerStrom Flex';
-            });
-    }
-    </script>
 
 </body>
 </html>
