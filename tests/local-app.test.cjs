@@ -147,6 +147,19 @@ test("explicit full history sync replaces earlier months instead of merging them
     assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [99]);
 });
 
+test("a newly added key downloads the full history", async () => {
+    const a = await app({ responses: [json(bundle(42))] });
+    await a.api.replaceKey("synthetic-new-key");
+    await eventually(() => a.calls.length === 1 && !a.updates.at(-1).busy);
+    const body = JSON.parse(a.calls[0].options.body);
+    assert.equal(body.key, "synthetic-new-key");
+    assert.equal(body.month, undefined);
+    assert.equal(body.previousCharts, undefined);
+    const saved = await a.storage.read();
+    assert.deepEqual(Object.keys(saved.bundle.views).sort(), ["2024-06", month].sort());
+    assert.equal(a.updates.at(-1).verified, true);
+});
+
 test("a failed refresh is retried on the next automatic check even inside the TTL", async () => {
     const a = await app({ seed: true, responses: [new Response("", { status: 503 }), json(delta())] });
     await a.api.sync(true);

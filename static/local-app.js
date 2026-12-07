@@ -283,9 +283,10 @@
         error = "";
         window.WattpilotShell.notice(reconnect
             ? "Reconnect key saved. Restored history and settings are kept while checking Wattpilot."
-            : "Key saved locally. Fetching this month's charging sessions...");
+            : "Key saved locally. Fetching the full charging history...");
         emit(next);
-        void calculate(true);
+        // A new account has no saved history, so its first fetch downloads every month.
+        void calculate(true, { full: !reconnect });
     }
     async function clear() {
         await ready;
