@@ -189,11 +189,12 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "fetch", "calculate", "export":
 		fetchedAt := ""
 		if action == "fetch" {
-			if len(input.Key) == 0 || len(input.Key) > 2048 || strings.ContainsAny(input.Key, " \t\r\n") {
-				http.Error(w, "Enter a valid Wattpilot export key, not an export URL", 400)
+			key, err := wattpilot.NormalizeKey(input.Key)
+			if err != nil {
+				http.Error(w, "Enter a valid Wattpilot export key or data.wattpilot.io export link", 400)
 				return
 			}
-			data, err := a.fetch(ctx, input.Key)
+			data, err := a.fetch(ctx, key)
 			if err != nil {
 				// Neither HTTP errors (which may contain URLs) nor upstream bodies are exposed.
 				http.Error(w, "Wattpilot refresh failed. Check the key and connection; saved data is unchanged.", http.StatusBadGateway)
