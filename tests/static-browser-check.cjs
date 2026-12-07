@@ -10,9 +10,14 @@ const config = JSON.parse(readFileSync(path.join(root, "staticwebapp.config.json
 const mime = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css",
     ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 const pending = new Set();
-let apiRequests = 0;
+let apiRequests = 0, protectSettings = false;
 const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
+    if (protectSettings && url.pathname === "/settings") {
+        res.writeHead(302, { Location: "https://login.example.invalid/sign-in" });
+        res.end();
+        return;
+    }
     const route = config.routes.find((rule) =>
         (rule.route.endsWith("*") ? url.pathname.startsWith(rule.route.slice(0, -1)) : rule.route === url.pathname) &&
         (!rule.methods || rule.methods.includes(req.method)));
@@ -101,6 +106,8 @@ async function seedSavedProfile(page) {
         browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || "msedge", headless: true });
         for (const serviceWorkers of ["block", "allow"]) {
             const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers });
+            await context.route("https://login.example.invalid/**", (route) =>
+                route.fulfill({ contentType: "text/html", body: "Synthetic legacy sign-in" }));
             const errors = [], apiBefore = apiRequests;
             let page = await context.newPage();
             page.on("pageerror", (e) => errors.push(e.message));
@@ -130,6 +137,24 @@ async function seedSavedProfile(page) {
             assert.equal(await page.locator("#navigation-notice").isVisible(), false);
             assert.ok(apiRequests > apiBefore && pending.size > 0, "sync must actually be waiting on an unavailable backend");
 
+            if (serviceWorkers === "block") {
+                await page.locator('#app-navigation a[href="/dashboard"]').click();
+                await page.waitForURL(origin + "/dashboard");
+                protectSettings = true;
+                await page.locator('#app-navigation a[href="/settings"]').click();
+                await page.getByRole("alert").filter({ hasText: "The host still requires sign-in" }).waitFor();
+                assert.equal(new URL(page.url()).pathname, "/dashboard");
+                assert.equal(await page.locator("#static-saved-fixture").isVisible(), true);
+                await page.screenshot({ path: path.join(__dirname, "..", "assets", "host-access-settings-error.png") });
+                protectSettings = false;
+                await page.locator('#app-navigation a[href="/settings"]').click();
+                await page.waitForURL(origin + "/settings");
+                page.on("dialog", (dialog) => void dialog.accept());
+                await page.locator("#wattpilot-key").fill("synthetic-static-replacement");
+                await page.locator("#key-save").click();
+                await page.waitForFunction(() => window.WattpilotLocal.get()?.key === "synthetic-static-replacement");
+                await page.getByText("Key saved locally. Check the sync status for the initial fetch.", { exact: true }).waitFor();
+            }
             if (serviceWorkers === "allow") {
                 await context.setOffline(true);
                 await page.reload({ waitUntil: "domcontentloaded" });
