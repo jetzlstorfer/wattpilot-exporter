@@ -67,7 +67,7 @@ func ChartHandler(templateDir string) http.HandlerFunc {
 			totalMargin := 0.0
 			for _, session := range monthData.Data {
 				totalEnergy += session.Energy
-				totalEuro += wattpilot.CalculatePrice(session.End, session.Energy, 100)
+				totalEuro += wattpilot.CalculatePrice(session.End, session.Energy)
 				totalMargin += wattpilot.CalculatePriceMargin(session.End, session.Energy, session.Eco)
 			}
 			// Subtract monthly network fee from margin

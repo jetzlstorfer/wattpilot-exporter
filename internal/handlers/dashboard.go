@@ -80,7 +80,7 @@ func sessionEndTime(entry wattpilot.WattpilotEntry, loc *time.Location) time.Tim
 	return end
 }
 
-func calculateData(ctx context.Context, date string) (DashboardData, error) {
+func calculateData(ctx context.Context, date string) DashboardData {
 	ctx, span := tracer.Start(ctx, "calculateData")
 	defer span.End()
 
@@ -105,7 +105,7 @@ func calculateData(ctx context.Context, date string) (DashboardData, error) {
 			PrevMonth:     "",
 			NextMonth:     "",
 			Error:         "The requested month is invalid. Please use format YYYY-MM.",
-		}, nil
+		}
 	}
 	// Use the re-formatted string to ensure the value is always a clean YYYY-MM.
 	monthToCalculate = parsedTime.Format("2006-01")
@@ -125,7 +125,7 @@ func calculateData(ctx context.Context, date string) (DashboardData, error) {
 			PrevMonth:      wattpilot.GetPrevMonth(monthToCalculate),
 			NextMonth:      wattpilot.GetNextMonth(monthToCalculate),
 			Error:          "Unable to fetch charging data. Please try refreshing or check back later.",
-		}, nil
+		}
 	}
 
 	// Calculate total energy & price
@@ -141,7 +141,7 @@ func calculateData(ctx context.Context, date string) (DashboardData, error) {
 	// loop over the data
 	for _, data := range parsedData.Data {
 		totalEnergy += data.Energy
-		price := wattpilot.CalculatePrice(data.End, data.Energy, 100)
+		price := wattpilot.CalculatePrice(data.End, data.Energy)
 		totalPrice += price
 		totalMargin += wattpilot.CalculatePriceMargin(data.End, data.Energy, data.Eco)
 		sessions = append(sessions, SessionPoint{
@@ -187,7 +187,7 @@ func calculateData(ctx context.Context, date string) (DashboardData, error) {
 		TotalMargin:      totalMargin,
 		Sessions:         sessions,
 		Forecast:         dashboardForecast,
-	}, nil
+	}
 }
 
 func hasPrincipal(r *http.Request) bool {
@@ -211,12 +211,9 @@ func HomeHandler(w http.ResponseWriter, r *http.Request) {
 func DashboardHandler(templateDir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		date := r.URL.Query().Get("date")
-		data, err := calculateData(r.Context(), date)
+		data := calculateData(r.Context(), date)
 		data.CacheScope = offlineCacheScope(r)
 		setDataCacheHeaders(w, data.DataUpdatedAt)
-		if err != nil {
-			slog.ErrorContext(r.Context(), "mainHandler: error calculating data", "error", err)
-		}
 
 		// Surface a refresh-error message (passed via query param by RefreshHandler on failure).
 		if refreshErr := r.URL.Query().Get("error"); refreshErr != "" && data.Error == "" {

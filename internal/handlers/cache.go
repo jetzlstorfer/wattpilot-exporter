@@ -81,12 +81,7 @@ func OfflineSnapshotHandler(templateDir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		wattpilot.CheckDataFreshness(r.Context())
-		data, err := calculateData(r.Context(), r.URL.Query().Get("date"))
-		if err != nil {
-			slog.ErrorContext(r.Context(), "offlineSnapshotHandler: error calculating data", "error", err)
-			http.Error(w, "Unable to load dashboard snapshot", http.StatusInternalServerError)
-			return
-		}
+		data := calculateData(r.Context(), r.URL.Query().Get("date"))
 		data.CacheScope = offlineCacheScope(r)
 		tmpl, err := parsePageTemplate(templateDir, "template.html")
 		if err != nil {

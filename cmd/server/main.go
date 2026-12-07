@@ -71,7 +71,7 @@ func main() {
 		Addr:    ":8080",
 		Handler: handler,
 		// ReadTimeout covers reading the request headers/body.
-		// WriteTimeout must exceed the API fetch timeout (FetchTimeoutSeconds = 30s)
+		// WriteTimeout must exceed the API fetch timeout (FetchTimeoutSeconds = 5s)
 		// to allow handlers that trigger a data refresh to complete successfully.
 		// IdleTimeout limits keep-alive connections between requests.
 		ReadTimeout:  15 * time.Second,

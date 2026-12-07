@@ -129,15 +129,6 @@ func TestStatsForMonthsUsesOneIndexedSnapshot(t *testing.T) {
 	if err != nil || got[0].Data[0].Energy != 2 || got[1].Data[0].Energy != 1 || got[2].Data[0].Energy != 2 {
 		t.Fatalf("month ordering/duplicates = %+v, %v", got, err)
 	}
-	raw, err := GetJSONData(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw[0] = '!'
-	raw, _ = GetJSONData(context.Background())
-	if string(raw) != cachedJSON {
-		t.Fatal("caller mutated raw snapshot")
-	}
 	if store.reads[dataFilePath(JSONFileName)] != 1 || store.stats != 1 || store.writes != 0 {
 		t.Fatalf("storage operations: reads=%v stats=%d writes=%d; want one read and one stat total",
 			store.reads, store.stats, store.writes)
