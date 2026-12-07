@@ -70,8 +70,8 @@ var location, _ = time.LoadLocation("Europe/Vienna")
 
 var (
 	ErrProviderData    = errors.New("invalid Wattpilot response")
-	ErrProviderKey     = errors.New("Wattpilot rejected the export key")
-	ErrProviderTimeout = errors.New("Wattpilot did not respond in time")
+	ErrProviderKey     = errors.New("export key rejected by Wattpilot")
+	ErrProviderTimeout = errors.New("timed out waiting for Wattpilot")
 )
 
 func ParseJSON(payload []byte) (WattpilotData, error) {
@@ -148,7 +148,7 @@ func FetchJSON(ctx context.Context, fetchURL string) ([]byte, error) {
 		if errors.Is(err, context.DeadlineExceeded) {
 			return fail(ErrProviderTimeout)
 		}
-		return fail(errors.New("Wattpilot could not be reached"))
+		return fail(errors.New("could not reach Wattpilot"))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	span.SetAttributes(attribute.Int("http.status_code", resp.StatusCode))
@@ -156,7 +156,7 @@ func FetchJSON(ctx context.Context, fetchURL string) ([]byte, error) {
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 			return fail(ErrProviderKey)
 		}
-		return fail(errors.New("Wattpilot rejected the request"))
+		return fail(errors.New("request rejected by Wattpilot"))
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxPayload+1))
 	if err != nil || len(body) > MaxPayload {
