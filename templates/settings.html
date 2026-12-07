@@ -159,13 +159,13 @@
                     </div>
                     <div>
                         <label for="homeLatitude" class="block text-sm font-medium text-gray-400 mb-2">Latitude</label>
-                        <input type="number" step="0.00001" id="homeLatitude" name="homeLatitude" value="{{ printf "%.5f" .HomeLatitude }}"
+                        <input type="number" step="any" min="-90" max="90" id="homeLatitude" name="homeLatitude" value="{{ printf "%.5f" .HomeLatitude }}"
                             class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
                         <p class="text-xs text-gray-600 mt-2">Used directly if you prefer manual coordinates.</p>
                     </div>
                     <div>
                         <label for="homeLongitude" class="block text-sm font-medium text-gray-400 mb-2">Longitude</label>
-                        <input type="number" step="0.00001" id="homeLongitude" name="homeLongitude" value="{{ printf "%.5f" .HomeLongitude }}"
+                        <input type="number" step="any" min="-180" max="180" id="homeLongitude" name="homeLongitude" value="{{ printf "%.5f" .HomeLongitude }}"
                             class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
                         <p class="text-xs text-gray-600 mt-2">Used directly if you prefer manual coordinates.</p>
                     </div>
