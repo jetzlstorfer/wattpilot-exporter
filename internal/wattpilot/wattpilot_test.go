@@ -2,8 +2,16 @@ package wattpilot
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/jetzlstorfer/wattpilot-exporter/internal/settings"
+	"go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -123,7 +131,7 @@ func TestGetOfficialPricePerKwhForMonth(t *testing.T) {
 		{"2099-01", officialPrice2025}, // unknown year defaults to 2025
 	}
 	for _, tt := range tests {
-		got := GetOfficialPricePerKwhForMonth(tt.yearMonth)
+		got := settings.Defaults().OfficialPrice(tt.yearMonth)
 		if got != tt.want {
 			t.Errorf("GetOfficialPricePerKwhForMonth(%q) = %v, want %v", tt.yearMonth, got, tt.want)
 		}
@@ -144,7 +152,7 @@ func TestCalculatePrice(t *testing.T) {
 		{"31.12.2027 23:59:59", 20.0, 6.54},
 	}
 	for _, tt := range tests {
-		got := CalculatePrice(tt.endTime, tt.energy)
+		got := CalculatePrice(settings.Defaults(), tt.endTime, tt.energy)
 		if RoundFloat(got, 5) != RoundFloat(tt.want, 5) {
 			t.Errorf("CalculatePrice(%q, %v) = %v, want %v", tt.endTime, tt.energy, got, tt.want)
 		}
@@ -153,14 +161,14 @@ func TestCalculatePrice(t *testing.T) {
 
 func TestCalculatePriceMargin(t *testing.T) {
 	// eco == 100: margin = energy * sellingPrice
-	got := CalculatePriceMargin("15.06.2024 10:00:00", 10.0, 100)
+	got := CalculatePriceMargin(settings.Defaults(), "15.06.2024 10:00:00", 10.0, 100)
 	want := 10.0 * officialPrice2024
 	if RoundFloat(got, 5) != RoundFloat(want, 5) {
 		t.Errorf("CalculatePriceMargin(eco=100) = %v, want %v", got, want)
 	}
 
 	// eco != 100: margin = energy * (sellingPrice - purchasePrice)
-	got = CalculatePriceMargin("15.06.2024 10:00:00", 10.0, 50)
+	got = CalculatePriceMargin(settings.Defaults(), "15.06.2024 10:00:00", 10.0, 50)
 	want = 10.0 * (officialPrice2024 - purchasePrice2024)
 	if RoundFloat(got, 5) != RoundFloat(want, 5) {
 		t.Errorf("CalculatePriceMargin(eco=50) = %v, want %v", got, want)
@@ -177,7 +185,7 @@ func TestCalculatePriceMargin2027(t *testing.T) {
 		{0, 0.77},
 	}
 	for _, tt := range tests {
-		got := CalculatePriceMargin("15.06.2027 10:00:00", 10, tt.eco)
+		got := CalculatePriceMargin(settings.Defaults(), "15.06.2027 10:00:00", 10, tt.eco)
 		if RoundFloat(got, 5) != tt.want {
 			t.Errorf("CalculatePriceMargin(2027, eco=%v) = %v, want %v", tt.eco, got, tt.want)
 		}
@@ -262,11 +270,85 @@ func TestParseJSON_APIErrorPayload(t *testing.T) {
 	if err == nil {
 		t.Fatal("ParseJSON should fail on Wattpilot API error payloads")
 	}
-	if !contains(err.Error(), "Cannot parse key") {
-		t.Fatalf("expected API error message to be preserved, got %v", err)
+	if contains(err.Error(), "Cannot parse key") {
+		t.Fatal("upstream error bodies must never be exposed")
 	}
 }
 
+type transportFunc func(*http.Request) (*http.Response, error)
+
+func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestCredentialRedactionInErrorsAndSpans(t *testing.T) {
+	const secret = "synthetic-private-key"
+	exporter := tracetest.NewInMemoryExporter()
+	provider := trace.NewTracerProvider(trace.WithSyncer(exporter))
+	originalTracer := tracer
+	tracer = provider.Tracer("redaction")
+	originalClient := httpClient
+	t.Cleanup(func() {
+		httpClient = originalClient
+		tracer = originalTracer
+		_ = provider.Shutdown(context.Background())
+	})
+	httpClient = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		return nil, errors.New("failed: " + r.URL.String())
+	})}
+	_, err := FetchJSON(context.Background(), PrepUrl(WattpilotDataUrl, "", "", secret))
+	if err == nil || strings.Contains(err.Error(), secret) {
+		t.Fatalf("unsafe error: %v", err)
+	}
+	for _, span := range exporter.GetSpans() {
+		text := fmt.Sprintf("%+v %+v %+v", span.Attributes, span.Events, span.Status)
+		if strings.Contains(text, secret) || strings.Contains(text, "direct_json") {
+			t.Fatal("credentials in telemetry")
+		}
+	}
+}
+
+func TestFetchRejectsRedirectsAndInvalidBodies(t *testing.T) {
+	original := httpClient
+	t.Cleanup(func() { httpClient = original })
+	for _, tt := range []struct {
+		status int
+		body   string
+	}{
+		{302, ""}, {200, `{"error":"secret-key-in-upstream-message"}`}, {200, `{"columns":[],"data":null}`},
+		{200, strings.Repeat("x", MaxPayload+1)},
+	} {
+		client := *original
+		client.Transport = transportFunc(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: tt.status, Header: http.Header{"Location": {"https://untrusted.invalid"}}, Body: io.NopCloser(strings.NewReader(tt.body)), Request: r}, nil
+		})
+		httpClient = &client
+		_, err := Fetch(context.Background(), "test-key")
+		if err == nil || strings.Contains(err.Error(), "secret-key") {
+			t.Fatalf("unsafe validation: %v", err)
+		}
+	}
+}
+
+func TestValidationAndCredentialLinkRemoval(t *testing.T) {
+	valid := `{"columns":[{"key":"energy"}],"data":[{"start":"01.06.2024 10:00:00","end":"01.06.2024 11:00:00","energy":10,"link":"https://example.invalid/?e=secret"}]}`
+	data, err := ParseJSON([]byte(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(data)
+	if strings.Contains(string(body), "secret") {
+		t.Fatal("export link was retained")
+	}
+	for _, invalid := range []string{
+		strings.Replace(valid, `"energy":10`, `"energy":-1`, 1),
+		strings.Replace(valid, "01.06.2024 11:00:00", "not a date", 1),
+		strings.Replace(valid, "01.06.2024 11:00:00", "01.06.2024 09:00:00", 1),
+		`{"columns":null,"data":[]}`, `{"columns":[{"key":"energy"}],"data":null}`,
+	} {
+		if _, err := ParseJSON([]byte(invalid)); err == nil {
+			t.Error("accepted invalid payload")
+		}
+	}
+}
 func TestParseJSON_MissingExpectedFields(t *testing.T) {
 	_, err := ParseJSON([]byte(`{"foo":"bar"}`))
 	if err == nil {

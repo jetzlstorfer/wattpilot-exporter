@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/jetzlstorfer/wattpilot-exporter/internal/settings"
 	"github.com/jetzlstorfer/wattpilot-exporter/internal/wattpilot"
@@ -13,7 +12,7 @@ import (
 
 // getEntryValue maps a wattpilot column key to the corresponding field value
 // from a WattpilotEntry, preserving the original CSV structure.
-func getEntryValue(key string, entry wattpilot.WattpilotEntry) interface{} {
+func getEntryValue(key string, entry wattpilot.WattpilotEntry, s settings.Settings) interface{} {
 	switch key {
 	case "session_number":
 		return entry.SessionNumber
@@ -22,7 +21,7 @@ func getEntryValue(key string, entry wattpilot.WattpilotEntry) interface{} {
 	case "id_chip":
 		return entry.IDChip
 	case "id_chip_name":
-		return settings.GetCarModel()
+		return s.CarModel
 	case "eco":
 		return entry.Eco
 	case "nexttrip":
@@ -50,24 +49,16 @@ func getEntryValue(key string, entry wattpilot.WattpilotEntry) interface{} {
 	}
 }
 
-// DownloadHandler handles GET /download.
-func DownloadHandler(w http.ResponseWriter, r *http.Request) {
+// download processes only the validated request's data and settings.
+func download(w http.ResponseWriter, r *http.Request, parsedData wattpilot.WattpilotData, s settings.Settings, monthToCalculate string) {
 	ctx := r.Context()
-	date := r.URL.Query().Get("date")
-
-	monthToCalculate := time.Now().Format("2006-01")
-	if date != "" {
-		monthToCalculate = date
+	entries := make([]wattpilot.WattpilotEntry, 0)
+	for _, entry := range parsedData.Data {
+		if wattpilot.Month(entry.End) == monthToCalculate {
+			entries = append(entries, entry)
+		}
 	}
-
-	// Get the full wattpilot data for the month (preserving CSV structure)
-	parsedData, err := wattpilot.GetStatsForMonth(ctx, monthToCalculate)
-	setDataCacheHeaders(w, snapshotTimestamp(parsedData.UpdatedAt))
-	if err != nil {
-		http.Error(w, fmt.Sprintf("Unable to generate report: %v", err), http.StatusInternalServerError)
-		slog.ErrorContext(ctx, "downloadHandler: failed to get stats", "error", err)
-		return
-	}
+	parsedData.Data = entries
 
 	f := excelize.NewFile()
 	defer func() {
@@ -124,7 +115,7 @@ func DownloadHandler(w http.ResponseWriter, r *http.Request) {
 	for i, entry := range parsedData.Data {
 		row := i + 2
 		for j, col := range columns {
-			val := getEntryValue(col.Key, entry)
+			val := getEntryValue(col.Key, entry, s)
 			if err := setCellOrError(j+1, row, val); err != nil {
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				slog.ErrorContext(ctx, "downloadHandler: data cell error", "error", err)
@@ -144,7 +135,7 @@ func DownloadHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	totalEnergy = wattpilot.RoundFloat(totalEnergy, 2)
 
-	pricePerKwh := wattpilot.GetOfficialPricePerKwhForMonth(monthToCalculate)
+	pricePerKwh := s.OfficialPrice(monthToCalculate)
 	totalCost := wattpilot.RoundFloat(totalEnergy*pricePerKwh, 2)
 
 	// Energy column SUM formula (e.g. =SUM(M2:M25))
@@ -173,8 +164,14 @@ func DownloadHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Set the energy SUM formula in the Total kWh row
-	if err := f.SetCellFormula(sheet, energySumCell, energySumFormula); err != nil {
-		slog.ErrorContext(ctx, "downloadHandler: formula error", "error", err)
+	if energyColIdx > 0 && numDataRows > 0 {
+		if err := f.SetCellFormula(sheet, energySumCell, energySumFormula); err != nil {
+			http.Error(w, "Unable to generate report", http.StatusInternalServerError)
+			return
+		}
+	} else if err := f.SetCellValue(sheet, energySumCell, totalEnergy); err != nil {
+		http.Error(w, "Unable to generate report", http.StatusInternalServerError)
+		return
 	}
 
 	filename := fmt.Sprintf("%s ladeabrechnung.xlsx", monthToCalculate)

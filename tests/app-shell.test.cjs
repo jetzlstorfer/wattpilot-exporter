@@ -8,7 +8,7 @@ const script = readFileSync(path.join(__dirname, '..', 'static', 'app-shell.js')
 const shellTemplate = readFileSync(path.join(__dirname, '..', 'templates', 'app-shell.html'), 'utf8');
 
 test('initial theme honors the saved preference before the page is painted', () => {
-    const initialTheme = shellTemplate.match(/{{ define "initial-theme" }}\s*<script>([\s\S]*?)<\/script>/)[1];
+    const initialTheme = readFileSync(path.join(__dirname, '..', 'static', 'theme-init.js'), 'utf8');
     for (const [stored, prefersDark, expectedDark] of [
         ['dark', false, true],
         ['light', true, false],
@@ -18,7 +18,7 @@ test('initial theme honors the saved preference before the page is painted', () 
         const classes = new Set();
         runInNewContext(initialTheme, {
             localStorage: { getItem: () => stored },
-            window: { matchMedia: () => ({ matches: prefersDark }) },
+            matchMedia: () => ({ matches: prefersDark }),
             document: { documentElement: { classList: classes } },
         });
         assert.equal(classes.has('dark'), expectedDark, `stored=${stored}, prefersDark=${prefersDark}`);

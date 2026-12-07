@@ -1,44 +1,32 @@
 {{ define "initial-theme" }}
-    <script>
-        (function () {
-            const stored = localStorage.getItem('theme');
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            if (stored === 'dark' || (!stored && prefersDark)) {
-                document.documentElement.classList.add('dark');
-            }
-        })();
-    </script>
+    <script src="/static/app-v8/theme-init.js"></script>
 {{ end }}
 
 {{ define "app-assets" }}
-    <meta name="wattpilot-shell" content="7">
-    <script src="/static/app-v7/theme.js" defer></script>
-    {{ if not .Public }}
+    <meta name="wattpilot-shell" content="8">
+    <script id="default-settings" type="application/json">{{ defaults }}</script>
+    <script src="/static/app-v8/theme.js" defer></script>
     <script src="/static/chart.min.js" defer></script>
-    <script src="/static/app-v7/sync-status.js" defer></script>
-    <script src="/static/app-v7/offline-storage.js" defer></script>
-    <script src="/static/app-v7/app-shell.js" defer></script>
-    <script src="/static/app-v7/dashboard-charts.js" defer></script>
-    <script src="/static/app-v7/dashboard.js" defer></script>
-    <script src="/static/app-v7/charts.js" defer></script>
-    <script src="/static/app-v7/settings.js" defer></script>
-    <script src="/static/app-v7/data-freshness.js" defer></script>
-    <script src="/static/app-v7/navigation.js" defer></script>
-    <script src="/static/pwa-register.js" defer></script>
-    {{ end }}
+    <script src="/static/app-v8/sync-status.js" defer></script>
+    <script src="/static/app-v8/offline-storage.js" defer></script>
+    <script src="/static/app-v8/app-shell.js" defer></script>
+    <script src="/static/app-v8/local-app.js" defer></script>
+    <script src="/static/app-v8/dashboard-charts.js" defer></script>
+    <script src="/static/app-v8/dashboard.js" defer></script>
+    <script src="/static/app-v8/charts.js" defer></script>
+    <script src="/static/app-v8/settings.js" defer></script>
+    <script src="/static/app-v8/navigation.js" defer></script>
+    <script src="/static/app-v8/pwa-register.js" defer></script>
 {{ end }}
 
 {{ define "app-header" }}
     <header class="app-header">
         <div class="app-header-inner">
-            <a href="{{ if .Public }}/info{{ else }}/dashboard{{ end }}" class="app-brand" aria-label="{{ if .Public }}Wattpilot info{{ else }}Wattpilot home{{ end }}">
+            <a href="/dashboard" class="app-brand" aria-label="Wattpilot home">
                 <img src="/favicon.svg" width="32" height="32" alt="">
                 <span>Wattpilot</span>
             </a>
             <div class="app-header-actions">
-                {{ if .Public }}
-                <a href="/.auth/login/aad?post_login_redirect_uri=/dashboard" class="sync-button">Sign in</a>
-                {{ else }}
                 <div id="sync-panel" class="sync-control" data-state="checking">
                     <button id="sync-menu-toggle" type="button" class="sync-trigger" popovertarget="sync-menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="sync-menu" aria-label="Synchronization: checking freshness">
                         <svg class="sync-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -66,23 +54,20 @@
                         <p id="sync-device-notice" class="sync-device-notice" hidden></p>
                         <div class="sync-actions">
                             <button id="sync-now" type="button" class="sync-button">Sync now</button>
-                            <button id="clear-data" type="button" class="secondary-button">Clear offline copy</button>
+                            <button id="clear-data" type="button" class="secondary-button">Clear key and local data</button>
                         </div>
-                        <a href="/settings#sync-settings" data-online-only class="sync-settings-link">Sync settings</a>
-                        <p class="sync-footnote">Months opened in the dashboard are saved on this device for offline use.</p>
+                        <a href="/settings" class="sync-settings-link">Key, backup and settings</a>
+                        <p class="sync-footnote">Your key and charging history stay on this browser between requests. No account or cross-device sync.</p>
                     </section>
                 </div>
-                {{ end }}
                 <button id="themeToggle" type="button" class="icon-button" aria-label="Switch to dark theme">
                     <svg width="22" height="22" aria-hidden="true"><use id="theme-glyph" href="/static/app-icons.svg#moon"></use></svg>
                 </button>
             </div>
         </div>
     </header>
-    {{ if not .Public }}
     <p id="device-notice" class="device-notice" role="status" hidden></p>
     <p id="navigation-notice" class="device-notice" role="alert" hidden></p>
-    {{ end }}
 {{ end }}
 
 {{ define "app-navigation" }}
@@ -92,15 +77,15 @@
                 <svg width="24" height="24" aria-hidden="true"><use href="/static/app-icons.svg#dashboard"></use></svg>
                 <span>Dashboard</span>
             </a>
-            <a href="/charts" data-online-only {{ if eq . "charts" }}aria-current="page"{{ end }}>
+            <a href="/charts" {{ if eq . "charts" }}aria-current="page"{{ end }}>
                 <svg width="24" height="24" aria-hidden="true"><use href="/static/app-icons.svg#charts"></use></svg>
                 <span>Charts</span>
             </a>
-            <a href="/settings" data-online-only {{ if eq . "settings" }}aria-current="page"{{ end }}>
+            <a href="/settings" {{ if eq . "settings" }}aria-current="page"{{ end }}>
                 <svg width="24" height="24" aria-hidden="true"><use href="/static/app-icons.svg#settings"></use></svg>
                 <span>Settings</span>
             </a>
-            <a href="/info" data-online-only {{ if eq . "info" }}aria-current="page"{{ end }}>
+            <a href="/info" {{ if eq . "info" }}aria-current="page"{{ end }}>
                 <svg width="24" height="24" aria-hidden="true"><use href="/static/app-icons.svg#info"></use></svg>
                 <span>Info</span>
             </a>

@@ -3,12 +3,12 @@ package forecast
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -27,7 +27,9 @@ const (
 	recommendedWindowSize = 3
 )
 
-var httpClient = &http.Client{Timeout: forecastTimeout}
+var httpClient = &http.Client{Timeout: forecastTimeout,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
 
 type HourForecast struct {
 	TimeLabel         string
@@ -69,16 +71,16 @@ type openMeteoForecast struct {
 }
 
 // GetDashboardForecast returns weather and PV planning data for the dashboard.
-func GetDashboardForecast(ctx context.Context) DashboardForecast {
-	return getDashboardForecastAt(ctx, time.Now())
+func GetDashboardForecast(ctx context.Context, s settings.Settings) DashboardForecast {
+	return getDashboardForecastAt(ctx, time.Now(), s)
 }
 
-func getDashboardForecastAt(ctx context.Context, now time.Time) DashboardForecast {
+func getDashboardForecastAt(ctx context.Context, now time.Time, s settings.Settings) DashboardForecast {
 	ctx, span := tracer.Start(ctx, "GetDashboardForecast")
 	defer span.End()
 
-	lat, lon := settings.GetForecastCoordinates()
-	peakKW := settings.GetPVPeakKW()
+	lat, lon := s.HomeLatitude, s.HomeLongitude
+	peakKW := s.PVPeakKW
 	configured := forecastConfigured(lat, lon)
 
 	result := DashboardForecast{
@@ -91,7 +93,7 @@ func getDashboardForecastAt(ctx context.Context, now time.Time) DashboardForecas
 		return result
 	}
 
-	payload, lastUpdated, err := loadForecastPayload(ctx, lat, lon)
+	payload, err := fetchForecast(ctx, lat, lon)
 	if err != nil {
 		slog.WarnContext(ctx, "forecast: unable to load forecast data", "error", err)
 		span.RecordError(err)
@@ -100,7 +102,7 @@ func getDashboardForecastAt(ctx context.Context, now time.Time) DashboardForecas
 		return result
 	}
 
-	forecast, err := buildDashboardForecast(now, payload, lastUpdated, peakKW, settings.GetPVPerformanceFactor())
+	forecast, err := buildDashboardForecast(now, payload, now, peakKW, s.PVPerformanceFactor)
 	if err != nil {
 		slog.WarnContext(ctx, "forecast: unable to build dashboard forecast", "error", err)
 		span.RecordError(err)
@@ -231,16 +233,15 @@ func fetchForecast(ctx context.Context, lat float64, lon float64) ([]byte, error
 	}, ","))
 
 	requestURL := openMeteoBaseURL + "?" + query.Encode()
-	span.SetAttributes(attribute.String("forecast.url", requestURL))
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create forecast request: %w", err)
+		return nil, errors.New("unable to create forecast request")
 	}
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch forecast: %w", err)
+		return nil, errors.New("forecast provider unavailable")
 	}
 	defer func() {
 		_ = resp.Body.Close()
@@ -251,8 +252,8 @@ func fetchForecast(ctx context.Context, lat float64, lon float64) ([]byte, error
 	}
 
 	var payload openMeteoForecast
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
-		return nil, fmt.Errorf("failed to decode forecast response: %w", err)
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&payload); err != nil {
+		return nil, errors.New("invalid forecast response")
 	}
 
 	encoded, err := json.Marshal(payload)
@@ -265,12 +266,18 @@ func fetchForecast(ctx context.Context, lat float64, lon float64) ([]byte, error
 	return encoded, nil
 }
 
-func cacheFilePath(lat, lon float64) string {
-	root := strings.TrimSpace(os.Getenv("WATTPILOT_DATA_DIR"))
-	if root == "" {
-		root = "data"
+func validateForecastPayload(payload []byte) error {
+	var forecast openMeteoForecast
+	if json.Unmarshal(payload, &forecast) != nil {
+		return errors.New("invalid forecast payload")
 	}
-	return filepath.Join(root, "forecast", fmt.Sprintf("open-meteo-%.5f-%.5f.json", lat, lon))
+	n := len(forecast.Hourly.Time)
+	if n == 0 || n > 1000 || len(forecast.Hourly.Temperature2M) != n || len(forecast.Hourly.CloudCover) != n ||
+		len(forecast.Hourly.PrecipitationProbability) != n || len(forecast.Hourly.ShortwaveRadiation) != n ||
+		len(forecast.Hourly.WeatherCode) != n {
+		return errors.New("forecast contains missing or inconsistent hourly data")
+	}
+	return nil
 }
 
 func calculatePVEstimateKwh(shortwaveRadiation float64, peakKW float64, performanceFactor float64) float64 {

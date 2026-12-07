@@ -41,6 +41,7 @@ jobs:
 
       - name: Run Go and browser-script tests
         run: |
+          npm ci --ignore-scripts
           go test -race ./...
           node --test tests/*.test.cjs
 
