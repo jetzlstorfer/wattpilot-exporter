@@ -1,0 +1,10 @@
+.git
+.azure
+.env
+.env.*
+data
+node_modules
+assets
+.impeccable
+*.exe
+*.xlsx

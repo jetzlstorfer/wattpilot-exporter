@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v7/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v9/dashboard.css">
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
@@ -24,17 +24,8 @@
 
     <main data-page="dashboard" class="app-main max-w-6xl mx-auto px-6 py-10">
 
-        {{ if .CheckFreshness }}
-        <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}" data-month="{{ .Date }}">
-        {{ end }}
-
         <div id="dashboard-content">
         {{ block "dashboard-content" . }}
-        {{ if .CheckFreshness }}{{ if not .Error }}
-        <div id="data-fallback-warning" class="data-fallback-warning" role="status" {{ if not .DataFallback }}hidden{{ end }}>
-            Live charging data is unavailable. Showing saved data{{ if .DataUpdatedAt }} (last updated <time datetime="{{ .DataUpdatedAt }}">{{ .DataUpdatedLabel }}</time>){{ end }}. Check the connection and configuration; the app will retry when possible.
-        </div>
-        {{ end }}{{ end }}
 
         <!-- Page header + month navigation -->
         <div class="dashboard-heading flex justify-between gap-4 mb-10">
@@ -51,13 +42,14 @@
                 <a id="next-month" data-month="{{ .NextMonth }}" href="?date={{ .NextMonth }}" class="month-step" aria-label="Next month: {{ .NextMonth }}" {{ if not .NextMonth }}hidden{{ end }}>
                     &rsaquo;
                 </a>
-                <a id="download-month" data-online-only href="/download?date={{ .Date }}" class="excel-button" aria-label="Download {{ .FormattedDate }} as Excel" title="Download monthly report as Excel">
+                <button id="download-month" type="button" data-export-month="{{ .Date }}" class="excel-button" aria-label="Download {{ .FormattedDate }} as Excel" title="Excel export needs a connection to the Go host">
                     <svg class="download-icon" width="22" height="22" aria-hidden="true"><use href="/static/app-icons.svg#download"></use></svg>
                     <span class="download-label">Excel</span>
-                </a>
+                </button>
             </div>
         </div>
 
+        <p data-online-note class="text-sm text-gray-400 mb-4" hidden>Excel export and new calculations need a connection to the Go host. Saved months remain available.</p>
         <!-- Error banner -->
         {{ if .Error }}
         <div class="mb-8 rounded-2xl bg-red-950/60 border border-red-500/30 px-6 py-4 flex items-center gap-4">
@@ -70,8 +62,9 @@
         {{ end }}
 
         <section id="empty-state" class="card rounded-2xl p-6 mb-8" {{ if not .OfflineShell }}hidden{{ end }}>
-            <h2 class="text-lg font-bold text-white mb-1">No saved dashboard yet</h2>
-            <p class="text-sm text-gray-400">Connect and choose Sync now to save this month's charging data on your device.</p>
+            <h2 class="text-lg font-bold text-white mb-1">Your charging data, on this device</h2>
+            <p id="empty-detail" class="text-sm text-gray-400">Add your Wattpilot export key in Settings to get started. No app account is needed.</p>
+            <a href="/settings" class="sync-button mt-4">Set up Wattpilot</a>
         </section>
 
         <div id="dashboard" {{ if .OfflineShell }}hidden{{ end }}>
@@ -148,6 +141,7 @@
 
         <!-- Charging outlook -->
         <div id="forecast-panel" class="card rounded-2xl p-6 mb-8 border border-sky-500/20 bg-gradient-to-br from-sky-950/40 via-transparent to-emerald-950/20">
+            {{ block "forecast-content" . }}
             <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6 mb-6">
                 <div>
                     <h2 class="text-2xl font-extrabold text-white tracking-tight">Weather and PV forecast</h2>
@@ -255,8 +249,9 @@
                     <div class="text-white font-semibold mb-1">Enable weather and PV planning</div>
                     <div class="text-sm text-gray-400">Add latitude, longitude, and optional PV size in Settings to get a daily charging recommendation.</div>
                 </div>
-                <a href="/settings" data-online-only class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors">Configure Forecasts</a>
+                <a href="/settings" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors">Configure Forecasts</a>
             </div>
+            {{ end }}
             {{ end }}
         </div>
         </div>
@@ -268,6 +263,6 @@
 
     {{ template "app-navigation" "dashboard" }}
 
-    <noscript><p class="max-w-6xl mx-auto px-6 pb-10">Automatic sync and offline viewing need JavaScript. <a href="/refresh">Refresh data</a>.</p></noscript>
+    <noscript><p class="max-w-6xl mx-auto px-6 pb-10">This local-first app needs JavaScript and browser storage. The host does not hold your charging history.</p></noscript>
 </body>
 </html>

@@ -8,9 +8,6 @@
     "location": {
       "value": "${AZURE_LOCATION}"
     },
-    "wattpilotKey": {
-      "value": "${WATTPILOT_KEY}"
-    },
     "containerImage": {
       "value": "${CONTAINER_IMAGE=jetzlstorfer/wattpilot-export:latest}"
     },
@@ -19,12 +16,6 @@
     },
     "dockerPassword": {
       "value": "${DOCKER_PASSWORD=}"
-    },
-    "entraClientId": {
-      "value": "${ENTRA_CLIENT_ID=}"
-    },
-    "entraClientSecret": {
-      "value": "${ENTRA_CLIENT_SECRET=}"
     },
     "customDomainName": {
       "value": "${CUSTOM_DOMAIN_NAME=}"

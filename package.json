@@ -1,0 +1,12 @@
+{
+  "name": "wattpilot-browser-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "test:browser": "node tests/browser-check.cjs"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.8",
+    "playwright": "^1.66.0-alpha-2026-11-30"
+  }
+}

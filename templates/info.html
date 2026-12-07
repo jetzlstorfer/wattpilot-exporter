@@ -7,9 +7,7 @@
     {{ template "initial-theme" }}
     <title>About – Wattpilot Dashboard</title>
     {{ template "app-assets" . }}
-    {{ if not .Public }}
     <link rel="manifest" href="/static/manifest.json">
-    {{ end }}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
@@ -18,7 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v7/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v9/dashboard.css">
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
@@ -33,9 +31,8 @@
             <p class="text-xl text-gray-400 leading-relaxed max-w-xl mx-auto">
                 A personal dashboard for tracking your EV charging costs, energy consumption, and savings.
             </p>
-            {{ if .Public }}
-            <p class="text-sm text-gray-400 mt-4">This page is public. Sign in to access charging data, charts, and settings.</p>
-            {{ end }}
+            <p class="text-sm text-gray-400 mt-4">No app account. Your key and data live on this device.</p>
+            <a href="/settings" class="sync-button mt-4">Set up your Wattpilot</a>
         </div>
 
         <!-- What it does -->
@@ -129,10 +126,17 @@
                 <span class="w-8 h-8 bg-purple-500/20 rounded-lg flex items-center justify-center text-base">🚀</span>
                 Running the app
             </h2>
-            <p class="text-gray-400 text-sm leading-relaxed mb-4">Set the <code class="bg-white/10 px-1.5 py-0.5 rounded text-blue-300 font-mono text-xs">WATTPILOT_KEY</code> environment variable — you can find it in your Wattpilot export URL as the <code class="bg-white/10 px-1.5 py-0.5 rounded text-blue-300 font-mono text-xs">?e=</code> parameter.</p>
-            <pre class="bg-gray-900 border border-white/10 rounded-xl p-4 text-xs font-mono text-green-400 overflow-x-auto">cd src
-go run .</pre>
+            <p class="text-gray-400 text-sm leading-relaxed mb-4">Run the Go host without a server-side key, then enter your Wattpilot export key in Settings. Copy only the e parameter value, never paste it into this app's address bar.</p>
+            <pre class="bg-gray-900 border border-white/10 rounded-xl p-4 text-xs font-mono text-green-400 overflow-x-auto">go run ./cmd/server</pre>
             <p class="text-gray-500 text-xs mt-3">Open <span class="text-gray-300">http://localhost:8080</span> in your browser.</p>
+        </div>
+
+        <div class="card rounded-2xl p-8 mb-6">
+            <h2 class="text-xl font-bold text-white mb-4">Local-first, not a secret vault</h2>
+            <p class="text-gray-400 mb-4">Saved dashboards, charts, monthly navigation and settings work offline. New calculations, exports, tariffs and weather need the Go host. A failed refresh keeps your last valid saved data visible. Background refresh is only possible while the app is open; it is not guaranteed while closed.</p>
+            <p class="text-gray-400 mb-4">IndexedDB is not encrypted by this app. Same-origin scripts can read the stored key and personal data. Data and keys pass through this host for request-scoped processing; no personal history, settings or key is retained there. Use HTTPS and a host you trust.</p>
+            <p class="text-gray-400 mb-4">There is no cross-device sync or server recovery. Browsers can evict storage. Download backups regularly in Settings; they exclude your key but contain personal charging data. Replacing the key or clearing local data affects all open tabs.</p>
+            <p class="text-gray-400">Older shared-account snapshots cannot be assigned safely to a new export key. They are left untouched in their separate legacy database, never shown or imported automatically. Export from the old installation before upgrading if you need that history.</p>
         </div>
 
     </main>

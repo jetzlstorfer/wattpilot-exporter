@@ -1,77 +1,145 @@
 window.WattpilotSettings = function (signal) {
-    const form = document.querySelector("form.settings-form");
-
-    function addRow(section) {
+    const app = window.WattpilotLocal;
+    const main = document.querySelector('main[data-page="settings"]');
+    const form = main.querySelector("form.settings-form");
+    const status = document.getElementById("settings-status");
+    const actions = document.getElementById("local-action-status");
+    const keyInput = document.getElementById("wattpilot-key");
+    const fields = {
+        carModel: "carModel", networkFee: "networkFeeMonthly", liveChargingWindowMinutes: "liveChargingWindowMinutes",
+        dataTTLMinutes: "dataTTLMinutes", homeAddress: "homeAddress", homeLatitude: "homeLatitude",
+        homeLongitude: "homeLongitude", pvPeakKW: "pvPeakKw", pvPerformanceFactor: "pvPerformanceFactor",
+        forecastTTLMinutes: "forecastTTLMinutes",
+    };
+    const message = (text) => { status.textContent = text; status.hidden = !text; };
+    function addRow(section, month = "", price = "") {
         const container = document.getElementById(section + "_entries");
-        const idx = container.children.length;
+        if (container.children.length >= 200) { message("At most 200 price entries are supported."); return null; }
         const row = document.createElement("div");
         row.className = "settings-price-row";
-        row.innerHTML = `
-            <input type="text" name="${section}_month_${idx}" placeholder="YYYY-MM or YYYY"
-                class="w-full sm:w-40 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-            <input type="number" step="0.00001" name="${section}_price_${idx}" placeholder="\u20ac/kWh"
-                class="w-full sm:w-44 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-            <button type="button" data-remove-price="${section}" aria-label="Remove ${section === "official" ? "official rate" : "purchase price"}" class="icon-button settings-remove">&times;</button>
-        `;
-        container.appendChild(row);
+        const key = document.createElement("input");
+        key.type = "text"; key.placeholder = "YYYY-MM or YYYY"; key.value = month;
+        key.required = true; key.maxLength = 7; key.pattern = "20[0-9]{2}(-(0[1-9]|1[0-2]))?";
+        key.setAttribute("aria-label", `${section} rate month or year`);
+        const value = document.createElement("input");
+        value.type = "number"; value.step = "0.00001"; value.min = "0"; value.max = "100"; value.value = price; value.required = true;
+        value.setAttribute("aria-label", `${section} rate per kWh`);
+        for (const input of [key, value]) input.className = "w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white";
+        const remove = document.createElement("button");
+        remove.type = "button"; remove.textContent = "\u00d7"; remove.dataset.removePrice = section;
+        remove.className = "icon-button settings-remove"; remove.setAttribute("aria-label", `Remove ${section} rate`);
+        row.append(key, value, remove);
+        container.append(row);
         return row;
     }
-
-    function reindex(section) {
-        const rows = document.getElementById(section + "_entries").children;
-        for (let i = 0; i < rows.length; i++) {
-            const inputs = rows[i].querySelectorAll("input");
-            inputs[0].name = section + "_month_" + i;
-            inputs[1].name = section + "_price_" + i;
+    const unsubscribe = app.subscribe((saved) => {
+        if (signal.aborted) return;
+        if (!saved) { message("Local storage is unavailable. Nothing has been saved."); return; }
+        document.getElementById("key-status").textContent = saved.reconnectPending
+            ? saved.key ? "A reconnect key is saved, but this restored profile has not been verified yet. Correct its key here without losing history or settings."
+                : "Restored profile: reconnect with its own Wattpilot key to keep saved history and settings."
+            : saved.key ? "A key is saved on this browser. It is not shown here." : "No key saved.";
+        document.getElementById("key-save").textContent = saved.reconnectPending ? "Reconnect restored profile" : "Save / replace key";
+        if (main.dataset.scope === saved.scope) return; // Never replace an unsaved form during sync.
+        main.dataset.scope = saved.scope;
+        main.dataset.settingsRevision = String(saved.settingsRevision);
+        keyInput.value = "";
+        message("");
+        for (const [id, key] of Object.entries(fields)) document.getElementById(id).value = saved.settings[key];
+        for (const section of ["official", "purchase"]) {
+            document.getElementById(`${section}_entries`).replaceChildren();
+            for (const [month, price] of Object.entries(saved.settings[`${section}Prices`]).sort()) addRow(section, month, price);
         }
-    }
-
+    });
     form.addEventListener("click", (event) => {
         const add = event.target.closest("[data-add-price]");
         if (add) addRow(add.dataset.addPrice);
         const remove = event.target.closest("[data-remove-price]");
-        if (remove) {
-            const section = remove.dataset.removePrice;
-            remove.parentElement.remove();
-            reindex(section);
-        }
+        if (remove) remove.parentElement.remove();
     }, { signal });
-
-    const button = document.getElementById("fetchPriceBtn");
-    const status = document.getElementById("fetchPriceStatus");
-    button.addEventListener("click", async () => {
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const settings = {};
+        for (const [id, key] of Object.entries(fields)) {
+            const input = document.getElementById(id);
+            settings[key] = input.type === "number" ? (input.value === "" ? NaN : Number(input.value)) : input.value;
+        }
+        for (const section of ["official", "purchase"]) {
+            const prices = {};
+            for (const row of document.getElementById(`${section}_entries`).children) {
+                const [key, value] = row.querySelectorAll("input");
+                if (Object.hasOwn(prices, key.value)) { message("Remove duplicate rate months or years before saving."); return; }
+                prices[key.value] = Number(value.value);
+            }
+            settings[`${section}Prices`] = prices;
+        }
+        const button = event.submitter;
         button.disabled = true;
-        button.textContent = "\u23f3 Fetching\u2026";
-        status.textContent = "";
         try {
-            const response = await fetch("/settings/fetch-price", {
-                cache: "no-store", credentials: "same-origin",
-                signal: AbortSignal.any([signal, AbortSignal.timeout(40_000)]),
-            });
+            const saved = await app.saveSettings(settings, main.dataset.scope, Number(main.dataset.settingsRevision));
             if (signal.aborted) return;
-            if (response.redirected || response.status === 401 || response.status === 403) {
-                throw new Error("Sign in again to fetch a price. Your unsaved settings have been kept.");
-            }
-            const data = await response.json();
-            if (signal.aborted) return;
-            if (!response.ok || data.error) throw new Error(data.error || `Price request returned HTTP ${response.status}`);
-            if (typeof data.month !== "string" || !Number.isFinite(data.price)) {
-                throw new Error("The server returned an invalid price.");
-            }
-            const inputs = addRow("purchase").querySelectorAll("input");
-            inputs[0].value = data.month;
-            inputs[1].value = data.price.toFixed(5);
-            status.textContent = "\u2705 Added " + data.month + ": " + (data.price * 100).toFixed(2) + " ct/kWh \u2014 click Save Settings to persist";
-            status.className = "self-center text-sm text-emerald-400";
-        } catch (error) {
-            if (signal.aborted) return;
-            status.textContent = "\u274c " + error.message;
-            status.className = "self-center text-sm text-red-400";
-        } finally {
-            if (!signal.aborted) {
-                button.disabled = false;
-                button.textContent = "\u26a1 Fetch SteirerStrom Flex";
-            }
-        }
+            main.dataset.settingsRevision = String(saved.settingsRevision);
+            message(saved.data ? "Settings saved on this device. Recalculation needs a connection; previous views stay visible until it succeeds." : "Settings saved on this device.");
+        } catch (error) { if (!signal.aborted) message(error.message); }
+        finally { button.disabled = false; }
     }, { signal });
+    document.getElementById("key-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const reconnect = app.get()?.reconnectPending === true;
+        if (reconnect) {
+            if (!confirm("Reconnect this restored profile with the key for the same Wattpilot account? Saved history and settings will be kept, including if refresh fails. For a different account, cancel and clear local data first.")) return;
+        } else if ((app.get()?.key || app.get()?.data) && !confirm("Replacing the key clears history, views and settings in all tabs. Continue?")) return;
+        const button = event.submitter;
+        button.disabled = true;
+        try {
+            await app.replaceKey(keyInput.value.trim(), { reconnect });
+            keyInput.value = "";
+            actions.textContent = reconnect
+                ? "Reconnect key saved. Restored history and settings are kept. Check the sync status for refresh results."
+                : "Key saved locally. Check the sync status for the initial fetch.";
+        }
+        catch (error) { actions.textContent = error.message; }
+        finally { button.disabled = false; }
+    }, { signal });
+    document.getElementById("clear-local").addEventListener("click", () => void app.clear(), { signal });
+    document.getElementById("backup-data").addEventListener("click", () => {
+        void app.backup().catch((error) => { actions.textContent = error.message; });
+    }, { signal });
+    document.getElementById("restore-data").addEventListener("change", async (event) => {
+        try { await app.restore(event.target.files[0]); }
+        catch (error) { actions.textContent = error.message; }
+        finally { event.target.value = ""; }
+    }, { signal });
+    document.getElementById("fetchPriceBtn").addEventListener("click", async (event) => {
+        const scope = main.dataset.scope;
+        const button = event.target;
+        const label = document.getElementById("fetchPriceStatus");
+        button.disabled = true;
+        try {
+            const result = await app.request("tariff", {}, signal);
+            if (signal.aborted || main.dataset.scope !== scope) return;
+            if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(result.month) || !Number.isFinite(result.price)) throw new Error("Invalid tariff response.");
+            const existing = [...document.getElementById("purchase_entries").children].find((row) => row.querySelector("input").value === result.month);
+            if (existing) { label.textContent = "A price for this month is already in your draft. It has not been overwritten."; return; }
+            addRow("purchase", result.month, result.price.toFixed(5));
+            label.textContent = "Price added to your draft. Save on this device to keep it.";
+        } catch (error) { if (!signal.aborted) label.textContent = error.message; }
+        finally { button.disabled = false; }
+    }, { signal });
+    document.getElementById("geocode-address").addEventListener("click", async (event) => {
+        const button = event.target;
+        const scope = main.dataset.scope;
+        const address = document.getElementById("homeAddress").value;
+        button.disabled = true;
+        try {
+            const result = await app.request("geocode", { address }, signal);
+            if (signal.aborted || main.dataset.scope !== scope || document.getElementById("homeAddress").value !== address) return;
+            if (!Number.isFinite(result.latitude) || !Number.isFinite(result.longitude)) throw new Error("Invalid geocoding response.");
+            document.getElementById("homeLatitude").value = result.latitude;
+            document.getElementById("homeLongitude").value = result.longitude;
+            message("Coordinates added to your draft. Save on this device to keep them.");
+        } catch (error) { if (!signal.aborted) message(error.message); }
+        finally { button.disabled = false; }
+    }, { signal });
+    signal.addEventListener("abort", () => { unsubscribe(); keyInput.value = ""; }, { once: true });
 };

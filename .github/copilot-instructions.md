@@ -1,60 +1,26 @@
-# Copilot Instructions
+# Copilot instructions
 
-## Build, Test & Run
+## Build and validate
 
-All commands run from the repository root:
+From the repository root: `go run ./cmd/server`, `go build ./cmd/server`, `go test ./...`, `node --test tests/*.test.cjs`. No server-side Wattpilot key is needed. Use synthetic fixtures, never a real stored key, for tests/screenshots. `make run/build/test/lint` and Docker remain supported.
 
-```bash
-go run ./cmd/server          # start the server on :8080
-make run                     # run using cached data/data.json
-make run-clean               # delete cached data/data.json, then run
-make build                   # compile binary
-go test ./...                # run all tests
-go test ./internal/wattpilot # run tests for a single package
-go test ./internal/wattpilot -run TestCalculatePrice  # run a single test
-```
+## Architecture and invariants
 
-A `WATTPILOT_KEY` environment variable is required. Place it in `.env` at the repo root (see `.env.example`).
+- Public identity-free Go `net/http` / `html/template` shells; no app accounts or Entra auth.
+- Personal data is browser-owned in IndexedDB `wattpilot-local-v1`: export key, structured sessions, settings, freshness and calculated views. Local key storage is not encryption.
+- `internal/handlers/api.go` implements bounded same-origin POST fetch/calculate/export/helpers. All personal input is explicit and request-scoped. Never add a global/per-key personal cache or server persistence.
+- `internal/settings` provides fresh default maps and request-local price methods. Monthly overrides precede yearly overrides and defaults; zero is valid. Official rates must stay aligned in defaults, Info and README.
+- `internal/wattpilot` fetches only the fixed provider, validates data and calculates prices. Dates use `02.01.2006 15:04:05`, month keys use `2006-01`, history starts June 2024. Never log upstream URLs, raw provider errors or bodies.
+- `static/offline-storage.js` serializes compare-and-write operations in IndexedDB. Scope and revision checks must guard every async commit. Key changes/clear rotate scope across tabs. Backups exclude keys and markup.
+- Restored profiles can explicitly reconnect (or correct a failed reconnect key) without losing history/settings until their first validated fetch is committed. Reconnect still rotates scope; established-account replacement still clears the old profile.
+- `static/local-app.js` owns sync independently of navigation. Render saved data first. Only successful validated fetch + committed storage establishes freshness; calculation/restore does not. Failures preserve previous data.
+- All screens use `templates/app-shell.html`; `static/navigation.js` swaps `main[data-page]`. Preserve settings drafts across background sync and navigation, discard them on scope replacement. Page controllers dispose listeners/charts on abort.
+- Shared Go templates render online and saved offline views. CacheStorage is for public shells/assets only, never POST responses or private HTML. Asset namespace/cache generation is `app-v9`/`wattpilot-shell-v9`; incompatible upgrades must version both. Leave unrelated storage and unassignable legacy snapshots untouched.
+- Keep mobile touch targets, safe areas, light/dark themes and bottom navigation intact.
+- Tests live alongside Go code in the same package and under `tests/*.test.cjs`; prefer table-driven cases.
 
-## Architecture
+## Deployment and PRs
 
-Go web application that fetches EV charging session data from the Fronius Wattpilot API, calculates monthly costs using official Austrian electricity rates, and serves an HTML dashboard.
+Infrastructure is a lightweight public Container App, environment and logging. No Wattpilot Key Vault secret, personal Blob storage or daily sync job. No auth/sync postdeploy hooks. Follow the staged legacy migration in AZD-SETUP.md; never disable auth before old shared-data routes are retired. Do not deploy as part of implementation unless explicitly authorized.
 
-**Data flow:** Wattpilot API → `data/data.json` (local) or Azure Blob → parsed in-memory → filtered by month → rendered to HTML templates or Excel.
-
-- Uses Go's `net/http` standard library with `html/template` — no web framework.
-- **`internal/wattpilot/wattpilot.go`** — Core data layer: API client, JSON caching/refresh, backup fallback, date parsing, price calculation.
-- **`internal/storage/storage.go`** — `DataStore` interface with two backends: `LocalStore` (filesystem) and `AzureBlobStore`. Selected at startup via `InitStore()` based on `AZURE_STORAGE_ACCOUNT_NAME`.
-- **`internal/handlers/`** — HTTP handlers for dashboard (`/`), charts (`/charts`), Excel download (`/download`), settings (`/settings`, `/settings/fetch-price`), info (`/info`), refresh (`/refresh`), and the PWA snapshot/freshness endpoints.
-- **`cmd/sync/`** — Scheduled one-shot refresh command used by the Azure Container Apps Job; it validates and persists the same snapshot format as the web app.
-- **`cmd/server/telemetry.go`** — OpenTelemetry trace + log provider initialisation. Logs use `slog` bridged to OTel.
-- Static assets (Chart.js, Tailwind CSS) are served from `static/`. HTML templates live in `templates/`.
-
-## Key Conventions
-
-- **Date parsing** — Wattpilot API dates use European format, parsed with Go layout `"02.01.2006 15:04:05"`. Month navigation uses `"2006-01"` format throughout.
-- **Electricity prices** — Yearly defaults live in `internal/settings/settings.go`; lookups use monthly overrides, then yearly overrides, then defaults. When adding an official yearly rate, update `Defaults().OfficialPrices`, the info page, and the README. Loading settings merges missing official yearly defaults without replacing overrides. Purchase prices are independently configurable.
-- **Data caching** — The app loads a persisted snapshot and serves it immediately; when it exceeds `DataTTLMinutes` (default 30 min, configurable via `/settings`), one refresh runs in the background. A missing main snapshot falls back to monthly backups, then performs a live fetch if no backup is available. Azure Container Apps runs `cmd/sync` daily at 04:00 UTC to refresh the shared snapshot. The dashboard PWA saves per-month offline snapshots in IndexedDB.
-- **Dashboard parity** — Online pages, `/offline-shell`, and saved snapshot fragments share `templates/template.html`. Keep private data out of the shell/CacheStorage. Use `static/sync-status.js` with the server-provided expiry for freshness, not connectivity or download success alone.
-- **App navigation** — All pages use `templates/app-shell.html`, loaded through `parsePageTemplate`. `static/navigation.js` keeps the shell mounted and swaps only `main[data-page]`; page controllers must dispose listeners, requests, timers, and charts on their abort signal. Keep screen data inside main, touch targets and safe-area padding intact, and never refresh unsaved settings forms.
-- **UI upgrades** — UI scripts/styles use `/static/app-v7/` to bypass older cache-first workers. For incompatible shell changes, advance both the asset namespace (server route, templates, service-worker precache) and `CACHE_NAME`, without deleting compatible IndexedDB snapshots.
-- **Refresh safety** — Fetched payloads are parsed/validated before overwriting `data.json`. On failure, existing cached data is preserved and monthly backups remain available. Writes use atomic temp-file + rename.
-- **Cross-process refresh** — `/data-status` checks persisted snapshot modification time (throttled to once per 30 seconds) and reloads a newer validated snapshot written by the scheduled job.
-- **Historical data starts from June 2024** — `GetPrevMonth` enforces this lower bound.
-- **Observability** — Handlers and core functions create OTel spans via package-level `tracer` variables. Use `slog.InfoContext`/`slog.ErrorContext` (not `log.Printf`) for structured logging.
-- **Tests** — Use table-driven tests with `[]struct` patterns. Tests live alongside code in `_test.go` files within the same package (not a separate `_test` package). Example test files: `internal/wattpilot/wattpilot_test.go`, `internal/handlers/dashboard_test.go`.
-
-## Azure Deployment
-
-Deployed to Azure Container Apps via Azure Developer CLI (`azd`). See [AZD-SETUP.md](AZD-SETUP.md) for full setup. Key points:
-
-- Infrastructure as Code: Bicep templates in `infra/`.
-- `WATTPILOT_KEY` stored in Azure Key Vault; consumed via managed identity.
-- `wattpilot-daily-sync` is a scheduled Container Apps Job using the same image and managed identities; it runs at 04:00 UTC.
-- Run `azd provision` before first deploying the sync job. The `azure.yaml` post-deploy hook updates the job to the web app's image; CI deploys but does not provision infrastructure.
-- `azd deploy` builds the Docker image, pushes to Docker Hub (`jetzlstorfer/wattpilot-exporter`), and updates the Container App.
-- CI/CD: `.github/workflows/deploy-container-app.yml` — PR validation builds the image; push to `main` deploys via Azure OIDC (workload identity federation).
-
-## Pull Request Guidelines
-
-- **Always add screenshots** to every pull request that includes UI or visual changes. Place screenshot images in the `assets/` directory and embed them in the PR description.
+Every PR with visual changes needs synthetic-data screenshots under `assets/`, embedded in its description.

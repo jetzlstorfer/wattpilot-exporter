@@ -1,0 +1,349 @@
+(function () {
+    const storage = window.WattpilotOfflineStorage;
+    const defaults = JSON.parse(document.getElementById("default-settings").textContent);
+    let state, operation, error = "", clearing = false, started = false, lastAttempt = 0, lastForecastAttempt = 0;
+    const listeners = new Set();
+    const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("wattpilot-local-v1") : null;
+    const monthPattern = /^20\d{2}-(0[1-9]|1[0-2])$/;
+
+    function notify() {
+        const updated = state?.fetchedAt || "";
+        const expires = updated ? new Date(Date.parse(updated) + state.settings.dataTTLMinutes * 60000).toISOString() : "";
+        window.WattpilotShell.updateSync({
+            snapshot: state?.data ? { dataUpdatedAt: updated, dataExpiresAt: expires, dataUpdatedLabel: updated ? new Date(updated).toLocaleString() : "Imported - not verified" } : null,
+            busy: !!operation, checking: !started, verified: !!updated, refreshState: error ? "failed" : "idle",
+            error: error || (state?.pendingCalculation ? "Settings saved locally. Connect to recalculate; displayed views still use previous settings." : ""),
+            clearing, canSync: !!state?.key, paused: false,
+        });
+        if (state?.pendingCalculation && !error) {
+            window.WattpilotShell.notice("Settings or restored data are saved locally. Displayed views use previous settings until online recalculation succeeds.");
+        }
+        for (const listener of listeners) listener(state);
+    }
+    function emit(next) {
+        state = next;
+        notify();
+        channel?.postMessage({ scope: next.scope, revision: next.revision });
+    }
+    function fail(message) {
+        error = message;
+        window.WattpilotShell.notice(message);
+        notify();
+    }
+    function cancel() {
+        operation?.controller.abort();
+        operation = null;
+    }
+    async function reload() {
+        try {
+            const next = await storage.read();
+            validateState(next);
+            if (!state || next.scope !== state.scope || next.revision !== state.revision) {
+                cancel();
+                error = "";
+                state = next;
+                notify();
+            }
+        } catch { cancel(); state = null; fail("Local data could not be read or validated. It has not been overwritten."); }
+    }
+    channel?.addEventListener("message", () => void reload());
+
+    async function request(action, body, signal) {
+        if (!navigator.onLine) throw new Error("This action needs a connection to the Go host. Saved views and settings still work offline.");
+        const response = await fetch(`/api/${action}`, {
+            method: "POST", cache: "no-store", credentials: "omit", redirect: "error",
+            headers: { "Content-Type": "application/json", "X-Wattpilot-Request": "1" },
+            body: JSON.stringify(body),
+            signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(35000)]) : AbortSignal.timeout(35000),
+        });
+        if (!response.ok) {
+            if (response.status === 429) throw new Error("The host is busy. Wait 30 seconds before trying again; saved data is unchanged.");
+            throw new Error(action === "fetch" ? "Refresh failed. Check your export key and connection. Saved data is unchanged."
+                : "The host could not complete this action. Saved data and settings are unchanged.");
+        }
+        if (action === "export") {
+            if (!response.headers.get("Content-Type")?.includes("spreadsheetml")) throw new Error("Invalid Excel response.");
+            return response.blob();
+        }
+        if (!response.headers.get("Content-Type")?.includes("application/json")) throw new Error("The host returned an invalid response.");
+        return response.json();
+    }
+
+    function validateData(data) {
+        if (!data || !Array.isArray(data.columns) || data.columns.length < 1 || data.columns.length > 32 ||
+            !Array.isArray(data.data) || data.data.length > 10000 ||
+            Object.keys(data).some((key) => !["columns", "data"].includes(key))) throw new Error("Invalid charging data.");
+        const strings = ["session_identifier", "id_chip", "id_chip_name", "start", "end", "seconds_total", "seconds_charged"];
+        const numbers = ["session_number", "eco", "nexttrip", "startUnix", "endUnix", "max_power", "max_current", "energy", "eto_start", "eto_end"];
+        const seen = new Set();
+        for (const column of data.columns) {
+            if (!column || typeof column.key !== "string" || !column.key || column.key.length > 64 || seen.has(column.key) ||
+                Object.keys(column).some((key) => !["key", "caption", "hide", "hideInCsv", "unit", "type"].includes(key)) ||
+                ["caption", "unit", "type"].some((key) => column[key] !== undefined && (typeof column[key] !== "string" || column[key].length > (key === "caption" ? 160 : 40)))) throw new Error("Invalid charging columns.");
+            seen.add(column.key);
+        }
+        const parseDate = (text) => {
+            const match = /^(\d{2})\.(\d{2})\.(20\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(text);
+            if (!match) return NaN;
+            const [, day, month, year, hour, minute, second] = match.map(Number);
+            const d = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+            if (year < 2024 || d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 ||
+                d.getUTCDate() !== day || d.getUTCHours() !== hour || d.getUTCMinutes() !== minute || d.getUTCSeconds() !== second) return NaN;
+            return d.getTime();
+        };
+        for (const entry of data.data) {
+            if (!entry || !Number.isFinite(entry.energy) || entry.energy < 0 || entry.energy > 100000 ||
+                !Number.isFinite(entry.eco) || entry.eco < 0 || entry.eco > 100 ||
+                !Number.isFinite(parseDate(entry.start)) || !Number.isFinite(parseDate(entry.end)) || parseDate(entry.end) < parseDate(entry.start) ||
+                Object.keys(entry).some((key) => !strings.includes(key) && !numbers.includes(key)) ||
+                numbers.some((key) => entry[key] !== undefined && (!Number.isFinite(entry[key]) || Math.abs(entry[key]) > 1e15)) ||
+                strings.some((key) => typeof entry[key] !== "string" || entry[key].length > 256)) throw new Error("Invalid charging session.");
+        }
+        return data;
+    }
+    function validateSettings(s) {
+        if (!s || Object.keys(s).some((key) => !Object.hasOwn(defaults, key)) ||
+            typeof s.carModel !== "string" || s.carModel.length > 160 || typeof s.homeAddress !== "string" || s.homeAddress.length > 300) throw new Error("Invalid vehicle or address.");
+        for (const [key, min, max] of [
+            ["networkFeeMonthly", 0, 10000], ["homeLatitude", -90, 90], ["homeLongitude", -180, 180],
+            ["pvPeakKw", 0, 1000], ["pvPerformanceFactor", 0.1, 1.2], ["liveChargingWindowMinutes", 1, 1440],
+            ["dataTTLMinutes", 1, 10080], ["forecastTTLMinutes", 1, 10080],
+        ]) {
+            if (!Number.isFinite(s[key]) || s[key] < min || s[key] > max ||
+                (key.endsWith("Minutes") && !Number.isInteger(s[key]))) throw new Error(`Invalid setting: ${key}.`);
+        }
+        for (const prices of [s.officialPrices, s.purchasePrices]) {
+            if (!prices || Array.isArray(prices) || Object.keys(prices).length > 200) throw new Error("Invalid prices.");
+            for (const [key, value] of Object.entries(prices)) {
+                if (!/^20\d{2}(-(0[1-9]|1[0-2]))?$/.test(key) || !Number.isFinite(value) || value < 0 || value > 100) throw new Error("Use YYYY or YYYY-MM and a rate between 0 and 100.");
+            }
+        }
+        return s;
+    }
+    function validateBundle(value, fetched) {
+        if (!value || value.schema !== 1 || !value.views || typeof value.views !== "object" ||
+            Object.keys(value.views).length < 1 || Object.keys(value.views).length > 600 ||
+            typeof value.chartsMarkup !== "string" || value.chartsMarkup.length > 2000000 ||
+            !Array.isArray(value.charts) || value.charts.length !== Object.keys(value.views).length) throw new Error("Invalid calculated views.");
+        validateData(value.data);
+        for (const [month, view] of Object.entries(value.views)) {
+            if (!monthPattern.test(month) || view.date !== month || typeof view.markup !== "string" ||
+                view.markup.length > 1000000 || !Array.isArray(view.sessions) ||
+                ![view.totalEnergy, view.totalPrice, view.totalMargin, view.chargingSessions].every(Number.isFinite)) throw new Error("Invalid monthly view.");
+        }
+        if (fetched && (!Number.isFinite(Date.parse(value.fetchedAt)) || Date.parse(value.fetchedAt) > Date.now() + 300000)) throw new Error("Invalid refresh time.");
+        return value;
+    }
+    function validateState(saved) {
+        if (!saved || saved.schema !== 1 || typeof saved.scope !== "string" || !saved.scope ||
+            !Number.isSafeInteger(saved.revision) || saved.revision < 0 ||
+            !Number.isSafeInteger(saved.settingsRevision) || saved.settingsRevision < 0 ||
+            typeof saved.key !== "string" || saved.key.length > 2048 ||
+            typeof saved.pendingCalculation !== "boolean" ||
+            (saved.reconnectPending !== undefined && typeof saved.reconnectPending !== "boolean") ||
+            (saved.reconnectPending && saved.fetchedAt !== "") ||
+            typeof saved.fetchedAt !== "string" ||
+            (saved.fetchedAt && !Number.isFinite(new Date(Date.parse(saved.fetchedAt) + 10080 * 60000).getTime()))) throw new Error("Invalid saved state.");
+        validateSettings(saved.settings);
+        if (saved.data) validateData(saved.data);
+        if (saved.bundle) validateBundle(saved.bundle, false);
+        if (saved.forecast) validateForecast(saved.forecast);
+        if ((saved.bundle || saved.fetchedAt) && !saved.data) throw new Error("Saved views have no charging data.");
+        return saved;
+    }
+
+    async function calculate(force = false) {
+        await ready;
+        if (operation || !state || document.hidden || !navigator.onLine) return;
+        const month = new Date().toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" }).slice(0, 7);
+        const needsCalculation = state.pendingCalculation || (state.data && !state.bundle?.views[month]);
+        const fetchData = force || !state.data || (!needsCalculation && !!state.key &&
+            (!state.fetchedAt || Date.now() - Date.parse(state.fetchedAt) >= state.settings.dataTTLMinutes * 60000));
+        if (fetchData && !state.key) return;
+        if (!fetchData && !needsCalculation) return;
+        const op = { controller: new AbortController() };
+        operation = op;
+        lastAttempt = Date.now();
+        error = "";
+        notify();
+        try {
+            // Reserve a revision before the network call. A later request or local write wins.
+            const captured = await storage.change(state, (current) => current);
+            if (operation !== op) return;
+            state = captured;
+            const body = { settings: captured.settings };
+            if (fetchData) body.key = captured.key;
+            else body.data = captured.data;
+            const result = validateBundle(await request(fetchData ? "fetch" : "calculate", body, op.controller.signal), fetchData);
+            if (operation !== op) return;
+            const next = await storage.change(captured, (current) => ({
+                ...current, data: result.data, bundle: result, pendingCalculation: false,
+                fetchedAt: fetchData ? result.fetchedAt : current.fetchedAt,
+                reconnectPending: fetchData ? false : !!current.reconnectPending,
+            }));
+            if (operation !== op) return;
+            window.WattpilotShell.notice("");
+            emit(next);
+        } catch (failure) {
+            if (operation === op) fail(failure.name === "TypeError" || failure.name === "TimeoutError"
+                ? "The host could not be reached. Your saved data stays visible." : failure.message);
+        } finally {
+            if (operation === op) { operation = null; notify(); }
+        }
+    }
+    async function replaceKey(key, { reconnect = false } = {}) {
+        const scope = state?.scope;
+        await ready;
+        if (!state) throw new Error("Local storage is unavailable. Nothing was saved.");
+        if (!key || key.length > 2048 || /\s/.test(key) || key.includes("://")) throw new Error("Enter only the export key value, not a URL.");
+        const current = await storage.read();
+        if (current.scope !== scope || current.scope !== state?.scope) throw new Error("The active key changed in another tab. Reopen Settings and try again.");
+        if (reconnect && (!current.reconnectPending || current.fetchedAt)) throw new Error("Only a restored profile awaiting its first successful fetch can be reconnected. Replacing an established account clears its data.");
+        cancel();
+        const next = reconnect
+            ? await storage.change(current, (saved) => ({ ...saved, scope: crypto.randomUUID(), key }))
+            : await storage.replace(current, defaults, key);
+        error = "";
+        window.WattpilotShell.notice(reconnect
+            ? "Reconnect key saved. Restored history and settings are kept while checking Wattpilot."
+            : "Key saved locally. Fetching initial charging history...");
+        emit(next);
+        void calculate(true);
+    }
+    async function clear() {
+        await ready;
+        if (!confirm("Clear the key, settings, charging history and views from this browser in all tabs? Download a backup first if needed.")) return;
+        cancel();
+        clearing = true;
+        notify();
+        try {
+            const current = await storage.read();
+            if (!current || current.schema !== 1 || !Number.isSafeInteger(current.revision) ||
+                (state && current.scope !== state.scope)) throw new Error("The active scope changed or is incompatible.");
+            const next = await storage.replace(current, defaults);
+            error = "";
+            emit(next);
+            window.WattpilotShell.notice("Key and local data cleared. No remote copy exists.");
+        } catch { fail("Local data could not be cleared. Close other tabs and retry."); }
+        finally { clearing = false; notify(); }
+    }
+    async function saveSettings(settings, scope, settingsRevision) {
+        validateSettings(settings);
+        const current = await storage.read();
+        if (current.scope !== scope || current.settingsRevision !== settingsRevision) throw new Error("Settings changed in another tab. Your draft is kept; reopen Settings to load that change.");
+        cancel();
+        const next = await storage.change(current, (saved) => ({
+            ...saved, settings, settingsRevision: saved.settingsRevision + 1,
+            pendingCalculation: !!saved.data, forecast: null,
+        }));
+        error = "";
+        emit(next);
+        void calculate();
+        return next;
+    }
+    function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url; link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+    async function backup() {
+        const saved = await storage.read();
+        validateSettings(saved.settings);
+        if (saved.data) validateData(saved.data);
+        // Whitelist fields: no key, scope, executable markup, or raw provider URLs.
+        const payload = { format: "wattpilot-backup", version: 1, settings: saved.settings, data: saved.data };
+        downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }), "wattpilot-backup.json");
+    }
+    async function restore(file) {
+        const scope = state?.scope;
+        if (!file || file.size > 8 * 1024 * 1024) throw new Error("Choose a backup smaller than 8 MiB.");
+        const payload = JSON.parse(await file.text());
+        if (payload.format !== "wattpilot-backup" || payload.version !== 1 ||
+            Object.keys(payload).some((key) => !["format", "version", "settings", "data"].includes(key))) throw new Error("Unsupported backup. Keys and saved HTML cannot be imported.");
+        validateSettings(payload.settings);
+        if (payload.data !== null) validateData(payload.data);
+        if (!confirm("Replace this browser's key, settings and history with the backup? The backup contains no key. Download the current backup first if needed.")) return;
+        cancel();
+        const current = await storage.read();
+        if (current.scope !== scope) throw new Error("The active key changed during restore. Select the backup again.");
+        const next = await storage.change(current, () => ({
+            schema: 1, scope: crypto.randomUUID(), revision: 0, settingsRevision: 0, key: "", reconnectPending: true,
+            settings: payload.settings, data: payload.data, bundle: null, fetchedAt: "",
+            pendingCalculation: !!payload.data, forecast: null,
+        }));
+        error = "";
+        emit(next);
+        window.WattpilotShell.notice("Backup restored without a key. Connect to rebuild views, then reconnect this restored profile in Settings using its own Wattpilot key. Saved history and settings will be kept.");
+        void calculate();
+    }
+    async function exportMonth(month) {
+        const saved = await storage.read();
+        if (!saved?.data || !monthPattern.test(month)) throw new Error("Load charging history before exporting.");
+        const blob = await request("export", { data: saved.data, settings: saved.settings, month });
+        const current = await storage.read();
+        if (!storage.matches(current, saved)) throw new Error("Data changed during export. Please try again.");
+        downloadBlob(blob, `${month}-wattpilot.xlsx`);
+    }
+    function validateForecast(result) {
+        if (!result?.forecast?.Available || !Array.isArray(result.forecast.Hours) || result.forecast.Hours.length > 1000 ||
+            typeof result.markup !== "string" || result.markup.length > 1000000 ||
+            !Number.isFinite(Date.parse(result.fetchedAt))) throw new Error("Invalid forecast");
+        return result;
+    }
+    async function refreshForecast() {
+        if (!state?.data || operation || !navigator.onLine || document.hidden ||
+            (!state.settings.homeLatitude && !state.settings.homeLongitude) ||
+            Date.now() - lastForecastAttempt < 60000 ||
+            (state.forecast && Date.now() - Date.parse(state.forecast.fetchedAt) < state.settings.forecastTTLMinutes * 60000)) return;
+        lastForecastAttempt = Date.now();
+        const captured = state;
+        try {
+            const result = validateForecast(await request("forecast", { settings: captured.settings }));
+            const next = await storage.change(captured, (saved) => ({ ...saved, forecast: result }));
+            emit(next);
+        } catch {
+            // Weather failure must not invalidate successfully saved charging data.
+            if (state?.scope === captured.scope) window.WattpilotShell.notice("Weather could not be updated. Any saved forecast remains available.");
+        }
+    }
+
+    const ready = storage.ensure(defaults).then((saved) => {
+        state = validateState(saved); started = true; notify();
+        return saved;
+    }).catch(() => {
+        state = null;
+        started = true;
+        fail("Browser storage is unavailable or saved data is invalid. Existing data has not been replaced.");
+    });
+    window.WattpilotLocal = {
+        ready, request, validateData, validateSettings, validateBundle, replaceKey, clear, saveSettings, backup, restore, exportMonth,
+        get: () => state,
+        subscribe(listener) { listeners.add(listener); if (state) listener(state); return () => listeners.delete(listener); },
+        sync: calculate,
+    };
+    document.getElementById("sync-now").addEventListener("click", () => void calculate(true));
+    document.getElementById("clear-data").addEventListener("click", () => void clear());
+    document.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-export-month]");
+        if (!button) return;
+        event.preventDefault();
+        button.disabled = true;
+        void exportMonth(button.dataset.exportMonth).catch((e) => fail(e.message)).finally(() => { button.disabled = false; });
+    });
+    const resume = async () => {
+        await ready;
+        await reload();
+        if (Date.now() - lastAttempt >= 30000) await calculate();
+        void refreshForecast();
+    };
+    window.addEventListener("focus", () => void resume());
+    window.addEventListener("pageshow", () => void resume());
+    window.addEventListener("online", () => void resume());
+    window.addEventListener("offline", () => { cancel(); notify(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) void resume(); });
+    setInterval(() => { if (!document.hidden) void resume(); }, 60000);
+    // First paint of saved state precedes any request.
+    void ready.then(() => requestAnimationFrame(() => { void calculate(); }));
+})();
