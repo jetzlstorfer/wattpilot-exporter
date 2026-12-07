@@ -51,6 +51,30 @@ This is an operator-controlled migration, **not an automatic destructive cleanup
 
 No Azure provisioning, deployment or live resource mutation is needed to validate a pull request.
 
+## Public-host verification and legacy sign-in failures
+
+A successful container image deployment does **not** remove a preexisting Easy Auth gateway. If `/` is public but `/settings`, `/service-worker.js` or `/api/calculate` require sign-in, the app cannot finish offline installation or submit a key. The browser may show `Failed to fetch` when an in-app page fetch follows a cross-origin sign-in redirect. This is a hosting policy failure, not an invalid Wattpilot key or corrupt browser database.
+
+Run the anonymous production smoke check after the rollout:
+
+```sh
+node scripts/check-public-host.cjs https://<public-hostname>
+```
+
+It does not sign in, follow redirects, use a real key or read browser storage. It checks every public page, the service worker/navigation script, all retired shared-data routes and one synthetic calculation through the public origin. A public landing page alone is not sufficient. The workflow now runs this check after backend and optional static frontend deployment; set `WATTPILOT_PUBLIC_URL` if the canonical production origin changes. It never mutates authentication.
+
+For the fresh-profile browser acceptance check, set `WATTPILOT_TEST_URL` to that same origin and run `npm run test:public-host-browser`. It opens an isolated mobile-sized Edge profile, enters a synthetic key, intercepts the provider-fetch request before transmission, and sends only synthetic data to `/api/calculate`. It verifies Settings navigation, local key saving, the saved dashboard and offline reopen without contacting Wattpilot or reading any existing browser profile.
+
+If legacy authentication remains enabled, follow the protected migration above before changing it. Select the deployment subscription explicitly rather than changing the shared CLI default. Confirm a single stateless revision receives all traffic, then inspect the protected app through Container Apps exec, for example:
+
+```sh
+az containerapp exec --subscription <subscription> --resource-group <group> --name wattpilot --revision <verified-revision> --command "wget -S -O /dev/null http://127.0.0.1:8080/settings"
+```
+
+Verify each public shell has `X-Wattpilot-App-Shell: 10` and each retired route returns 410 on that same revision. Discard response bodies. Preserve the existing authentication configuration privately for rollback. **Only after these checks and explicit operator approval**, disable the obsolete user-authentication gateway with `az containerapp auth update --subscription <subscription> --resource-group <group> --name wattpilot --enabled false`, then rerun the anonymous smoke check and a synthetic browser key-entry flow. Do not disable the infrastructure-to-infrastructure provider of an intentionally linked Static Web Apps backend; verify that configuration through the static public origin instead.
+
+Do not clear browser data or reinstall the PWA. Existing open tabs can retry Settings; close/reopen tabs afterward if a worker update is waiting. The static-hosting split is a separate operator rollout and remains opt-in.
+
 ## Operational boundary
 
 The host processes private keys/data in memory during a request but does not intentionally retain them afterwards; this is not end-to-end encryption or secure memory erasure. TLS, trusted host code, browser-origin security and safe log/trace configuration are essential. Do not record bodies, credential headers, upstream URLs or crash dumps containing request memory. Front-door/access logs should contain only ordinary public paths, never keys.

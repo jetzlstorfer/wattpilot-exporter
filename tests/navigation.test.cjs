@@ -244,6 +244,20 @@ test('unexpected redirects preserve the screen and incompatible shells use real 
     }
 });
 
+test('legacy host sign-in is diagnosed without following a cross-origin redirect or submitting a key', async () => {
+    const redirected = response('settings');
+    Object.defineProperty(redirected, 'type', { value: 'opaqueredirect' });
+    for (const incoming of [redirected, response('settings', {}, 401)]) {
+        const page = browser([incoming]);
+        const before = page.main;
+        assert.equal(await page.navigate('/settings'), false);
+        assert.equal(page.main, before);
+        assert.equal(page.requests[0].options.redirect, 'manual');
+        assert.equal(page.requests[0].options.method, 'GET');
+        assert.match(page.notice.textContent, /host still requires sign-in.*hosting configuration/);
+        assert.deepEqual(page.assignments, []);
+    }
+});
 test('history restores screens and scroll without full navigation or intercepting month history', async () => {
     const page = browser([response('charts'), response('settings'), response('charts'), response('settings')]);
     const beforeScroll = page.replaceCalls;
