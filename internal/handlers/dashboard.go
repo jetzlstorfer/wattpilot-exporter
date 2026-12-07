@@ -108,7 +108,7 @@ func PageHandler(dir, page string) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-cache")
-		w.Header().Set("X-Wattpilot-App-Shell", "9")
+		w.Header().Set("X-Wattpilot-App-Shell", "10")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(out.Bytes())
 	}

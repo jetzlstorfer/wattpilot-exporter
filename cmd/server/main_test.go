@@ -15,7 +15,7 @@ func TestPublicShellsAndRetiredSharedAccountRoutes(t *testing.T) {
 		r.Header.Set("X-MS-CLIENT-PRINCIPAL-ID", "old-account")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, r)
-		if w.Code != 200 || w.Header().Get("X-Wattpilot-App-Shell") != "9" {
+		if w.Code != 200 || w.Header().Get("X-Wattpilot-App-Shell") != "10" {
 			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
 		}
 		for _, forbidden := range []string{"legacy-key-must-not-be-used", "old-account", "/.auth/", "app-v7"} {

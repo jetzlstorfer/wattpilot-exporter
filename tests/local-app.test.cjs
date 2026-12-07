@@ -16,12 +16,19 @@ const data = { columns: [{ key: "energy" }], data: [{
     session_identifier: "", id_chip: "", id_chip_name: "", seconds_total: "", seconds_charged: "",
     start: "01.06.2024 10:00:00", end: "01.06.2024 11:00:00", energy: 10, eco: 0,
 }] };
+const month = new Date().toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" }).slice(0, 7);
 function bundle(energy = 10) {
     const view = { date: "2024-06", markup: `<p>${energy}</p>`, sessions: [], totalEnergy: energy, totalPrice: 3, totalMargin: 1, chargingSessions: 1 };
-    const month = new Date().toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" }).slice(0, 7);
     const views = { "2024-06": view, [month]: { ...view, date: month } };
     return { schema: 1, data: { ...data, data: [{ ...data.data[0], energy }] },
-        views, charts: Object.keys(views).map(() => ({})), chartsMarkup: "<p>Chart</p>", fetchedAt: new Date().toISOString() };
+        views, charts: Object.keys(views).map(Month => ({ Month })), chartsMarkup: "<p>Chart</p>", fetchedAt: new Date().toISOString() };
+}
+function delta(energy = 25) {
+    const b = bundle(energy);
+    delete b.views["2024-06"];
+    const date = `01.${month.slice(5)}.${month.slice(0, 4)}`;
+    b.data.data = energy ? [{ ...b.data.data[0], start: `${date} 10:00:00`, end: `${date} 11:00:00` }] : [];
+    return b;
 }
 const json = (body) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
 const flush = () => new Promise(setImmediate);
@@ -113,23 +120,49 @@ test("blocked storage is reported without network requests or a false saved stat
     await assert.rejects(a.api.replaceKey("synthetic"), /storage is unavailable/);
 });
 
-test("refresh uses a POST body and only marks a validated committed result fresh", async () => {
-    const a = await app({ seed: true, responses: [json(bundle(25))] });
-    await a.api.sync(true);
+test("expired data automatically refreshes only the current month, including an empty replacement", async () => {
+    const a = await app({ seed: true, mutateSeed: s => ({ ...s, fetchedAt: "2024-06-01T10:00:00Z" }),
+        responses: [json(delta()), json(delta(0))] });
+    const savedView = a.api.get().bundle.views["2024-06"];
+    a.frames[0]();
+    await eventually(() => a.calls.length && !a.updates.at(-1).busy);
     assert.equal(a.calls[0].url, "/api/fetch");
     assert.equal(a.calls[0].options.method, "POST");
-    assert.equal(JSON.parse(a.calls[0].options.body).key, "synthetic-only");
-    assert.equal((await a.storage.read()).data.data[0].energy, 25);
+    const body = JSON.parse(a.calls[0].options.body);
+    assert.equal(body.key, "synthetic-only");
+    assert.equal(body.month, month);
+    assert.deepEqual(body.previousCharts, [{ Month: "2024-06" }]);
+    assert.equal(body.data, undefined);
+    assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [10, 25]);
     assert.equal(a.updates.at(-1).verified, true);
+    await a.api.sync(true);
+    assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [10]);
+    assert.deepEqual(a.api.get().bundle.views["2024-06"], savedView);
+});
+
+test("explicit full history sync replaces earlier months instead of merging them", async () => {
+    const a = await app({ seed: true, responses: [json(bundle(99))] });
+    await a.api.fullSync();
+    assert.equal(JSON.parse(a.calls[0].options.body).month, undefined);
+    assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [99]);
+});
+
+test("a missing current month is fetched automatically even inside the refresh interval", async () => {
+    const a = await app({ seed: true, responses: [json(delta())], mutateSeed: s => ({
+        ...s, bundle: { ...s.bundle, views: { "2024-06": s.bundle.views["2024-06"] }, charts: [{ Month: "2024-06" }] },
+    }) });
+    await a.api.sync();
+    assert.equal(JSON.parse(a.calls[0].options.body).month, month);
+    assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [10, 25]);
 });
 
 test("failed, malformed and persistence-failed refreshes preserve the last valid history", async () => {
-    for (const response of [new TypeError("offline"), new Response("bad", { status: 502 }), json({ schema: 1 }), json(bundle(99))]) {
+    for (const response of [new TypeError("offline"), new Response("bad", { status: 502 }), json({ schema: 1 }), json(bundle(99)), json(delta())]) {
         const a = await app({ seed: true, responses: [response] });
         const before = a.api.get();
         if (response instanceof Response && response.status === 200) {
             const body = await response.clone().json();
-            if (body.data) {
+            if (body.data && Object.keys(body.views).length === 1) {
                 const change = a.storage.change;
                 let count = 0;
                 a.storage.change = (...args) => ++count === 2 ? Promise.reject(new Error("quota exceeded")) : change(...args);
@@ -198,7 +231,7 @@ test("recalculation sends saved data without the key and never advances upstream
 
 test("a new calendar month recalculates saved history even without a key", async () => {
     const a = await app({ seed: true, responses: [json(bundle())], mutateSeed: (s) => ({
-        ...s, key: "", bundle: { ...s.bundle, views: { "2024-06": s.bundle.views["2024-06"] }, charts: [{}] },
+        ...s, key: "", bundle: { ...s.bundle, views: { "2024-06": s.bundle.views["2024-06"] }, charts: [{ Month: "2024-06" }] },
     }) });
     const before = a.api.get();
     await a.api.sync();
@@ -209,10 +242,11 @@ test("a new calendar month recalculates saved history even without a key", async
 });
 
 test("backup excludes key and HTML; restore cannot inject markup or claim verified freshness", async () => {
-    const a = await app({ seed: true, online: false });
+    const a = await app({ seed: true, online: false, responses: [json(bundle())] });
     await a.api.backup();
     const backup = JSON.parse(await a.downloads[0].text());
-    assert.deepEqual(Object.keys(backup), ["format", "version", "settings", "data"]);
+    assert.deepEqual(Object.keys(backup), ["format", "version", "settings", "data", "months"]);
+    assert.deepEqual(backup.months, ["2024-06", month]);
     assert.equal(JSON.stringify(backup).includes("synthetic-only"), false);
     await assert.rejects(a.api.restore(new Blob([JSON.stringify({ ...backup, markup: "<script>bad</script>" })])), /Unsupported backup/);
     await a.api.restore(new Blob([JSON.stringify(backup)]));
@@ -221,6 +255,11 @@ test("backup excludes key and HTML; restore cannot inject markup or claim verifi
     assert.equal(restored.bundle, null);
     assert.equal(restored.fetchedAt, "");
     assert.equal(restored.pendingCalculation, true);
+    assert.deepEqual(restored.restoredMonths, backup.months);
+    a.context.navigator.onLine = true;
+    await a.api.sync();
+    assert.deepEqual(JSON.parse(a.calls[0].options.body).months.sort(), backup.months);
+    assert.equal(a.api.get().fetchedAt, "");
 });
 
 test("explicit restore reconnect keeps the profile during successful and failed refreshes", async () => {
@@ -242,22 +281,22 @@ test("explicit restore reconnect keeps the profile during successful and failed 
         assert.equal(a.api.get().reconnectPending, true);
         assert.equal(a.api.get().fetchedAt, "");
         assert.equal(JSON.parse(a.calls[1].options.body).settings.carModel, "Restored EV");
-        finish(succeeds ? json(bundle(99)) : new Response("outage", { status: 502 }));
+        finish(succeeds ? json(delta(99)) : new Response("outage", { status: 502 }));
         await eventually(() => !a.updates.at(-1).busy);
         const current = await a.storage.read();
         assert.deepEqual(current.settings, restored.settings);
         assert.equal(current.key, "synthetic-reconnected");
-        assert.equal(current.data.data[0].energy, succeeds ? 99 : 10);
+        assert.deepEqual(current.data.data.map(e => e.energy), succeeds ? [10, 99] : [10]);
         assert.equal(!!current.fetchedAt, succeeds);
         assert.equal(current.reconnectPending, !succeeds);
         assert.equal(a.updates.at(-1).refreshState, succeeds ? "idle" : "failed");
         if (!succeeds) {
             assert.deepEqual(current.bundle, restored.bundle);
-            responses.push(json(bundle(99)));
+            responses.push(json(delta(99)));
             await a.api.replaceKey("synthetic-corrected-key", { reconnect: true });
             await eventually(() => !!a.api.get().fetchedAt);
             assert.deepEqual(a.api.get().settings, restored.settings);
-            assert.equal(a.api.get().data.data[0].energy, 99);
+            assert.equal(a.api.get().data.data.at(-1).energy, 99);
             assert.equal(a.api.get().reconnectPending, false);
         }
         await assert.rejects(a.api.replaceKey("synthetic-other", { reconnect: true }), /Only a restored profile/);
