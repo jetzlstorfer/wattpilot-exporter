@@ -18,7 +18,7 @@ const response = (data = snapshot) => new Response(JSON.stringify(data), {
     headers: { 'Content-Type': 'application/json', 'X-Wattpilot-Refresh-Status': 'idle' },
 });
 
-async function browser(responses) {
+async function browser(responses, { launch = false, local = [] } = {}) {
     const elements = new Map();
     const listeners = {};
     const timers = new Map();
@@ -29,7 +29,9 @@ async function browser(responses) {
     let timerID = 0;
     let replacements = 0;
     let clears = 0;
-    let saved = [];
+    let saved = local;
+    const urls = [];
+    const redirects = [];
 
     function element(id = '') {
         return {
@@ -52,7 +54,8 @@ async function browser(responses) {
         if (!elements.has(id)) elements.set(id, element(id));
         return elements.get(id);
     }
-    getElementById('dashboard-data').textContent = JSON.stringify(initial);
+    getElementById('dashboard-data').textContent = JSON.stringify(launch
+        ? { offlineShell: true, checkFreshness: true } : initial);
     getElementById('dashboard-content').innerHTML = serialize(markup);
     getElementById('prev-month').dataset.month = '2024-06';
     getElementById('next-month').dataset.month = '2024-08';
@@ -72,9 +75,12 @@ async function browser(responses) {
     };
     const context = {
         document, navigator: { onLine: true },
-        location: { pathname: '/dashboard', search: '?date=2024-07' },
+        location: {
+            pathname: launch ? '/offline-shell' : '/dashboard', search: launch ? '' : '?date=2024-07',
+            replace: (target) => redirects.push(target),
+        },
         window: {
-            WattpilotNavigation: { setURL() {} },
+            WattpilotNavigation: { setURL: (target) => urls.push(target) },
             WattpilotShell: { updateSync: (state) => syncUpdates.push(state), notice() {} },
             WattpilotOfflineStorage: {
                 read: async () => saved,
@@ -102,7 +108,7 @@ async function browser(responses) {
     const flush = () => new Promise(setImmediate);
     await flush();
     return {
-        requests, syncUpdates, chartRenders, restoreMonth, select: getElementById('month-select'),
+        requests, syncUpdates, chartRenders, restoreMonth, urls, redirects, select: getElementById('month-select'),
         get replacements() { return replacements; },
         get clears() { return clears; },
         get timerCount() { return timers.size; },
@@ -120,6 +126,41 @@ async function browser(responses) {
         },
     };
 }
+
+test('launch shows a saved month before sync and adopts the server default even on an empty device', async () => {
+    for (const local of [[snapshot], []]) {
+        let finish;
+        const page = await browser([new Promise(resolve => { finish = resolve; })], { launch: true, local });
+        assert.equal(page.syncUpdates.at(-1).snapshot?.date, local[0]?.date);
+        assert.equal(page.syncUpdates.at(-1).verified, false);
+        assert.equal(page.requests[0].url, '/offline-snapshot');
+        finish(response({ ...snapshot, date: '2024-08' }));
+        await new Promise(setImmediate);
+        assert.equal(page.urls.at(-1), '/dashboard?date=2024-08');
+        assert.equal(page.syncUpdates.at(-1).snapshot.date, '2024-08');
+        assert.equal(page.syncUpdates.at(-1).verified, true);
+    }
+});
+
+test('choosing a month during launch wins over a late default-month response', async () => {
+    let finish;
+    const page = await browser([new Promise(resolve => { finish = resolve; }), response({ ...snapshot, date: '2024-06' })],
+        { launch: true, local: [snapshot] });
+    page.restoreMonth(new URL('https://wattpilot.example/dashboard?date=2024-06'));
+    assert.equal(page.requests[1].url, '/offline-snapshot?date=2024-06');
+    finish(response({ ...snapshot, date: '2024-08' }));
+    await new Promise(setImmediate);
+    assert.equal(page.syncUpdates.at(-1).snapshot.date, '2024-06');
+    assert.ok(!page.urls.includes('/dashboard?date=2024-08'));
+});
+
+test('an installed launch needing authentication opens the protected dashboard in the browser', async () => {
+    for (const denied of [new Response(null, { status: 401 }), new Response(null, { status: 403 }), { type: 'opaqueredirect' }]) {
+        const page = await browser([denied], { launch: true, local: [snapshot] });
+        assert.equal(page.requests[0].options.redirect, 'manual');
+        assert.deepEqual(page.redirects, ['/dashboard?online=1']);
+    }
+});
 
 test('initial and repeated unchanged snapshots preserve content, charts, and month options', async () => {
     const page = await browser([response(), response()]);

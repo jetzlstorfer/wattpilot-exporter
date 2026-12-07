@@ -1,4 +1,4 @@
-const CACHE_NAME = "wattpilot-shell-v7";
+const CACHE_NAME = "wattpilot-shell-v8";
 const OFFLINE_DB = "wattpilot-offline-v1";
 const SHELL_URL = "/offline-shell";
 const SHELL_FILES = [
@@ -87,6 +87,8 @@ self.addEventListener("fetch", (event) => {
     }
 
     const dashboardNavigation = url.pathname === "/dashboard";
+    // After an explicit auth rejection, show the live challenge or denial, never the offline copy.
+    if (dashboardNavigation && url.searchParams.get("online") === "1") return;
     const inAppNavigation = dashboardNavigation && event.request.headers.get("X-Wattpilot-Navigation") === "1";
     if ((!inAppNavigation && event.request.mode !== "navigate") || (!dashboardNavigation && url.pathname !== "/")) return;
     event.respondWith((async () => {
