@@ -15,7 +15,7 @@ From the repository root: `go run ./cmd/server`, `go build ./cmd/server`, `go te
 - Restored profiles can explicitly reconnect (or correct a failed reconnect key) without losing history/settings until their first validated fetch is committed. Reconnect still rotates scope; established-account replacement still clears the old profile.
 - `static/local-app.js` owns sync independently of navigation. Render saved data first. Only successful validated fetch + committed storage establishes freshness; calculation/restore does not. Failures preserve previous data.
 - All screens use `templates/app-shell.html`; `static/navigation.js` swaps `main[data-page]`. Preserve settings drafts across background sync and navigation, discard them on scope replacement. Page controllers dispose listeners/charts on abort.
-- Shared Go templates render online and saved offline views. CacheStorage is for public shells/assets only, never POST responses or private HTML. Asset namespace/cache generation is `app-v9`/`wattpilot-shell-v9`; incompatible upgrades must version both. Leave unrelated storage and unassignable legacy snapshots untouched.
+- Shared Go templates render online and saved offline views. CacheStorage is for public shells/assets only, never POST responses or private HTML. Asset namespace/cache generation is `app-v10`/`wattpilot-shell-v10`; incompatible upgrades must version both. Leave unrelated storage and unassignable legacy snapshots untouched.
 - Keep mobile touch targets, safe areas, light/dark themes and bottom navigation intact.
 - Tests live alongside Go code in the same package and under `tests/*.test.cjs`; prefer table-driven cases.
 
