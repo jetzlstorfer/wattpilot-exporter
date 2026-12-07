@@ -3,7 +3,7 @@
   "short_name": "Wattpilot",
   "description": "EV charging session dashboard for Fronius Wattpilot",
   "id": "/",
-  "start_url": "/dashboard",
+  "start_url": "/offline-shell",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0f172a",

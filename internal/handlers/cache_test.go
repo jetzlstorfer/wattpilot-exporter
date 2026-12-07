@@ -301,7 +301,7 @@ func TestServiceWorkerCanControlWholeApp(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/service-worker.js", nil)
 	ServiceWorkerHandler(filepath.Join("..", "..", "static")).ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK || recorder.Header().Get("Service-Worker-Allowed") != "/" ||
-		!strings.Contains(recorder.Body.String(), "wattpilot-shell-v7") {
+		!strings.Contains(recorder.Body.String(), "wattpilot-shell-v8") {
 		t.Fatalf("service worker response status=%d headers=%v", recorder.Code, recorder.Header())
 	}
 }

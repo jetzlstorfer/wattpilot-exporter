@@ -10,7 +10,7 @@ window.WattpilotDashboard = function (signal, savedSnapshots) {
         const now = new Date();
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     };
-    const validMonth = (month) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
+    const validMonth = (month) => typeof month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
     const monthLabel = (month) => validMonth(month)
         ? new Date(`${month}-01T12:00:00`).toLocaleDateString("en", { month: "long", year: "numeric" })
         : "Monthly overview";
@@ -21,6 +21,8 @@ window.WattpilotDashboard = function (signal, savedSnapshots) {
     let renderedMarkup = activeSnapshot?.markup.trim() || null;
     let snapshots = [];
     let verified = !!activeSnapshot;
+    // A saved month is a preview until the server supplies its default, unless the user picks a month.
+    let loadingDefaultMonth = initial.offlineShell && location.pathname === "/offline-shell" && !dateQuery;
     let refreshState = initial.refreshState || "idle";
     let error = initial.error || "";
     let syncEnabled = true;
@@ -176,6 +178,7 @@ window.WattpilotDashboard = function (signal, savedSnapshots) {
     async function fetchSnapshot(force, currentGeneration) {
         const requestController = new AbortController();
         controller = requestController;
+        const month = loadingDefaultMonth ? "" : requestedMonth;
         let delay = 30_000;
         try {
             if (force) {
@@ -188,11 +191,17 @@ window.WattpilotDashboard = function (signal, savedSnapshots) {
                 }
                 if (response.status !== 204) throw new Error("Live refresh failed. Your saved data has been kept; try Sync now again.");
             }
-            const response = await fetch(`/offline-snapshot?date=${encodeURIComponent(requestedMonth)}`, {
-                cache: "no-store", credentials: "same-origin",
+            const response = await fetch(month ? `/offline-snapshot?date=${encodeURIComponent(month)}` : "/offline-snapshot", {
+                cache: "no-store", credentials: "same-origin", redirect: "manual",
                 signal: AbortSignal.any([requestController.signal, AbortSignal.timeout(10_000)]),
             });
-            if (response.status === 401 || response.status === 403 || response.redirected) {
+            if (!syncEnabled || currentGeneration !== generation) return;
+            if (response.status === 401 || response.status === 403 || response.type === "opaqueredirect" || response.redirected) {
+                if (loadingDefaultMonth) {
+                    // Hand the protected route back to the browser so Easy Auth can complete sign-in.
+                    location.replace("/dashboard?online=1");
+                    return;
+                }
                 throw new Error("Sign in again to sync. Your saved data is still available on this device.");
             }
             if (!response.ok) throw new Error(`The server could not sync (HTTP ${response.status}). Your saved data has been kept.`);
@@ -201,7 +210,7 @@ window.WattpilotDashboard = function (signal, savedSnapshots) {
             }
             const snapshot = await response.json();
             if (!snapshot || typeof snapshot.cacheScope !== "string" || !snapshot.cacheScope ||
-                snapshot.date !== requestedMonth || !validMonth(snapshot.date)) {
+                !validMonth(snapshot.date) || (month && snapshot.date !== month)) {
                 throw new Error("The server returned an invalid snapshot. Your saved data has been kept.");
             }
             if (!syncEnabled || currentGeneration !== generation) return;
@@ -226,6 +235,11 @@ window.WattpilotDashboard = function (signal, savedSnapshots) {
             if (!syncEnabled || currentGeneration !== generation) return;
             snapshots = snapshots.filter((item) => item.cacheScope === saved.cacheScope && item.date !== saved.date);
             snapshots.push(saved);
+            if (loadingDefaultMonth) {
+                loadingDefaultMonth = false;
+                requestedMonth = saved.date;
+                window.WattpilotNavigation.setURL(`/dashboard?date=${encodeURIComponent(saved.date)}`, true);
+            }
             verified = saved.dataUpdatedAt === snapshot.dataUpdatedAt;
             refreshState = response.headers.get("X-Wattpilot-Refresh-Status") || snapshot.refreshState || "idle";
             error = "";
@@ -273,6 +287,7 @@ window.WattpilotDashboard = function (signal, savedSnapshots) {
     function navigateMonth(month, push = true) {
         if (!validMonth(month)) return;
         cancelSync();
+        loadingDefaultMonth = false;
         requestedMonth = month;
         verified = false;
         error = "";
