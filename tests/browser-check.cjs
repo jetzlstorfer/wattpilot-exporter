@@ -93,9 +93,12 @@ async function checkUpgrade(browser) {
     let behavior = "valid", fetchCount = 0, release;
     await context.route("**/api/fetch", async (route) => {
         fetchCount++;
+        const headers = await route.request().allHeaders();
+        assert.equal(headers.origin, new URL(base).origin);
+        assert.equal(headers.referer, new URL("/", base).href, "host gets a same-origin referrer without the page path or query");
         const request = route.request().postDataJSON();
         assert.ok(request.key.startsWith("synthetic-"), "only synthetic credentials may be used");
-        if (behavior === "fail") return route.fulfill({ status: 502, body: "Synthetic upstream outage" });
+        if (behavior === "fail") return route.fulfill({ status: 502, headers: { "X-Wattpilot-Error": "provider" }, body: "Synthetic upstream outage" });
         if (behavior === "delay") await new Promise((resolve) => { release = resolve; });
         const months = request.month ? [...request.previousCharts.map(s => s.Month), request.month] : undefined;
         const response = await context.request.post(base + "/api/calculate", {
@@ -170,8 +173,9 @@ async function checkUpgrade(browser) {
         behavior = "fail";
         await page.locator("#sync-menu-toggle").click();
         await page.locator("#sync-now").click();
-        await page.getByText("Wattpilot could not refresh. Saved data is unchanged.", { exact: true }).first().waitFor();
+        await page.getByText("The Wattpilot export service could not complete the request. Saved data is unchanged.", { exact: true }).first().waitFor();
         assert.equal(await page.locator("#energy").textContent(), "103.60");
+        await page.locator("#sync-menu").screenshot({ path: path.join(assets, "sync-provider-error.png") });
         await page.locator("#sync-menu-close").click();
 
         await page.evaluate(async () => { await navigator.serviceWorker.ready; });
@@ -236,7 +240,7 @@ async function checkUpgrade(browser) {
         acceptReconnect = true;
         behavior = "fail";
         await other.getByRole("button", { name: "Reconnect restored profile" }).click();
-        await other.locator("#device-notice").filter({ hasText: "Wattpilot could not refresh. Saved data is unchanged." }).waitFor();
+        await other.locator("#device-notice").filter({ hasText: "The Wattpilot export service could not complete the request. Saved data is unchanged." }).waitFor();
         assert.notEqual(await other.evaluate(() => window.WattpilotLocal.get().scope), restoredScope);
         assert.equal(await other.locator("#carModel").inputValue(), "Synthetic offline EV");
         assert.equal(await other.evaluate(() => window.WattpilotLocal.get().data.data.length), 5);
@@ -268,7 +272,7 @@ async function checkUpgrade(browser) {
         assert.equal(cacheLeak, false);
         assert.deepEqual(errors, []);
         await checkUpgrade(browser);
-        console.log(JSON.stringify({ result: "passed", offlineSavedPaintMs: offlineMs, screenshots: 7, syntheticFetches: fetchCount,
+        console.log(JSON.stringify({ result: "passed", offlineSavedPaintMs: offlineMs, screenshots: 9, syntheticFetches: fetchCount,
             covered: ["setup", "current-month refresh", "full history from Settings", "settings/draft", "charts", "session ledger order/details/energy scale", "Excel", "backup/restore", "restore reconnect confirmation/cancel", "restore reconnect failed/successful sync", "offline reopen", "failure preservation", "cross-tab clear", "late response", "key replacement", "private cache exclusion", "worker upgrade / draft and database preservation"] }, null, 2));
     } finally { await context.close(); await browser.close(); }
 })().catch((e) => { console.error(e); process.exitCode = 1; });

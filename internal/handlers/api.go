@@ -196,6 +196,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if action == "fetch" {
 			if input.Month != "" {
 				if input.Month != wattpilot.CurrentMonth() || len(input.PreviousCharts) >= 600 {
+					w.Header().Set("X-Wattpilot-Error", "month")
 					http.Error(w, "Current month required", 400)
 					return
 				}
@@ -218,6 +219,16 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			data, err := a.fetch(ctx, key, input.Month)
 			if err != nil {
 				// Neither HTTP errors (which may contain URLs) nor upstream bodies are exposed.
+				reason := "provider"
+				switch {
+				case errors.Is(err, wattpilot.ErrProviderData):
+					reason = "provider-data"
+				case errors.Is(err, wattpilot.ErrProviderKey):
+					reason = "provider-key"
+				case errors.Is(err, wattpilot.ErrProviderTimeout):
+					reason = "provider-timeout"
+				}
+				w.Header().Set("X-Wattpilot-Error", reason)
 				http.Error(w, "Wattpilot refresh failed. Check the key and connection; saved data is unchanged.", http.StatusBadGateway)
 				return
 			}
@@ -237,11 +248,15 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if action == "fetch" && input.Month != "" {
-			for _, entry := range input.Data.Data {
-				if wattpilot.Month(entry.End) != input.Month {
-					http.Error(w, "Unexpected month in Wattpilot response", http.StatusBadGateway)
-					return
-				}
+			n := len(input.Data.Data)
+			input.Data.Data = slices.DeleteFunc(input.Data.Data, func(e wattpilot.WattpilotEntry) bool {
+				return wattpilot.Month(e.End) != input.Month
+			})
+			// A nonempty export for a different period is not proof this month is empty.
+			if n > 0 && len(input.Data.Data) == 0 {
+				w.Header().Set("X-Wattpilot-Error", "provider-range")
+				http.Error(w, "Unexpected month in Wattpilot response", http.StatusBadGateway)
+				return
 			}
 		}
 		if action == "calculate" && input.Months != nil {

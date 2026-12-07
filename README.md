@@ -61,6 +61,8 @@ All personal operations use same-origin JSON **POST** requests with `X-Wattpilot
 
 Limits per process: 8 MiB request/upstream charging payload, 10,000 sessions, 32 columns, 200 rates per price map, 600 monthly views, 4 concurrent API requests, aggregate token bucket 120 requests/minute (burst 16), upstream bucket 30/minute (burst 4). Helpers have bounded responses and 6-second timeouts; charging fetch has a 10-second timeout; API context is 25 seconds. Rate limits are intentionally global and **do not trust forwarding headers**. A busy deployment may reject legitimate simultaneous requests with 429; browser retries are bounded, not a tight loop. For larger public traffic, use a properly configured trusted edge rate limiter/WAF; these application limits are not DDoS protection.
 
+If refresh fails, the cloud menu distinguishes host access errors (such as HTTP 403) from Wattpilot timeouts, denied export access and invalid provider data. The next eligible automatic check retries the current month without clearing local history. For hosts still using cookie-based sign-in, API POSTs include a same-origin referrer containing only the origin root, never the active page path or query. External navigation retains the no-referrer policy.
+
 Only fixed-name API spans and sanitized provider errors are recorded. Do not enable body/header capture in an APM agent, reverse proxy, crash dump or external tracing integration. Optional `OTEL_EXPORTER_OTLP_ENDPOINT`/OTel environment configuration is retained; no private request URL instrumentation is installed.
 
 ## Upgrade and deployment

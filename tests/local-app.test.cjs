@@ -147,6 +147,15 @@ test("explicit full history sync replaces earlier months instead of merging them
     assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [99]);
 });
 
+test("a failed refresh is retried on the next automatic check even inside the TTL", async () => {
+    const a = await app({ seed: true, responses: [new Response("", { status: 503 }), json(delta())] });
+    await a.api.sync(true);
+    assert.equal(a.updates.at(-1).refreshState, "failed");
+    await a.api.sync();
+    assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [10, 25]);
+    assert.equal(a.updates.at(-1).refreshState, "idle");
+});
+
 test("a missing current month is fetched automatically even inside the refresh interval", async () => {
     const a = await app({ seed: true, responses: [json(delta())], mutateSeed: s => ({
         ...s, bundle: { ...s.bundle, views: { "2024-06": s.bundle.views["2024-06"] }, charts: [{ Month: "2024-06" }] },
@@ -378,4 +387,19 @@ test("an authentication redirect is reported as sign-in, not an unreachable host
     await assert.rejects(a.api.request("/api/fetch", {}), /requires sign-in/);
     assert.equal(a.calls[0].options.credentials, "same-origin");
     assert.equal(a.calls[0].options.redirect, "manual");
+});
+
+test("sync diagnostics distinguish host rejection and bad provider data without exposing response bodies", async () => {
+    const sensitiveBody = "untrusted upstream details";
+    const a = await app({ responses: [new Response(sensitiveBody, { status: 403 }),
+        new Response(sensitiveBody, { status: 502, headers: { "X-Wattpilot-Error": "provider-data" } })] });
+    for (const expected of [/host denied.*403/, /export did not contain valid charging data/]) {
+        await assert.rejects(a.api.request("fetch", {}), e => expected.test(e.message) && !e.message.includes(sensitiveBody));
+    }
+});
+
+test("API month keys use the Vienna calendar at a UTC month boundary", async () => {
+    const a = await app();
+    assert.equal(a.api.viennaMonth(new Date("2026-11-30T23:15:00Z")), "2026-12");
+    assert.equal(a.api.viennaMonth(new Date("2026-11-30T22:45:00Z")), "2026-11");
 });
