@@ -2,10 +2,13 @@ package handlers
 
 import (
 	"bytes"
+	"fmt"
 	"html/template"
 	"log/slog"
+	"math"
 	"net/http"
 	"path/filepath"
+	"sort"
 	"time"
 
 	"github.com/jetzlstorfer/wattpilot-exporter/internal/forecast"
@@ -14,9 +17,13 @@ import (
 )
 
 type SessionPoint struct {
-	EndTime string  `json:"endTime"`
-	Energy  float64 `json:"energy"`
-	Price   float64 `json:"price"`
+	StartTime     string  `json:"startTime"`
+	EndTime       string  `json:"endTime"`
+	Duration      string  `json:"duration"`
+	Energy        float64 `json:"energy"`
+	EnergyPercent int     `json:"energyPercent"`
+	Price         float64 `json:"price"`
+	endAt         time.Time
 }
 
 type DashboardData struct {
@@ -51,6 +58,24 @@ func sessionEndTime(entry wattpilot.WattpilotEntry, loc *time.Location) time.Tim
 	return t
 }
 
+func sessionDuration(start, end string, loc *time.Location) string {
+	startAt, _ := time.ParseInLocation("02.01.2006 15:04:05", start, loc)
+	endAt, _ := time.ParseInLocation("02.01.2006 15:04:05", end, loc)
+	minutes := int(endAt.Sub(startAt).Round(time.Minute).Minutes())
+	if minutes < 0 {
+		return ""
+	}
+	days, hours := minutes/1440, minutes%1440/60
+	minutes %= 60
+	if days > 0 {
+		return fmt.Sprintf("%dd %dh", days, hours)
+	}
+	if hours > 0 {
+		return fmt.Sprintf("%dh %dm", hours, minutes)
+	}
+	return fmt.Sprintf("%dm", minutes)
+}
+
 func calculateData(month string, entries []wattpilot.WattpilotEntry, s settings.Settings) DashboardData {
 	t, _ := time.Parse("2006-01", month)
 	loc, _ := time.LoadLocation("Europe/Vienna")
@@ -67,11 +92,26 @@ func calculateData(month string, entries []wattpilot.WattpilotEntry, s settings.
 		d.TotalEnergy += entry.Energy
 		d.TotalPrice += p
 		d.TotalMargin += wattpilot.CalculatePriceMargin(s, entry.End, entry.Energy, entry.Eco)
-		d.Sessions = append(d.Sessions, SessionPoint{entry.End, wattpilot.RoundFloat(entry.Energy, 2), wattpilot.RoundFloat(p, 2)})
 		end := sessionEndTime(entry, loc)
+		d.Sessions = append(d.Sessions, SessionPoint{
+			StartTime: entry.Start, EndTime: entry.End, Duration: sessionDuration(entry.Start, entry.End, loc),
+			Energy: wattpilot.RoundFloat(entry.Energy, 2), Price: wattpilot.RoundFloat(p, 2), endAt: end,
+		})
 		if end.After(latest) {
 			latest = end
 			d.LatestSession = entry.End
+		}
+	}
+	sort.SliceStable(d.Sessions, func(i, j int) bool { return d.Sessions[i].endAt.After(d.Sessions[j].endAt) })
+	maxEnergy := 0.0
+	for _, session := range d.Sessions {
+		if session.Energy > maxEnergy {
+			maxEnergy = session.Energy
+		}
+	}
+	if maxEnergy > 0 {
+		for i := range d.Sessions {
+			d.Sessions[i].EnergyPercent = int(math.Round(d.Sessions[i].Energy / maxEnergy * 100))
 		}
 	}
 	if len(entries) > 0 {
