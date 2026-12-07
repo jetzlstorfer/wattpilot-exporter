@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,16 +28,8 @@ import (
 
 var tracer = otel.Tracer("github.com/jetzlstorfer/wattpilot-exporter/internal/wattpilot")
 
-const OfficialPricePerKwh2024 = 0.33182
-const OfficialPricePerKwh2025 = 0.35889 // https://www.bmf.gv.at/themen/steuern/arbeitnehmerinnenveranlagung/pendlerfoerderung-das-pendlerpauschale/sachbezug-kraftfahrzeug.html
-const OfficialPricePerKwh2026 = 0.32806
-const OfficialPricePerKwh2027 = 0.32700
-const PurchasePricePerKwh2024 = 0.2824
-const PurchasePricePerKwh2025 = 0.25
-const PurchasePricePerKwh2026 = 0.25
 const JSONFileName = "data.json"
 const WattpilotDataUrl = "https://data.wattpilot.io/api/v1/direct_json?e=TBD&from=TBD&to=TBD&timezone=Europe%2FVienna"
-const DataTTLMinutes = 60     // Auto-refresh data if older than this many minutes
 const FetchTimeoutSeconds = 5 // Timeout for outbound API requests
 
 // httpClient is a shared HTTP client with an explicit timeout so that
@@ -169,15 +160,6 @@ func FetchJSON(ctx context.Context, fetchURL string) ([]byte, error) {
 		return nil, fmt.Errorf("failed to read JSON data: %v", err)
 	}
 	return jsonData, nil
-}
-
-func GetJSONData(ctx context.Context) ([]byte, error) {
-	cache := activeCache()
-	value, err := cache.mainData(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return slices.Clone(value.Data.json), nil
 }
 
 func getMonthlyBackupFilename(yearMonth string) string {
@@ -332,7 +314,7 @@ func getPurchasePriceOfYear(timestamp string) float64 {
 	return settings.GetPurchasePrice(fmt.Sprintf("%d-%02d", t.Year(), t.Month()))
 }
 
-func CalculatePrice(endTime string, energy float64, eco float64) float64 {
+func CalculatePrice(endTime string, energy float64) float64 {
 	return energy * getSellingPriceOfYear(endTime)
 }
 
