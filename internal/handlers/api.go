@@ -53,11 +53,28 @@ type API struct {
 	tokens         float64
 	upstreamTokens float64
 	last           time.Time
+	publicOrigin   string
 }
 
 func NewAPI(dir string) *API {
 	return &API{templateDir: dir, fetch: wattpilot.Fetch, slots: make(chan struct{}, 4),
 		tokens: 16, upstreamTokens: 4, last: time.Now()}
+}
+
+// NewAPIForOrigin accepts the operator-configured frontend origin when a trusted
+// reverse proxy changes Host. Forwarded headers never authorize an origin.
+func NewAPIForOrigin(dir, publicOrigin string) (*API, error) {
+	a := NewAPI(dir)
+	if publicOrigin == "" {
+		return a, nil
+	}
+	u, err := url.Parse(publicOrigin)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || strings.Contains(u.Host, "*") ||
+		publicOrigin != "https://"+u.Host {
+		return nil, errors.New("WATTPILOT_PUBLIC_ORIGIN must be an HTTPS origin without a path, credentials, query or fragment")
+	}
+	a.publicOrigin = publicOrigin
+	return a, nil
 }
 
 func (a *API) admit(upstream bool) bool {
@@ -78,12 +95,21 @@ func (a *API) admit(upstream bool) bool {
 	return true
 }
 
+func publicSecurityHeaders() map[string]string {
+	return map[string]string{
+		"Referrer-Policy":         "no-referrer",
+		"X-Content-Type-Options":  "nosniff",
+		"Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+		"Permissions-Policy":      "camera=(), microphone=(), geolocation=()",
+	}
+}
+
 func SecurityHeaders(next http.Handler) http.Handler {
+	headers := publicSecurityHeaders()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
-		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		for key, value := range headers {
+			w.Header().Set(key, value)
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -103,11 +129,16 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// No forwarding headers are used for rate-limit identity or origin decisions.
-	origin, err := url.Parse(r.Header.Get("Origin"))
+	originHeader := r.Header.Get("Origin")
+	origin, err := url.Parse(originHeader)
+	allowedOrigin := originHeader == "" || (err == nil && origin.Host == r.Host &&
+		(origin.Scheme == "https" || origin.Scheme == "http") && originHeader == origin.Scheme+"://"+origin.Host)
+	if a.publicOrigin != "" && originHeader != "" {
+		allowedOrigin = originHeader == a.publicOrigin
+	}
 	if r.URL.RawQuery != "" || r.Header.Get("X-Wattpilot-Request") != "1" ||
 		r.Header.Get("Sec-Fetch-Site") == "cross-site" ||
-		(r.Header.Get("Origin") != "" && (err != nil || origin.Host != r.Host ||
-			(origin.Scheme != "https" && origin.Scheme != "http"))) {
+		!allowedOrigin {
 		http.Error(w, "Same-origin JSON requests required", http.StatusForbidden)
 		return
 	}

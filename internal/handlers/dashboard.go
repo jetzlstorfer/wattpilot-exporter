@@ -125,23 +125,28 @@ func parsePageTemplate(dir, name string) (*template.Template, error) {
 	return template.New(name).Funcs(template.FuncMap{"defaults": settings.Defaults}).ParseFiles(filepath.Join(dir, name), filepath.Join(dir, "app-shell.html"))
 }
 
+func renderPublicPage(dir, page string) ([]byte, error) {
+	var data any
+	switch page {
+	case "template.html":
+		data = DashboardData{OfflineShell: true, FormattedDate: "Monthly overview"}
+	case "charts.html":
+		data = ChartsData{Months: []MonthStat{}}
+	case "settings.html":
+		data = newSettingsData(settings.Defaults())
+	}
+	t, err := parsePageTemplate(dir, page)
+	var out bytes.Buffer
+	if err == nil {
+		err = t.Execute(&out, data)
+	}
+	return out.Bytes(), err
+}
+
 // All GET pages are identity-free shells, even if legacy identity headers are present.
 func PageHandler(dir, page string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var data any
-		switch page {
-		case "template.html":
-			data = DashboardData{OfflineShell: true, FormattedDate: "Monthly overview"}
-		case "charts.html":
-			data = ChartsData{Months: []MonthStat{}}
-		case "settings.html":
-			data = newSettingsData(settings.Defaults())
-		}
-		t, err := parsePageTemplate(dir, page)
-		var out bytes.Buffer
-		if err == nil {
-			err = t.Execute(&out, data)
-		}
+		out, err := renderPublicPage(dir, page)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "page rendering failed", "page", page)
 			http.Error(w, "Page unavailable", http.StatusInternalServerError)
@@ -150,7 +155,7 @@ func PageHandler(dir, page string) http.HandlerFunc {
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("X-Wattpilot-App-Shell", "10")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write(out.Bytes())
+		_, _ = w.Write(out)
 	}
 }
 

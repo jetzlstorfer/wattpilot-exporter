@@ -11,6 +11,11 @@ param dockerUsername string = ''
 param dockerPassword string = ''
 param customDomainName string = ''
 param managedCertificateId string = ''
+param enableStaticFrontend bool = false
+// Linking changes backend ingress authentication. Enable only during the approved cutover.
+param linkStaticBackend bool = false
+param staticFrontendLocation string = 'westeurope'
+param publicOrigin string = ''
 
 var abbrs = loadJsonContent('abbreviations.json')
 var tags = { 'azd-env-name': environmentName }
@@ -42,6 +47,16 @@ module containerAppsEnv 'modules/container-apps-env.bicep' = {
   }
 }
 
+module staticFrontend 'modules/static-frontend.bicep' = if (enableStaticFrontend) {
+  name: 'static-frontend'
+  scope: rg
+  params: {
+    name: 'wattpilot-${uniqueString(rg.id)}'
+    location: staticFrontendLocation
+    tags: tags
+  }
+}
+
 module containerApp 'modules/container-app.bicep' = {
   name: 'container-app'
   scope: rg
@@ -55,9 +70,22 @@ module containerApp 'modules/container-app.bicep' = {
     managedCertificateId: managedCertificateId
     dockerUsername: dockerUsername
     dockerPassword: dockerPassword
+    publicOrigin: enableStaticFrontend && linkStaticBackend ? (empty(publicOrigin) ? 'https://${staticFrontend!.outputs.hostname}' : publicOrigin) : publicOrigin
+  }
+}
+
+module staticBackend 'modules/static-backend.bicep' = if (enableStaticFrontend && linkStaticBackend) {
+  name: 'static-backend'
+  scope: rg
+  params: {
+    staticSiteName: staticFrontend!.outputs.name
+    containerAppId: containerApp.outputs.id
+    containerAppLocation: location
   }
 }
 
 output AZURE_RESOURCE_GROUP string = rg.name
 output AZURE_CONTAINER_APP_NAME string = containerApp.outputs.name
 output AZURE_CONTAINER_APP_FQDN string = containerApp.outputs.fqdn
+output AZURE_STATIC_WEB_APP_NAME string = enableStaticFrontend ? staticFrontend!.outputs.name : ''
+output AZURE_STATIC_WEB_APP_HOSTNAME string = enableStaticFrontend ? staticFrontend!.outputs.hostname : ''
