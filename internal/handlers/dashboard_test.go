@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jetzlstorfer/wattpilot-exporter/internal/settings"
 	"github.com/jetzlstorfer/wattpilot-exporter/internal/wattpilot"
 )
 
@@ -87,4 +88,27 @@ func TestSessionEndTime(t *testing.T) {
 			t.Fatalf("sessionEndTime() = %v, want %v", got, expected)
 		}
 	})
+}
+
+func TestCalculateDataBuildsNewestFirstEnergyLedger(t *testing.T) {
+	entries := []wattpilot.WattpilotEntry{
+		{Start: "01.06.2024 09:00:00", End: "01.06.2024 10:00:00", Energy: 10, Eco: 100},
+		{Start: "02.06.2024 18:00:00", End: "02.06.2024 19:15:00", Energy: 5, Eco: 50},
+		{Start: "03.06.2024 12:00:00", End: "03.06.2024 12:30:00", Energy: 0},
+	}
+
+	got := calculateData("2024-06", entries, settings.Defaults())
+	if len(got.Sessions) != 3 {
+		t.Fatalf("got %d sessions, want 3", len(got.Sessions))
+	}
+	zeroEnergy, newest, oldest := got.Sessions[0], got.Sessions[1], got.Sessions[2]
+	if newest.EndTime != entries[1].End || newest.StartTime != entries[1].Start || newest.Duration != "1h 15m" {
+		t.Fatalf("newest session details = %+v", newest)
+	}
+	if zeroEnergy.EnergyPercent != 0 || newest.EnergyPercent != 50 || oldest.EnergyPercent != 100 {
+		t.Fatalf("energy bar percentages = %d, %d, %d; want 0, 50, 100", zeroEnergy.EnergyPercent, newest.EnergyPercent, oldest.EnergyPercent)
+	}
+	if newest.Price != 1.66 {
+		t.Fatalf("newest session official-rate amount = %.2f", newest.Price)
+	}
 }

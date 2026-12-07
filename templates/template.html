@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="/static/tailwind.css">
     <link rel="stylesheet" href="/static/app-v10/dashboard.css">
 </head>
-<body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
+<body class="dashboard-page bg-gray-950 text-gray-100 min-h-screen antialiased">
 
     {{ template "app-header" }}
 
@@ -27,10 +27,17 @@
         <div id="dashboard-content">
         {{ block "dashboard-content" . }}
 
-        <!-- Page header + month navigation -->
+        <!--
+        THESIS: Each charging session is a measured row, not a dashboard card.
+        OWN-WORLD: White ledger stock, navy rules, purple energy marks, and one red selection.
+        STORY: Read the month's energy pattern, then open a session for its details.
+        FIRST VIEWPORT: Month and Excel action, four unboxed totals, then the session ledger.
+        FORM: Mobile-first ruled session ledger; desktop foregrounds month selection and Excel export.
+        -->
         <div class="dashboard-heading flex justify-between gap-4 mb-10">
-            <div>
+            <div class="dashboard-heading-copy">
                 <h1 id="month-title" class="text-4xl font-extrabold text-white tracking-tight">{{ .FormattedDate }}</h1>
+                <p class="dashboard-heading-note">Charging ledger</p>
             </div>
             <div class="month-navigation">
                 <a id="prev-month" data-month="{{ .PrevMonth }}" href="?date={{ .PrevMonth }}" class="month-step" aria-label="Previous month: {{ .PrevMonth }}" {{ if not .PrevMonth }}hidden{{ end }}>
@@ -44,7 +51,7 @@
                 </a>
                 <button id="download-month" type="button" data-export-month="{{ .Date }}" class="excel-button" aria-label="Download {{ .FormattedDate }} as Excel" title="Excel export needs a connection to the Go host">
                     <svg class="download-icon" width="22" height="22" aria-hidden="true"><use href="/static/app-icons.svg#download"></use></svg>
-                    <span class="download-label">Excel</span>
+                    <span class="download-label">Download Excel</span>
                 </button>
             </div>
         </div>
@@ -69,75 +76,62 @@
 
         <div id="dashboard" {{ if .OfflineShell }}hidden{{ end }}>
         <!-- Charging status banner -->
-            <div id="charging-banner" class="mb-8 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 px-6 py-4 flex items-center gap-4" {{ if not (and .IsCurrentMonth .IsCharging) }}hidden{{ end }}>
-                <span class="pulse-dot inline-block w-3 h-3 rounded-full bg-emerald-400"></span>
-                <span id="charging-label" class="text-emerald-300 font-semibold">Vehicle was charging at the last data update</span>
-            </div>
+        <div id="charging-banner" class="charging-state" role="status" {{ if not (and .IsCurrentMonth .IsCharging) }}hidden{{ end }}>
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span id="charging-label">Vehicle was charging at the last data update</span>
+        </div>
 
-        <!-- Charge to Company banner -->
-        <div id="company-card" class="card rounded-2xl p-6 mb-6 border border-amber-500/20 bg-gradient-to-r from-amber-950/30 to-transparent" {{ if not .Sessions }}hidden{{ end }}>
-            <div class="flex items-center justify-between">
-                <div>
-                    <div class="flex items-center gap-2 mb-2">
-                        <span class="text-2xl">🧾</span>
-                        <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">Charge to Company</span>
+        <section class="ledger-totals" aria-label="Monthly charging totals" {{ if not .Sessions }}hidden{{ end }}>
+            <div class="ledger-total">
+                <span class="ledger-total-label">Energy</span>
+                <span class="ledger-value-line"><span id="energy" class="ledger-total-value">{{ printf "%.2f" .TotalEnergy }}</span><small class="ledger-total-unit">kWh</small></span>
+            </div>
+            <div class="ledger-total">
+                <span class="ledger-total-label">Official-rate amount</span>
+                <span id="cost" class="ledger-total-value">€ {{ printf "%.2f" .TotalPrice }}</span>
+            </div>
+            <div class="ledger-total">
+                <span class="ledger-total-label">Estimated margin</span>
+                <span id="margin" class="ledger-total-value">€ {{ printf "%.2f" .TotalMargin }}</span>
+            </div>
+            <div class="ledger-total">
+                <span class="ledger-total-label">Sessions</span>
+                <span id="count" class="ledger-total-value">{{ .ChargingSessions }}</span>
+            </div>
+        </section>
+
+        <section id="sessions-card" class="session-ledger" aria-labelledby="session-ledger-title" {{ if not .Sessions }}hidden{{ end }}>
+            <div class="session-ledger-heading">
+                <h2 id="session-ledger-title">Charging sessions</h2>
+                <span>Newest first · bar length shows energy</span>
+            </div>
+            <div class="session-ledger-columns" aria-hidden="true">
+                <span>Ended</span><span>Energy</span><span>Official-rate amount</span>
+            </div>
+            <div class="session-ledger-rows">
+                {{ range .Sessions }}
+                <details class="session-entry">
+                    <summary class="session-summary">
+                        <time class="session-time">{{ .EndTime }}</time>
+                        <span class="session-energy">
+                            <span class="session-energy-track" aria-hidden="true"><span class="session-energy-bar" style="width: {{ .EnergyPercent }}%"></span></span>
+                            <span class="session-energy-value">{{ printf "%.2f" .Energy }} <small>kWh</small></span>
+                        </span>
+                        <span class="session-amount">€ {{ printf "%.2f" .Price }}</span>
+                    </summary>
+                    <div class="session-details">
+                        <dl>
+                            <div><dt>Started</dt><dd>{{ .StartTime }}</dd></div>
+                            <div><dt>Ended</dt><dd>{{ .EndTime }}</dd></div>
+                            <div><dt>Duration</dt><dd>{{ .Duration }}</dd></div>
+                            <div><dt>Energy</dt><dd>{{ printf "%.2f" .Energy }} kWh</dd></div>
+                            <div><dt>Official-rate amount</dt><dd>€ {{ printf "%.2f" .Price }}</dd></div>
+                        </dl>
                     </div>
-                    <div id="company-total" class="text-4xl font-extrabold text-amber-400">€ {{ printf "%.2f" .TotalPrice }}</div>
-                    <div id="company-description" class="text-sm text-gray-400 mt-1">Amount to invoice your employer for {{ .FormattedDate }}</div>
-                </div>
+                </details>
+                {{ end }}
             </div>
-        </div>
-
-        <!-- KPI cards -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <div class="card rounded-2xl p-6">
-                <div class="flex items-center gap-2 mb-3">
-                    <span class="text-2xl">⚡</span>
-                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Total Energy</span>
-                </div>
-                <div id="energy" class="text-3xl font-extrabold text-white">{{ printf "%.2f" .TotalEnergy }}</div>
-                <div class="text-sm text-gray-500 mt-1">kWh charged</div>
-            </div>
-            <div class="card rounded-2xl p-6">
-                <div class="flex items-center gap-2 mb-3">
-                    <span class="text-2xl">💶</span>
-                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Total Cost</span>
-                </div>
-                <div id="cost" class="text-3xl font-extrabold text-white">{{ printf "%.2f" .TotalPrice }}</div>
-                <div class="text-sm text-gray-500 mt-1">€ (official rate)</div>
-            </div>
-            <div class="card rounded-2xl p-6">
-                <div class="flex items-center gap-2 mb-3">
-                    <span class="text-2xl">📈</span>
-                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Est. Savings</span>
-                </div>
-                <div id="margin" class="text-3xl font-extrabold text-emerald-400">{{ printf "%.2f" .TotalMargin }}</div>
-                <div class="text-sm text-gray-500 mt-1">€ margin</div>
-            </div>
-            <div class="card rounded-2xl p-6">
-                <div class="flex items-center gap-2 mb-3">
-                    <span class="text-2xl">🔌</span>
-                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Sessions</span>
-                </div>
-                <div id="count" class="text-3xl font-extrabold text-blue-400">{{ .ChargingSessions }}</div>
-                <div class="text-sm text-gray-500 mt-1">charging sessions</div>
-            </div>
-        </div>
-
-        <!-- Chart -->
-        <div id="sessions-card" class="card rounded-2xl p-6 mb-8" {{ if not .Sessions }}hidden{{ end }}>
-            <h2 class="text-lg font-bold text-white mb-1">Charging Sessions</h2>
-            <p class="text-sm text-gray-500 mb-6">Energy (kWh) and cost (€) per session</p>
-            <div class="relative" style="height:280px;">
-                <canvas id="sessionsChart" role="img" aria-label="Energy and cost for each charging session"></canvas>
-            </div>
-        </div>
-
-        <!-- Latest session footer -->
-        <div id="latest-session-card" class="card rounded-2xl px-6 py-4 flex items-center gap-3 mb-8" {{ if or .IsCharging (not .LatestSession) }}hidden{{ end }}>
-            <span class="text-gray-500 text-sm">🕒 Latest session ended:</span>
-            <span id="latest-session" class="text-gray-300 font-medium text-sm">{{ .LatestSession }}</span>
-        </div>
+        </section>
 
         <!-- Charging outlook -->
         <div id="forecast-panel" class="card rounded-2xl p-6 mb-8 border border-sky-500/20 bg-gradient-to-br from-sky-950/40 via-transparent to-emerald-950/20">
