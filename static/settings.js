@@ -106,7 +106,7 @@ window.WattpilotSettings = function (signal) {
             keyInput.value = "";
             actions.textContent = reconnect
                 ? "Reconnect key saved. Restored history and settings are kept. Check the sync status for refresh results."
-                : "Key saved locally. Check the sync status for the initial fetch.";
+                : "Key saved locally. Check the sync status for the full history download.";
         }
         catch (error) { actions.textContent = error.message; }
         finally { button.disabled = false; }
