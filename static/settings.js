@@ -5,6 +5,7 @@ window.WattpilotSettings = function (signal) {
     const status = document.getElementById("settings-status");
     const actions = document.getElementById("local-action-status");
     const keyInput = document.getElementById("wattpilot-key");
+    const fullSync = document.getElementById("full-sync");
     const fields = {
         carModel: "carModel", networkFee: "networkFeeMonthly", liveChargingWindowMinutes: "liveChargingWindowMinutes",
         dataTTLMinutes: "dataTTLMinutes", homeAddress: "homeAddress", homeLatitude: "homeLatitude",
@@ -34,6 +35,7 @@ window.WattpilotSettings = function (signal) {
     }
     const unsubscribe = app.subscribe((saved) => {
         if (signal.aborted) return;
+        fullSync.disabled = !app.canSync();
         if (!saved) { message("Local storage is unavailable. Nothing has been saved."); return; }
         document.getElementById("key-status").textContent = saved.reconnectPending
             ? saved.key ? "A reconnect key is saved, but this restored profile has not been verified yet. Correct its key here without losing history or settings."
@@ -51,6 +53,14 @@ window.WattpilotSettings = function (signal) {
             for (const [month, price] of Object.entries(saved.settings[`${section}Prices`]).sort()) addRow(section, month, price);
         }
     });
+    window.addEventListener("online", () => { fullSync.disabled = !app.canSync(); }, { signal });
+    fullSync.addEventListener("click", async () => {
+        actions.textContent = "";
+        const scope = main.dataset.scope;
+        if (await app.fullSync() && !signal.aborted && main.dataset.scope === scope) {
+            actions.textContent = "Full charging history synced to this browser.";
+        }
+    }, { signal });
     form.addEventListener("click", (event) => {
         const add = event.target.closest("[data-add-price]");
         if (add) addRow(add.dataset.addPrice);

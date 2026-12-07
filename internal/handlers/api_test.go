@@ -64,18 +64,20 @@ func TestConcurrentRequestsDoNotSharePersonalDataOrSettings(t *testing.T) {
 
 func TestFetchRedactsUpstreamErrorAndValidates(t *testing.T) {
 	a := api()
-	a.fetch = func(context.Context, string) (wattpilot.WattpilotData, error) {
+	a.fetch = func(context.Context, string, string) (wattpilot.WattpilotData, error) {
 		return fixture(), errors.New("https://data.wattpilot.io/?e=private-key")
 	}
 	w := apiRequest(a, "fetch", requestData{Key: "private-key", Settings: settings.Defaults()})
 	if w.Code != 502 || strings.Contains(w.Body.String(), "private-key") {
 		t.Fatal("unsafe upstream error")
 	}
-	a.fetch = func(context.Context, string) (wattpilot.WattpilotData, error) { return wattpilot.WattpilotData{}, nil }
+	a.fetch = func(context.Context, string, string) (wattpilot.WattpilotData, error) {
+		return wattpilot.WattpilotData{}, nil
+	}
 	if w := apiRequest(a, "fetch", requestData{Key: "private-key", Settings: settings.Defaults()}); w.Code != 400 {
 		t.Fatal("invalid fetch accepted")
 	}
-	a.fetch = func(context.Context, string) (wattpilot.WattpilotData, error) { return fixture(), nil }
+	a.fetch = func(context.Context, string, string) (wattpilot.WattpilotData, error) { return fixture(), nil }
 	w = apiRequest(a, "fetch", requestData{Key: "private-key", Settings: settings.Defaults()})
 	if w.Code != 200 || strings.Contains(w.Body.String(), "private-key") || !strings.Contains(w.Body.String(), "fetchedAt") {
 		t.Fatal("invalid successful fetch")
@@ -85,7 +87,10 @@ func TestFetchRedactsUpstreamErrorAndValidates(t *testing.T) {
 func TestFetchNormalizesExportLinksBeforeUpstream(t *testing.T) {
 	a := api()
 	var got string
-	a.fetch = func(_ context.Context, key string) (wattpilot.WattpilotData, error) { got = key; return fixture(), nil }
+	a.fetch = func(_ context.Context, key, _ string) (wattpilot.WattpilotData, error) {
+		got = key
+		return fixture(), nil
+	}
 	link := "https://data.wattpilot.io/export?e=synthetic-key"
 	if w := apiRequest(a, "fetch", requestData{Key: link, Settings: settings.Defaults()}); w.Code != 200 || got != "synthetic-key" {
 		t.Fatalf("link not normalized: %d, %q", w.Code, got)
@@ -94,6 +99,36 @@ func TestFetchNormalizesExportLinksBeforeUpstream(t *testing.T) {
 	w := apiRequest(a, "fetch", requestData{Key: "https://example.com/export?e=synthetic-key", Settings: settings.Defaults()})
 	if w.Code != 400 || got != "" || strings.Contains(w.Body.String(), "synthetic-key") {
 		t.Fatalf("foreign link reached upstream: %d, %q", w.Code, got)
+	}
+}
+
+func TestMonthlyFetchOnlyRendersChangedDashboardAndKeepsChartHistory(t *testing.T) {
+	a := api()
+	month := wattpilot.CurrentMonth()
+	input := requestData{Month: month, Settings: settings.Defaults(), Key: "synthetic-only",
+		PreviousCharts: []MonthStat{{Month: "2024-06", Sessions: 1, Energy: 10}}}
+	snapshot := fixture()
+	snapshot.Data = []wattpilot.WattpilotEntry{}
+	a.fetch = func(_ context.Context, _, m string) (wattpilot.WattpilotData, error) {
+		if m != month {
+			t.Fatal("expected current-month fetch")
+		}
+		return snapshot, nil
+	}
+	w := apiRequest(a, "fetch", input)
+	var b bundle
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &b) != nil || len(b.Views) != 1 || b.Views[month].Date != month ||
+		len(b.Charts) != 2 || b.Charts[0] != input.PreviousCharts[0] || b.Charts[1].Month != month ||
+		!strings.Contains(b.ChartsMarkup, `data-export-month="2024-06"`) || b.FetchedAt == "" {
+		t.Fatal("unexpected monthly delta or lost historical chart row")
+	}
+	snapshot = fixture()
+	if w := apiRequest(a, "fetch", input); w.Code != http.StatusBadGateway {
+		t.Fatal("out-of-month provider response accepted")
+	}
+	input.Month = "2024-06"
+	if w := apiRequest(a, "fetch", input); w.Code != http.StatusBadRequest {
+		t.Fatal("historical single-month fetch accepted")
 	}
 }
 

@@ -5,6 +5,8 @@
     const listeners = new Set();
     const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("wattpilot-local-v1") : null;
     const monthPattern = /^20\d{2}-(0[1-9]|1[0-2])$/;
+    const viennaMonth = (date) => date.toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" }).slice(0, 7);
+    const sessionMonth = ({ end }) => `${end.slice(6, 10)}-${end.slice(3, 5)}`;
 
     function notify() {
         const updated = state?.fetchedAt || "";
@@ -12,7 +14,7 @@
         window.WattpilotShell.updateSync({
             snapshot: state?.data ? { dataUpdatedAt: updated, dataExpiresAt: expires, dataUpdatedLabel: updated ? new Date(updated).toLocaleString() : "Imported - not verified" } : null,
             busy: !!operation, checking: !started, verified: !!updated, refreshState: error ? "failed" : "idle",
-            error: error || (state?.pendingCalculation ? "Settings saved locally. Connect to recalculate; displayed views still use previous settings." : ""),
+            error, pendingCalculation: !!state?.pendingCalculation,
             clearing, canSync: !!state?.key, paused: false,
         });
         if (state?.pendingCalculation && !error) {
@@ -62,7 +64,7 @@
         }
         if (!response.ok) {
             if (response.status === 429) throw new Error("The host is busy. Wait 30 seconds before trying again; saved data is unchanged.");
-            throw new Error(action === "fetch" ? "Refresh failed. Check your export key and connection. Saved data is unchanged."
+            throw new Error(action === "fetch" ? "Wattpilot could not refresh. Saved data is unchanged."
                 : "The host could not complete this action. Saved data and settings are unchanged.");
         }
         if (action === "export") {
@@ -130,8 +132,10 @@
             typeof value.chartsMarkup !== "string" || value.chartsMarkup.length > 2000000 ||
             !Array.isArray(value.charts) || value.charts.length !== Object.keys(value.views).length) throw new Error("Invalid calculated views.");
         validateData(value.data);
+        const chartMonths = new Set(value.charts.map((stat) => stat.Month));
+        if (chartMonths.size !== value.charts.length) throw new Error("Invalid chart months.");
         for (const [month, view] of Object.entries(value.views)) {
-            if (!monthPattern.test(month) || view.date !== month || typeof view.markup !== "string" ||
+            if (!monthPattern.test(month) || !chartMonths.has(month) || view.date !== month || typeof view.markup !== "string" ||
                 view.markup.length > 1000000 || !Array.isArray(view.sessions) ||
                 ![view.totalEnergy, view.totalPrice, view.totalMargin, view.chargingSessions].every(Number.isFinite)) throw new Error("Invalid monthly view.");
         }
@@ -149,6 +153,7 @@
             typeof saved.fetchedAt !== "string" ||
             (saved.fetchedAt && !Number.isFinite(new Date(Date.parse(saved.fetchedAt) + 10080 * 60000).getTime()))) throw new Error("Invalid saved state.");
         validateSettings(saved.settings);
+        if (saved.restoredMonths !== undefined) validateMonths(saved.restoredMonths);
         if (saved.data) validateData(saved.data);
         if (saved.bundle) validateBundle(saved.bundle, false);
         if (saved.forecast) validateForecast(saved.forecast);
@@ -156,13 +161,31 @@
         return saved;
     }
 
-    async function calculate(force = false) {
+    function validateMonths(months) {
+        const latest = viennaMonth(new Date());
+        if (!Array.isArray(months) || months.length > 600 || new Set(months).size !== months.length ||
+            months.some(m => typeof m !== "string" || !monthPattern.test(m) || m < "2024-06" || m > latest)) throw new Error("Invalid saved months.");
+    }
+
+    function mergeMonth(saved, delta, month) {
+        validateData(delta.data);
+        if (Object.keys(delta.views || {}).length !== 1 || !delta.views[month] ||
+            delta.data.data.some((entry) => sessionMonth(entry) !== month)) throw new Error("Unexpected month in refresh. Saved history is unchanged.");
+        return {
+            ...delta,
+            data: { columns: delta.data.columns, data: [...(saved.data?.data || []).filter((entry) => sessionMonth(entry) !== month), ...delta.data.data] },
+            views: { ...saved.bundle?.views, ...delta.views },
+        };
+    }
+
+    async function calculate(force = false, { full = false } = {}) {
         await ready;
         if (operation || !state || document.hidden || !navigator.onLine) return;
-        const month = new Date().toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" }).slice(0, 7);
-        const needsCalculation = state.pendingCalculation || (state.data && !state.bundle?.views[month]);
-        const fetchData = force || !state.data || (!needsCalculation && !!state.key &&
-            (!state.fetchedAt || Date.now() - Date.parse(state.fetchedAt) >= state.settings.dataTTLMinutes * 60000));
+        const month = viennaMonth(new Date());
+        const needsCalculation = state.pendingCalculation || (!state.key && state.data && !state.bundle?.views[month]);
+        const fetchData = full || (!needsCalculation && (force || !state.data || !state.fetchedAt ||
+            !state.bundle?.views[month] || viennaMonth(new Date(state.fetchedAt)) !== month ||
+            Date.now() - Date.parse(state.fetchedAt) >= state.settings.dataTTLMinutes * 60000));
         if (fetchData && !state.key) return;
         if (!fetchData && !needsCalculation) return;
         const op = { controller: new AbortController() };
@@ -176,11 +199,22 @@
             if (operation !== op) return;
             state = captured;
             const body = { settings: captured.settings };
-            if (fetchData) body.key = captured.key;
-            else body.data = captured.data;
-            const result = validateBundle(await request(fetchData ? "fetch" : "calculate", body, op.controller.signal), fetchData);
+            if (fetchData) {
+                body.key = captured.key;
+                if (!full) {
+                    body.month = month;
+                    body.previousCharts = (captured.bundle?.charts || []).filter((stat) => stat.Month !== month);
+                }
+            } else {
+                body.data = captured.data;
+                // Legacy backups predate partial history: their calculated range starts in June 2024.
+                const known = captured.bundle ? Object.keys(captured.bundle.views) : captured.restoredMonths;
+                if (known) body.months = [...new Set([month, ...known, ...captured.data.data.map(sessionMonth)])];
+            }
+            const response = await request(fetchData ? "fetch" : "calculate", body, op.controller.signal);
+            const result = validateBundle(fetchData && !full ? mergeMonth(captured, response, month) : response, fetchData);
             if (operation !== op) return;
-            const next = await storage.change(captured, (current) => ({
+            const next = await storage.change(captured, ({ restoredMonths, ...current }) => ({
                 ...current, data: result.data, bundle: result, pendingCalculation: false,
                 fetchedAt: fetchData ? result.fetchedAt : current.fetchedAt,
                 reconnectPending: fetchData ? false : !!current.reconnectPending,
@@ -188,6 +222,9 @@
             if (operation !== op) return;
             window.WattpilotShell.notice("");
             emit(next);
+            // Rebuilding saved views is not an upstream check. Re-evaluate freshness after committing.
+            if (!fetchData && next.key) void calculate(force);
+            return true;
         } catch (failure) {
             if (operation === op) fail(failure.name === "TypeError" || failure.name === "TimeoutError"
                 ? "The host could not be reached. Your saved data stays visible." : failure.message);
@@ -228,7 +265,7 @@
         error = "";
         window.WattpilotShell.notice(reconnect
             ? "Reconnect key saved. Restored history and settings are kept while checking Wattpilot."
-            : "Key saved locally. Fetching initial charging history...");
+            : "Key saved locally. Fetching this month's charging sessions...");
         emit(next);
         void calculate(true);
     }
@@ -275,15 +312,18 @@
         validateSettings(saved.settings);
         if (saved.data) validateData(saved.data);
         // Whitelist fields: no key, scope, executable markup, or raw provider URLs.
-        const payload = { format: "wattpilot-backup", version: 1, settings: saved.settings, data: saved.data };
+        const months = saved.bundle ? Object.keys(saved.bundle.views) : saved.restoredMonths;
+        const payload = { format: "wattpilot-backup", version: months ? 2 : 1, settings: saved.settings, data: saved.data, months };
         downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }), "wattpilot-backup.json");
     }
     async function restore(file) {
         const scope = state?.scope;
         if (!file || file.size > 8 * 1024 * 1024) throw new Error("Choose a backup smaller than 8 MiB.");
         const payload = JSON.parse(await file.text());
-        if (payload.format !== "wattpilot-backup" || payload.version !== 1 ||
-            Object.keys(payload).some((key) => !["format", "version", "settings", "data"].includes(key))) throw new Error("Unsupported backup. Keys and saved HTML cannot be imported.");
+        const fields = ["format", "version", "settings", "data"];
+        if (payload.version === 2) { validateMonths(payload.months); fields.push("months"); }
+        if (payload.format !== "wattpilot-backup" || ![1, 2].includes(payload.version) ||
+            Object.keys(payload).some((key) => !fields.includes(key))) throw new Error("Unsupported backup. Keys and saved HTML cannot be imported.");
         validateSettings(payload.settings);
         if (payload.data !== null) validateData(payload.data);
         if (!confirm("Replace this browser's key, settings and history with the backup? The backup contains no key. Download the current backup first if needed.")) return;
@@ -293,6 +333,7 @@
         const next = await storage.change(current, () => ({
             schema: 1, scope: crypto.randomUUID(), revision: 0, settingsRevision: 0, key: "", reconnectPending: true,
             settings: payload.settings, data: payload.data, bundle: null, fetchedAt: "",
+            restoredMonths: payload.months,
             pendingCalculation: !!payload.data, forecast: null,
         }));
         error = "";
@@ -342,8 +383,10 @@
     window.WattpilotLocal = {
         ready, request, validateData, validateSettings, validateBundle, normalizeKey, replaceKey, clear, saveSettings, backup, restore, exportMonth,
         get: () => state,
+        canSync: () => !!state?.key && !operation && !clearing && navigator.onLine,
         subscribe(listener) { listeners.add(listener); if (state) listener(state); return () => listeners.delete(listener); },
         sync: calculate,
+        fullSync: () => calculate(true, { full: true }),
     };
     document.getElementById("sync-now").addEventListener("click", () => void calculate(true));
     document.getElementById("clear-data").addEventListener("click", () => void clear());
