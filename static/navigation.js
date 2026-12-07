@@ -99,11 +99,15 @@
         try {
             const response = await fetch(url.href, {
                 method: body ? "POST" : "GET", body,
-                cache: "no-store", credentials: "same-origin",
+                cache: "no-store", credentials: "same-origin", redirect: "manual",
                 headers: { Accept: "text/html", "X-Wattpilot-Navigation": "1" },
                 signal: AbortSignal.any([request.signal, AbortSignal.timeout(40_000)]),
             });
             if (request.signal.aborted) return false;
+            if (response.type === "opaqueredirect" || response.status === 401) {
+                throw new Error("The host still requires sign-in. Public app pages must allow anonymous access; this is a hosting configuration problem.");
+            }
+            if (response.status === 403) throw new Error("The host denied access (HTTP 403). Public app pages must allow anonymous access.");
             if (response.redirected) throw new Error("Unexpected redirect. The app host must allow public shells.");
             if (!response.ok) throw new Error(`The server returned HTTP ${response.status}.`);
             if (!response.headers.get("Content-Type")?.includes("text/html")) {
