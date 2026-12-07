@@ -31,7 +31,7 @@
         THESIS: Each charging session is a measured row, not a dashboard card.
         OWN-WORLD: White ledger stock, navy rules, purple energy marks, and one red selection.
         STORY: Read the month's energy pattern, then open a session for its details.
-        FIRST VIEWPORT: Month and Excel action, four unboxed totals, then the session ledger.
+        FIRST VIEWPORT: Month and Excel action, energy and official-rate amount, then the session ledger.
         FORM: Mobile-first ruled session ledger; desktop foregrounds month selection and Excel export.
         -->
         <div class="dashboard-heading flex justify-between gap-4 mb-10">
@@ -81,7 +81,8 @@
             <span id="charging-label">Vehicle was charging at the last data update</span>
         </div>
 
-        <section class="ledger-totals" aria-label="Monthly charging totals" {{ if not .Sessions }}hidden{{ end }}>
+        <section class="monthly-summary" aria-label="Monthly charging totals" {{ if not .Sessions }}hidden{{ end }}>
+            <div class="ledger-totals">
             <div class="ledger-total">
                 <span class="ledger-total-label">Energy</span>
                 <span class="ledger-value-line"><span id="energy" class="ledger-total-value">{{ printf "%.2f" .TotalEnergy }}</span><small class="ledger-total-unit">kWh</small></span>
@@ -90,14 +91,20 @@
                 <span class="ledger-total-label">Official-rate amount</span>
                 <span id="cost" class="ledger-total-value">€ {{ printf "%.2f" .TotalPrice }}</span>
             </div>
-            <div class="ledger-total">
-                <span class="ledger-total-label">Estimated margin</span>
-                <span id="margin" class="ledger-total-value">€ {{ printf "%.2f" .TotalMargin }}</span>
             </div>
-            <div class="ledger-total">
-                <span class="ledger-total-label">Sessions</span>
-                <span id="count" class="ledger-total-value">{{ .ChargingSessions }}</span>
-            </div>
+            <details class="dashboard-disclosure monthly-breakdown">
+                <summary>More monthly totals</summary>
+                <div class="ledger-totals ledger-secondary">
+                    <div class="ledger-total">
+                        <span class="ledger-total-label">Estimated margin</span>
+                        <span id="margin" class="ledger-total-value">€ {{ printf "%.2f" .TotalMargin }}</span>
+                    </div>
+                    <div class="ledger-total">
+                        <span class="ledger-total-label">Sessions</span>
+                        <span id="count" class="ledger-total-value">{{ .ChargingSessions }}</span>
+                    </div>
+                </div>
+            </details>
         </section>
 
         <section id="sessions-card" class="session-ledger" aria-labelledby="session-ledger-title" {{ if not .Sessions }}hidden{{ end }}>
@@ -134,11 +141,12 @@
         </section>
 
         <!-- Charging outlook -->
-        <div id="forecast-panel" class="card rounded-2xl p-6 mb-8 border border-sky-500/20 bg-gradient-to-br from-sky-950/40 via-transparent to-emerald-950/20">
+        <details id="forecast-disclosure" class="dashboard-disclosure forecast-disclosure">
+            <summary><h2>Weather and PV forecast</h2></summary>
+        <div id="forecast-panel">
             {{ block "forecast-content" . }}
             <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6 mb-6">
                 <div>
-                    <h2 class="text-2xl font-extrabold text-white tracking-tight">Weather and PV forecast</h2>
                     <p class="saved-forecast-note" hidden>Saved forecast, not live weather. Reconnect to update it.</p>
                     {{ if .Forecast.Configured }}
                     <p class="text-sm text-gray-400 mt-2">Plan charging around the next 24 hours of local weather and estimated solar production.</p>
@@ -147,7 +155,7 @@
                     {{ end }}
                 </div>
                 {{ if .Forecast.LastUpdated }}
-                <div class="rounded-xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-gray-400">
+                <div class="text-sm text-gray-400">
                     Last updated {{ .Forecast.LastUpdated }}
                 </div>
                 {{ end }}
@@ -156,76 +164,72 @@
             {{ if .Forecast.Configured }}
                 {{ if .Forecast.Available }}
                     <div class="forecast-summary-grid mb-6 items-stretch">
-                        <div class="h-full rounded-2xl border border-sky-500/30 bg-sky-950/30 p-6 flex flex-col">
-                            <div class="flex items-center gap-2 mb-3">
-                                <span class="text-2xl">🌡️</span>
-                                <span class="text-xs font-semibold uppercase tracking-wider text-sky-400">Weather Snapshot</span>
+                        <div class="forecast-group">
+                            <div class="forecast-group-label">
+                                Weather
                             </div>
                             <div class="flex items-end gap-2">
-                                <div class="text-4xl font-extrabold text-white">{{ printf "%.1f" .Forecast.CurrentTemperature }}°C</div>
+                                <div class="forecast-reading">{{ printf "%.1f" .Forecast.CurrentTemperature }}°C</div>
                                 <div class="text-sm text-gray-400 mb-1">{{ .Forecast.CurrentWeather }}</div>
                             </div>
                             <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
-                                <div class="rounded-lg bg-black/20 p-3">
+                                <div>
                                     <span class="text-gray-500 block text-xs">Cloud Cover</span>
                                     <span class="text-white font-semibold">{{ .Forecast.CurrentCloudCover }}%</span>
                                 </div>
-                                <div class="rounded-lg bg-black/20 p-3">
+                                <div>
                                     <span class="text-gray-500 block text-xs">Rain Risk</span>
                                     <span class="text-white font-semibold">{{ .Forecast.CurrentRainRisk }}%</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="h-full rounded-2xl border border-emerald-500/30 bg-emerald-950/30 p-6 flex flex-col">
-                            <div class="flex items-center gap-2 mb-3">
-                                <span class="text-2xl">⚡</span>
-                                <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Best Charging Window</span>
+                        <div class="forecast-group">
+                            <div class="forecast-group-label">
+                                Best charging window
                             </div>
                             <div class="flex-1 flex flex-col justify-between">
                             {{ if .Forecast.BestWindowLabel }}
                             <div>
-                                <div class="text-2xl font-bold text-emerald-300">{{ .Forecast.BestWindowLabel }}</div>
-                                <div class="mt-3 rounded-lg bg-emerald-900/30 p-3">
+                                <div class="forecast-reading">{{ .Forecast.BestWindowLabel }}</div>
+                                <div class="mt-3">
                                     <span class="text-gray-400 block text-xs">Est. PV Energy</span>
                                     <span class="text-white font-semibold text-lg">{{ printf "%.2f" .Forecast.BestWindowEnergy }} kWh</span>
                                 </div>
                             </div>
                             {{ else }}
                             <div>
-                                <div class="text-lg font-bold text-emerald-300">⛅ Limited Sunlight</div>
+                                <div class="forecast-reading">Limited sunlight</div>
                                 <div class="mt-3 text-sm text-gray-400">Cloud cover will limit solar output in the next 24 hours</div>
                             </div>
                             {{ end }}
                             </div>
                         </div>
 
-                        <div class="h-full rounded-2xl border border-amber-500/30 bg-amber-950/30 p-6 flex flex-col">
-                            <div class="flex items-center gap-2 mb-3">
-                                <span class="text-2xl">☀️</span>
-                                <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">Solar Production</span>
+                        <div class="forecast-group">
+                            <div class="forecast-group-label">
+                                Estimated solar production
                             </div>
                             <div class="flex-1 space-y-3 flex flex-col justify-between">
-                                <div class="flex items-center justify-between p-3 rounded-lg bg-black/20">
+                                <div>
                                     <div>
                                         <span class="text-gray-500 text-xs">Today</span>
-                                        <div class="text-2xl font-extrabold text-amber-400">{{ printf "%.2f" .Forecast.ExpectedPVToday }}</div>
+                                        <div class="forecast-reading">{{ printf "%.2f" .Forecast.ExpectedPVToday }} <small>kWh</small></div>
                                     </div>
                                 </div>
-                                <div class="flex items-center justify-between p-3 rounded-lg bg-black/20">
+                                <div>
                                     <div>
                                         <span class="text-gray-500 text-xs">Tomorrow</span>
-                                        <div class="text-2xl font-extrabold text-amber-300">{{ printf "%.2f" .Forecast.ExpectedPVTomorrow }}</div>
+                                        <div class="forecast-reading">{{ printf "%.2f" .Forecast.ExpectedPVTomorrow }} <small>kWh</small></div>
                                     </div>
                                 </div>
-                                <div class="text-xs text-gray-500 text-center pt-1">kWh estimate</div>
                             </div>
                         </div>
                     </div>
 
-                <div class="rounded-2xl border border-white/10 bg-black/10 p-5">
+                <div class="forecast-chart">
                     <div class="mb-4">
-                        <h3 class="text-lg font-bold text-white">24-hour forecast</h3>
+                        <h3 class="text-base font-semibold text-white">24-hour forecast</h3>
                         <p class="text-sm text-gray-500">Temperature line with PV estimate bars. Highlighted bars mark the recommended charging window.</p>
                     </div>
                     <div class="relative" style="height:300px;">
@@ -238,16 +242,17 @@
                 </div>
                 {{ end }}
             {{ else }}
-            <div class="rounded-2xl border border-dashed border-white/15 bg-black/10 px-5 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
                     <div class="text-white font-semibold mb-1">Enable weather and PV planning</div>
                     <div class="text-sm text-gray-400">Add latitude, longitude, and optional PV size in Settings to get a daily charging recommendation.</div>
                 </div>
-                <a href="/settings" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors">Configure Forecasts</a>
+                <a href="/settings" class="sync-settings-link">Configure forecasts</a>
             </div>
             {{ end }}
             {{ end }}
         </div>
+        </details>
         </div>
         {{ end }}
         </div>
