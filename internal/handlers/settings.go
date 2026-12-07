@@ -50,6 +50,23 @@ func sortedPriceEntries(prices map[string]float64) []PriceEntry {
 	return entries
 }
 
+func newSettingsData(s settings.Settings) SettingsData {
+	return SettingsData{
+		CarModel:                  s.CarModel,
+		OfficialPrices:            sortedPriceEntries(s.OfficialPrices),
+		PurchasePrices:            sortedPriceEntries(s.PurchasePrices),
+		NetworkFeeMonthly:         s.NetworkFeeMonthly,
+		LiveChargingWindowMinutes: s.LiveChargingWindowMinutes,
+		DataTTLMinutes:            s.DataTTLMinutes,
+		HomeAddress:               s.HomeAddress,
+		HomeLatitude:              s.HomeLatitude,
+		HomeLongitude:             s.HomeLongitude,
+		PVPeakKW:                  s.PVPeakKW,
+		PVPerformanceFactor:       s.PVPerformanceFactor,
+		ForecastTTLMinutes:        s.ForecastTTLMinutes,
+	}
+}
+
 // parseDynamicPrices reads indexed form fields (e.g. official_month_0, official_price_0)
 // and returns the collected price map.
 func parseDynamicPrices(r *http.Request, prefix string) map[string]float64 {
@@ -146,21 +163,9 @@ func SettingsHandler(templateDir string) http.HandlerFunc {
 			if strings.TrimSpace(address) != "" {
 				lat, lon, _, err := settings.GeocodeAddress(ctx, address)
 				if err != nil {
-					renderSettings(w, templateDir, SettingsData{
-						CarModel:                  s.CarModel,
-						OfficialPrices:            sortedPriceEntries(s.OfficialPrices),
-						PurchasePrices:            sortedPriceEntries(s.PurchasePrices),
-						NetworkFeeMonthly:         s.NetworkFeeMonthly,
-						LiveChargingWindowMinutes: s.LiveChargingWindowMinutes,
-						DataTTLMinutes:            s.DataTTLMinutes,
-						HomeAddress:               s.HomeAddress,
-						HomeLatitude:              s.HomeLatitude,
-						HomeLongitude:             s.HomeLongitude,
-						PVPeakKW:                  s.PVPeakKW,
-						PVPerformanceFactor:       s.PVPerformanceFactor,
-						ForecastTTLMinutes:        s.ForecastTTLMinutes,
-						Error:                     "Failed to geocode address: " + err.Error(),
-					})
+					data := newSettingsData(s)
+					data.Error = "Failed to geocode address: " + err.Error()
+					renderSettings(w, templateDir, data)
 					return
 				}
 				s.HomeLatitude = lat
@@ -169,60 +174,21 @@ func SettingsHandler(templateDir string) http.HandlerFunc {
 
 			if err := settings.Save(ctx, s); err != nil {
 				slog.ErrorContext(ctx, "settingsHandler: failed to save settings", "error", err)
-				renderSettings(w, templateDir, SettingsData{
-					CarModel:                  s.CarModel,
-					OfficialPrices:            sortedPriceEntries(s.OfficialPrices),
-					PurchasePrices:            sortedPriceEntries(s.PurchasePrices),
-					NetworkFeeMonthly:         s.NetworkFeeMonthly,
-					LiveChargingWindowMinutes: s.LiveChargingWindowMinutes,
-					DataTTLMinutes:            s.DataTTLMinutes,
-					HomeAddress:               s.HomeAddress,
-					HomeLatitude:              s.HomeLatitude,
-					HomeLongitude:             s.HomeLongitude,
-					PVPeakKW:                  s.PVPeakKW,
-					PVPerformanceFactor:       s.PVPerformanceFactor,
-					ForecastTTLMinutes:        s.ForecastTTLMinutes,
-					Error:                     "Failed to save settings: " + err.Error(),
-				})
+				data := newSettingsData(s)
+				data.Error = "Failed to save settings: " + err.Error()
+				renderSettings(w, templateDir, data)
 				return
 			}
 
 			// Reload settings and show success
-			current := settings.Get()
-			renderSettings(w, templateDir, SettingsData{
-				CarModel:                  current.CarModel,
-				OfficialPrices:            sortedPriceEntries(current.OfficialPrices),
-				PurchasePrices:            sortedPriceEntries(current.PurchasePrices),
-				NetworkFeeMonthly:         current.NetworkFeeMonthly,
-				LiveChargingWindowMinutes: current.LiveChargingWindowMinutes,
-				DataTTLMinutes:            current.DataTTLMinutes,
-				HomeAddress:               current.HomeAddress,
-				HomeLatitude:              current.HomeLatitude,
-				HomeLongitude:             current.HomeLongitude,
-				PVPeakKW:                  current.PVPeakKW,
-				PVPerformanceFactor:       current.PVPerformanceFactor,
-				ForecastTTLMinutes:        current.ForecastTTLMinutes,
-				Success:                   true,
-			})
+			data := newSettingsData(settings.Get())
+			data.Success = true
+			renderSettings(w, templateDir, data)
 			return
 		}
 
 		// GET: show current settings
-		current := settings.Get()
-		renderSettings(w, templateDir, SettingsData{
-			CarModel:                  current.CarModel,
-			OfficialPrices:            sortedPriceEntries(current.OfficialPrices),
-			PurchasePrices:            sortedPriceEntries(current.PurchasePrices),
-			NetworkFeeMonthly:         current.NetworkFeeMonthly,
-			LiveChargingWindowMinutes: current.LiveChargingWindowMinutes,
-			DataTTLMinutes:            current.DataTTLMinutes,
-			HomeAddress:               current.HomeAddress,
-			HomeLatitude:              current.HomeLatitude,
-			HomeLongitude:             current.HomeLongitude,
-			PVPeakKW:                  current.PVPeakKW,
-			PVPerformanceFactor:       current.PVPerformanceFactor,
-			ForecastTTLMinutes:        current.ForecastTTLMinutes,
-		})
+		renderSettings(w, templateDir, newSettingsData(settings.Get()))
 	}
 }
 

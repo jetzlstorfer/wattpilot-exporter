@@ -8,6 +8,15 @@ import (
 	"time"
 )
 
+// Expected official and purchase rates, kept independent of the production defaults.
+const (
+	officialPrice2024 = 0.33182
+	officialPrice2025 = 0.35889
+	officialPrice2026 = 0.32806
+	officialPrice2027 = 0.32700
+	purchasePrice2024 = 0.2824
+)
+
 func TestHTTPClientHasTimeout(t *testing.T) {
 	if httpClient.Timeout <= 0 {
 		t.Errorf("httpClient.Timeout must be > 0, got %v", httpClient.Timeout)
@@ -104,14 +113,14 @@ func TestGetOfficialPricePerKwhForMonth(t *testing.T) {
 		yearMonth string
 		want      float64
 	}{
-		{"2024-01", OfficialPricePerKwh2024},
-		{"2024-12", OfficialPricePerKwh2024},
-		{"2025-06", OfficialPricePerKwh2025},
-		{"2026-03", OfficialPricePerKwh2026},
-		{"2026-12", OfficialPricePerKwh2026},
-		{"2027-01", OfficialPricePerKwh2027},
-		{"2027-12", OfficialPricePerKwh2027},
-		{"2099-01", OfficialPricePerKwh2025}, // unknown year defaults to 2025
+		{"2024-01", officialPrice2024},
+		{"2024-12", officialPrice2024},
+		{"2025-06", officialPrice2025},
+		{"2026-03", officialPrice2026},
+		{"2026-12", officialPrice2026},
+		{"2027-01", officialPrice2027},
+		{"2027-12", officialPrice2027},
+		{"2099-01", officialPrice2025}, // unknown year defaults to 2025
 	}
 	for _, tt := range tests {
 		got := GetOfficialPricePerKwhForMonth(tt.yearMonth)
@@ -125,20 +134,19 @@ func TestCalculatePrice(t *testing.T) {
 	tests := []struct {
 		endTime string
 		energy  float64
-		eco     float64
 		want    float64
 	}{
-		{"15.06.2024 10:00:00", 10.0, 100, 10.0 * OfficialPricePerKwh2024},
-		{"15.01.2025 10:00:00", 5.0, 50, 5.0 * OfficialPricePerKwh2025},
-		{"15.03.2026 10:00:00", 20.0, 0, 20.0 * OfficialPricePerKwh2026},
-		{"31.12.2026 23:59:59", 10.0, 0, 10.0 * OfficialPricePerKwh2026},
-		{"01.01.2027 00:00:00", 10.0, 0, 3.27},
-		{"31.12.2027 23:59:59", 20.0, 100, 6.54},
+		{"15.06.2024 10:00:00", 10.0, 10.0 * officialPrice2024},
+		{"15.01.2025 10:00:00", 5.0, 5.0 * officialPrice2025},
+		{"15.03.2026 10:00:00", 20.0, 20.0 * officialPrice2026},
+		{"31.12.2026 23:59:59", 10.0, 10.0 * officialPrice2026},
+		{"01.01.2027 00:00:00", 10.0, 3.27},
+		{"31.12.2027 23:59:59", 20.0, 6.54},
 	}
 	for _, tt := range tests {
-		got := CalculatePrice(tt.endTime, tt.energy, tt.eco)
+		got := CalculatePrice(tt.endTime, tt.energy)
 		if RoundFloat(got, 5) != RoundFloat(tt.want, 5) {
-			t.Errorf("CalculatePrice(%q, %v, %v) = %v, want %v", tt.endTime, tt.energy, tt.eco, got, tt.want)
+			t.Errorf("CalculatePrice(%q, %v) = %v, want %v", tt.endTime, tt.energy, got, tt.want)
 		}
 	}
 }
@@ -146,14 +154,14 @@ func TestCalculatePrice(t *testing.T) {
 func TestCalculatePriceMargin(t *testing.T) {
 	// eco == 100: margin = energy * sellingPrice
 	got := CalculatePriceMargin("15.06.2024 10:00:00", 10.0, 100)
-	want := 10.0 * OfficialPricePerKwh2024
+	want := 10.0 * officialPrice2024
 	if RoundFloat(got, 5) != RoundFloat(want, 5) {
 		t.Errorf("CalculatePriceMargin(eco=100) = %v, want %v", got, want)
 	}
 
 	// eco != 100: margin = energy * (sellingPrice - purchasePrice)
 	got = CalculatePriceMargin("15.06.2024 10:00:00", 10.0, 50)
-	want = 10.0 * (OfficialPricePerKwh2024 - PurchasePricePerKwh2024)
+	want = 10.0 * (officialPrice2024 - purchasePrice2024)
 	if RoundFloat(got, 5) != RoundFloat(want, 5) {
 		t.Errorf("CalculatePriceMargin(eco=50) = %v, want %v", got, want)
 	}
