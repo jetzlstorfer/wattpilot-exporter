@@ -128,7 +128,7 @@ async function checkUpgrade(browser) {
         await page.locator('#app-navigation a[href="/settings"]').click();
         await page.locator("#wattpilot-key").fill("synthetic-browser-only");
         await page.getByRole("button", { name: "Save / replace key" }).click();
-        await page.waitForFunction(() => window.WattpilotLocal.get()?.data?.data?.length === 0);
+        await page.waitForFunction(() => window.WattpilotLocal.get()?.data?.data?.length === 5);
         assert.equal(fetchCount, 1);
         assert.equal(await page.locator("#sync-label").textContent(), "Up to date");
         await page.getByRole("button", { name: "Sync full history" }).click();

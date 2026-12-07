@@ -13,8 +13,8 @@ const base = new URL(process.env.WATTPILOT_TEST_URL || "http://localhost:18087")
             const input = route.request().postDataJSON();
             assert.equal(input.key, "synthetic-public-host-only");
             intercepted++;
-            const month = input.month;
-            assert.match(month, /^20\d{2}-(0[1-9]|1[0-2])$/);
+            assert.equal(input.month, undefined, "a new key downloads the full history");
+            const month = new Date().toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" }).slice(0, 7);
             const day = `01.${month.slice(5)}.${month.slice(0, 4)}`;
             const data = {
                 columns: [{ key: "energy", caption: "Synthetic energy" }],
@@ -26,7 +26,7 @@ const base = new URL(process.env.WATTPILOT_TEST_URL || "http://localhost:18087")
             };
             const response = await context.request.post(base + "/api/calculate", {
                 headers: { "X-Wattpilot-Request": "1", Origin: base },
-                data: { data, settings: input.settings, months: [month] },
+                data: { data, settings: input.settings },
             });
             assert.equal(response.status(), 200);
             const result = await response.json();
