@@ -124,7 +124,16 @@ async function checkUpgrade(browser) {
         await page.locator('#app-navigation a[href="/dashboard"]').click();
         await page.locator("#month-select").selectOption(month);
         await page.waitForFunction(() => document.getElementById("energy")?.textContent === "103.60");
+        const sessions = page.locator("#sessions-card .session-entry");
+        assert.equal(await sessions.count(), 5, "the ledger shows each charging session");
+        assert.equal(await sessions.first().locator(".session-time").textContent(), "21.06.2024 12:00:00", "sessions are newest first");
+        assert.equal(await sessions.first().locator(".session-energy-value").textContent(), "16.40 kWh");
+        await page.screenshot({ path: path.join(assets, "session-ledger-dashboard-desktop.png") });
+        await sessions.first().locator("summary").click();
+        await sessions.first().locator(".session-details").getByText("2h 0m", { exact: true }).waitFor();
+        assert.ok((await sessions.first().locator(".session-details").innerText()).includes("Official-rate amount"));
         await page.screenshot({ path: path.join(assets, "local-first-dashboard-desktop.png") });
+        await sessions.first().locator("summary").click();
 
         await page.locator('#app-navigation a[href="/settings"]').click();
         await page.locator("#carModel").fill("Synthetic offline EV");
@@ -175,6 +184,7 @@ async function checkUpgrade(browser) {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.locator("#themeToggle").click();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "mobile horizontal overflow");
+        await page.screenshot({ path: path.join(assets, "session-ledger-dashboard-mobile.png") });
         await page.screenshot({ path: path.join(assets, "local-first-dashboard-offline-mobile.png") });
         await context.setOffline(false);
         behavior = "valid";
@@ -248,7 +258,7 @@ async function checkUpgrade(browser) {
         assert.equal(cacheLeak, false);
         assert.deepEqual(errors, []);
         await checkUpgrade(browser);
-        console.log(JSON.stringify({ result: "passed", offlineSavedPaintMs: offlineMs, screenshots: 5, syntheticFetches: fetchCount,
-            covered: ["setup", "refresh", "settings/draft", "charts", "Excel", "backup/restore", "restore reconnect confirmation/cancel", "restore reconnect failed/successful sync", "offline reopen", "failure preservation", "cross-tab clear", "late response", "key replacement", "private cache exclusion", "v7-to-v8 worker upgrade / draft and database preservation"] }, null, 2));
+        console.log(JSON.stringify({ result: "passed", offlineSavedPaintMs: offlineMs, screenshots: 7, syntheticFetches: fetchCount,
+            covered: ["setup", "refresh", "settings/draft", "charts", "session ledger order/details/energy scale", "Excel", "backup/restore", "restore reconnect confirmation/cancel", "restore reconnect failed/successful sync", "offline reopen", "failure preservation", "cross-tab clear", "late response", "key replacement", "private cache exclusion", "v7-to-v8 worker upgrade / draft and database preservation"] }, null, 2));
     } finally { await context.close(); await browser.close(); }
 })().catch((e) => { console.error(e); process.exitCode = 1; });
