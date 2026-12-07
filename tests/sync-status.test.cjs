@@ -42,7 +42,8 @@ for (const [name, inputs, state, icon] of [
         const actual = derive({ ...current, ...inputs });
         assert.equal(actual.state, state);
         assert.equal(actual.icon, icon);
-        assert.ok(actual.label);
+        assert.ok(actual.label && actual.label !== 'Needs sync');
+        assert.doesNotMatch(actual.detail, /choose sync|sync to /i);
         assert.ok(actual.detail);
     });
 }

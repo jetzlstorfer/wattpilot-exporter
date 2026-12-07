@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -20,11 +21,13 @@ import (
 )
 
 type requestData struct {
-	Key      string                  `json:"key,omitempty"`
-	Data     wattpilot.WattpilotData `json:"data"`
-	Settings settings.Settings       `json:"settings"`
-	Month    string                  `json:"month,omitempty"`
-	Address  string                  `json:"address,omitempty"`
+	Key            string                  `json:"key,omitempty"`
+	Data           wattpilot.WattpilotData `json:"data"`
+	Settings       settings.Settings       `json:"settings"`
+	Month          string                  `json:"month,omitempty"`
+	Months         []string                `json:"months,omitempty"`
+	PreviousCharts []MonthStat             `json:"previousCharts,omitempty"`
+	Address        string                  `json:"address,omitempty"`
 }
 
 type view struct {
@@ -44,7 +47,7 @@ type bundle struct {
 // Only capacity counters are shared. There is no account, key, settings or response cache.
 type API struct {
 	templateDir    string
-	fetch          func(context.Context, string) (wattpilot.WattpilotData, error)
+	fetch          func(context.Context, string, string) (wattpilot.WattpilotData, error)
 	slots          chan struct{}
 	mu             sync.Mutex
 	tokens         float64
@@ -188,13 +191,31 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"forecast": value, "markup": markup.String(), "fetchedAt": time.Now().UTC().Format(time.RFC3339Nano)})
 	case "fetch", "calculate", "export":
 		fetchedAt := ""
+		var months []string
+		var previous []MonthStat
 		if action == "fetch" {
+			if input.Month != "" {
+				if input.Month != wattpilot.CurrentMonth() || len(input.PreviousCharts) >= 600 {
+					http.Error(w, "Current month required", 400)
+					return
+				}
+				months = []string{input.Month}
+				previous = input.PreviousCharts
+				seen := map[string]bool{}
+				for _, stat := range previous {
+					if !validHistoryMonth(stat.Month, input.Month) || stat.Month == input.Month || seen[stat.Month] {
+						http.Error(w, "Invalid saved chart months", 400)
+						return
+					}
+					seen[stat.Month] = true
+				}
+			}
 			key, err := wattpilot.NormalizeKey(input.Key)
 			if err != nil {
 				http.Error(w, "Enter a valid Wattpilot export key or data.wattpilot.io export link", 400)
 				return
 			}
-			data, err := a.fetch(ctx, key)
+			data, err := a.fetch(ctx, key, input.Month)
 			if err != nil {
 				// Neither HTTP errors (which may contain URLs) nor upstream bodies are exposed.
 				http.Error(w, "Wattpilot refresh failed. Check the key and connection; saved data is unchanged.", http.StatusBadGateway)
@@ -215,7 +236,30 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			download(w, r, input.Data, input.Settings, input.Month)
 			return
 		}
-		result, err := a.calculate(ctx, input.Data, input.Settings)
+		if action == "fetch" && input.Month != "" {
+			for _, entry := range input.Data.Data {
+				if wattpilot.Month(entry.End) != input.Month {
+					http.Error(w, "Unexpected month in Wattpilot response", http.StatusBadGateway)
+					return
+				}
+			}
+		}
+		if action == "calculate" && input.Months != nil {
+			months = input.Months
+			if len(months) == 0 || len(months) > 600 {
+				http.Error(w, "Invalid saved months", 400)
+				return
+			}
+			slices.Sort(months)
+			currentMonth := wattpilot.CurrentMonth()
+			for i, m := range months {
+				if !validHistoryMonth(m, currentMonth) || (i > 0 && months[i-1] == m) {
+					http.Error(w, "Invalid saved months", 400)
+					return
+				}
+			}
+		}
+		result, err := a.calculate(ctx, input.Data, input.Settings, months, previous)
 		if err != nil {
 			http.Error(w, "Unable to calculate views; saved data is unchanged", 500)
 			return
@@ -235,7 +279,12 @@ func writeJSON(w http.ResponseWriter, value any) {
 	_, _ = w.Write(body)
 }
 
-func (a *API) calculate(ctx context.Context, data wattpilot.WattpilotData, s settings.Settings) (bundle, error) {
+func validHistoryMonth(m, end string) bool {
+	_, err := time.Parse("2006-01", m)
+	return err == nil && m >= "2024-06" && m <= end
+}
+
+func (a *API) calculate(ctx context.Context, data wattpilot.WattpilotData, s settings.Settings, months []string, previous []MonthStat) (bundle, error) {
 	result := bundle{Schema: 1, Data: data, Views: map[string]view{}, Charts: []MonthStat{}}
 	dashboard, err := parsePageTemplate(a.templateDir, "template.html")
 	if err != nil {
@@ -250,8 +299,13 @@ func (a *API) calculate(ctx context.Context, data wattpilot.WattpilotData, s set
 		month := wattpilot.Month(entry.End)
 		grouped[month] = append(grouped[month], entry)
 	}
-	month := "2024-06"
-	for count := 0; month != "" && count < 600; count++ {
+	if months == nil {
+		for m := "2024-06"; m != "" && len(months) < 600; m = wattpilot.GetNextMonth(m) {
+			months = append(months, m)
+		}
+	}
+	result.Charts = append(result.Charts, previous...)
+	for _, month := range months {
 		if ctx.Err() != nil {
 			return result, ctx.Err()
 		}
@@ -266,7 +320,6 @@ func (a *API) calculate(ctx context.Context, data wattpilot.WattpilotData, s set
 			Price: wattpilot.RoundFloat(d.TotalPrice, 2), Margin: wattpilot.RoundFloat(d.TotalMargin, 2),
 			ChargeToCompany: wattpilot.RoundFloat(d.TotalEnergy*s.OfficialPrice(month), 2),
 		})
-		month = wattpilot.GetNextMonth(month)
 	}
 	var markup bytes.Buffer
 	if err := charts.ExecuteTemplate(&markup, "charts-content", ChartsData{Months: result.Charts}); err != nil {

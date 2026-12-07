@@ -181,13 +181,18 @@ func NormalizeKey(input string) (string, error) {
 	return value, nil
 }
 
-func Fetch(ctx context.Context, key string) (WattpilotData, error) {
+func CurrentMonth() string { return time.Now().In(location).Format("2006-01") }
+
+func Fetch(ctx context.Context, key, month string) (WattpilotData, error) {
 	key, err := NormalizeKey(key)
 	if err != nil {
 		return WattpilotData{}, err
 	}
-	end := time.Now().In(location).Format("2006-01")
-	payload, err := FetchJSON(ctx, PrepUrl(WattpilotDataUrl, GetUnixTimestampStart("2024-06"), GetUnixTimestampEnd(end), key))
+	start, end := "2024-06", CurrentMonth()
+	if month != "" {
+		start, end = month, month
+	}
+	payload, err := FetchJSON(ctx, PrepUrl(WattpilotDataUrl, GetUnixTimestampStart(start), GetUnixTimestampEnd(end), key))
 	if err != nil {
 		return WattpilotData{}, err
 	}
