@@ -368,3 +368,35 @@ func searchString(s, substr string) bool {
 	}
 	return false
 }
+
+func TestNormalizeKey(t *testing.T) {
+	tests := []struct {
+		name, input, want string
+		ok                bool
+	}{
+		{"bare key", "synthetic-key_123", "synthetic-key_123", true},
+		{"trimmed", "  synthetic-key\n", "synthetic-key", true},
+		{"export link", "https://data.wattpilot.io/export?e=synthetic-key", "synthetic-key", true},
+		{"direct json link", "https://data.wattpilot.io/api/v1/direct_json?e=synthetic-key&from=1&to=2", "synthetic-key", true},
+		{"host without scheme", "data.wattpilot.io/export?e=synthetic-key", "synthetic-key", true},
+		{"query", "?e=synthetic-key", "synthetic-key", true},
+		{"parameter", "e=synthetic-key", "synthetic-key", true},
+		{"percent encoded", "synthetic%2Dkey", "synthetic-key", true},
+		{"empty", "", "", false},
+		{"other host", "https://example.com/export?e=synthetic-key", "", false},
+		{"lookalike host", "https://data.wattpilot.io.example.com/?e=synthetic-key", "", false},
+		{"other scheme", "ftp://data.wattpilot.io/?e=synthetic-key", "", false},
+		{"link without key", "https://data.wattpilot.io/export", "", false},
+		{"whitespace", "synthetic key", "", false},
+		{"too long", strings.Repeat("x", MaxKeyLength+1), "", false},
+		{"input too long", strings.Repeat("x", MaxKeyInputLength+1), "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := NormalizeKey(tt.input)
+			if (err == nil) != tt.ok || got != tt.want {
+				t.Fatalf("NormalizeKey(%q) = %q, %v; want %q, ok=%v", tt.input, got, err, tt.want, tt.ok)
+			}
+		})
+	}
+}

@@ -50,12 +50,16 @@
 
     async function request(action, body, signal) {
         if (!navigator.onLine) throw new Error("This action needs a connection to the Go host. Saved views and settings still work offline.");
+        // Same-origin cookies let API calls pass a host sign-in layer (e.g. during the Easy Auth migration).
         const response = await fetch(`/api/${action}`, {
-            method: "POST", cache: "no-store", credentials: "omit", redirect: "error",
+            method: "POST", cache: "no-store", credentials: "same-origin", redirect: "manual",
             headers: { "Content-Type": "application/json", "X-Wattpilot-Request": "1" },
             body: JSON.stringify(body),
             signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(35000)]) : AbortSignal.timeout(35000),
         });
+        if (response.type === "opaqueredirect" || response.status === 401) {
+            throw new Error("The host requires sign-in. Reload the page to sign in again, then retry. Saved data is unchanged.");
+        }
         if (!response.ok) {
             if (response.status === 429) throw new Error("The host is busy. Wait 30 seconds before trying again; saved data is unchanged.");
             throw new Error(action === "fetch" ? "Refresh failed. Check your export key and connection. Saved data is unchanged."
@@ -191,11 +195,29 @@
             if (operation === op) { operation = null; notify(); }
         }
     }
-    async function replaceKey(key, { reconnect = false } = {}) {
+    // Accepts the bare export key or a data.wattpilot.io link and keeps only its e value.
+    function normalizeKey(input) {
+        let value = String(input ?? "").trim();
+        const invalid = () => new Error("Enter the Wattpilot export key or paste a data.wattpilot.io export link.");
+        if (!value || value.length > 4096) throw invalid();
+        if (value.includes("://") || /^data\.wattpilot\.io/i.test(value)) {
+            let url;
+            try { url = new URL(value.includes("://") ? value : `https://${value}`); } catch { throw invalid(); }
+            if (!["https:", "http:"].includes(url.protocol) || url.hostname.toLowerCase() !== "data.wattpilot.io") throw invalid();
+            value = url.searchParams.get("e") ?? "";
+        } else if (value.startsWith("?") || /^e=/i.test(value)) {
+            value = new URLSearchParams(value).get("e") ?? "";
+        } else if (value.includes("%")) {
+            try { value = decodeURIComponent(value); } catch { throw invalid(); }
+        }
+        if (!value || value.length > 2048 || /\s/.test(value)) throw invalid();
+        return value;
+    }
+    async function replaceKey(input, { reconnect = false } = {}) {
         const scope = state?.scope;
         await ready;
         if (!state) throw new Error("Local storage is unavailable. Nothing was saved.");
-        if (!key || key.length > 2048 || /\s/.test(key) || key.includes("://")) throw new Error("Enter only the export key value, not a URL.");
+        const key = normalizeKey(input);
         const current = await storage.read();
         if (current.scope !== scope || current.scope !== state?.scope) throw new Error("The active key changed in another tab. Reopen Settings and try again.");
         if (reconnect && (!current.reconnectPending || current.fetchedAt)) throw new Error("Only a restored profile awaiting its first successful fetch can be reconnected. Replacing an established account clears its data.");
@@ -318,7 +340,7 @@
         fail("Browser storage is unavailable or saved data is invalid. Existing data has not been replaced.");
     });
     window.WattpilotLocal = {
-        ready, request, validateData, validateSettings, validateBundle, replaceKey, clear, saveSettings, backup, restore, exportMonth,
+        ready, request, validateData, validateSettings, validateBundle, normalizeKey, replaceKey, clear, saveSettings, backup, restore, exportMonth,
         get: () => state,
         subscribe(listener) { listeners.add(listener); if (state) listener(state); return () => listeners.delete(listener); },
         sync: calculate,
