@@ -104,6 +104,7 @@ func newMux(templateDir, staticDir string) *http.ServeMux {
 	mux.Handle("/static/app-v4/", http.StripPrefix("/static/app-v4/", http.FileServer(http.Dir(staticDir))))
 	mux.Handle("/static/app-v5/", http.StripPrefix("/static/app-v5/", http.FileServer(http.Dir(staticDir))))
 	mux.Handle("/static/app-v6/", http.StripPrefix("/static/app-v6/", http.FileServer(http.Dir(staticDir))))
+	mux.Handle("/static/app-v7/", http.StripPrefix("/static/app-v7/", http.FileServer(http.Dir(staticDir))))
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))))
 	mux.HandleFunc("/favicon.ico", handlers.FaviconHandler(staticDir))
 	mux.HandleFunc("/favicon.svg", handlers.FaviconSVGHandler(staticDir))

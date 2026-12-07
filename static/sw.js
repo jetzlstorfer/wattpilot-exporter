@@ -1,19 +1,22 @@
-const CACHE_NAME = "wattpilot-shell-v6";
+const CACHE_NAME = "wattpilot-shell-v7";
 const OFFLINE_DB = "wattpilot-offline-v1";
 const SHELL_URL = "/offline-shell";
 const SHELL_FILES = [
     SHELL_URL,
     "/static/tailwind.css",
-    "/static/app-v6/dashboard.css",
-    "/static/app-v6/app-shell.js",
+    "/static/app-v7/dashboard.css",
+    "/static/app-v7/app-shell.js",
+    "/static/app-v7/navigation.js",
     "/static/app-icons.svg",
-    "/static/app-v6/offline-storage.js",
-    "/static/app-v6/dashboard.js",
-    "/static/app-v6/dashboard-charts.js",
-    "/static/app-v6/data-freshness.js",
+    "/static/app-v7/offline-storage.js",
+    "/static/app-v7/dashboard.js",
+    "/static/app-v7/dashboard-charts.js",
+    "/static/app-v7/charts.js",
+    "/static/app-v7/settings.js",
+    "/static/app-v7/data-freshness.js",
     "/static/chart.min.js",
-    "/static/app-v6/theme.js",
-    "/static/app-v6/sync-status.js",
+    "/static/app-v7/theme.js",
+    "/static/app-v7/sync-status.js",
     "/static/sync-icons.svg",
     "/static/pwa-register.js",
     "/static/manifest.json",
@@ -84,7 +87,8 @@ self.addEventListener("fetch", (event) => {
     }
 
     const dashboardNavigation = url.pathname === "/dashboard";
-    if (event.request.mode !== "navigate" || (!dashboardNavigation && url.pathname !== "/")) return;
+    const inAppNavigation = dashboardNavigation && event.request.headers.get("X-Wattpilot-Navigation") === "1";
+    if ((!inAppNavigation && event.request.mode !== "navigate") || (!dashboardNavigation && url.pathname !== "/")) return;
     event.respondWith((async () => {
         try {
             // Old installations start at /. Never replace its live public redirect with a startup fallback.

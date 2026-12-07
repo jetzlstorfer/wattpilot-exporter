@@ -96,9 +96,9 @@ so saving settings takes effect without refreshing charging data.
   snapshots written by the job or another process. The dashboard checks
   `/offline-snapshot` every 30 seconds while visible (every second during an upstream
   refresh), updates in place, and saves the selected month without reloading the page.
-  Charts use `/data-status` on the same intervals and reload when newer data arrives.
+  Charts use `/data-status` on the same intervals and replace only their screen content when newer data arrives.
   Settings and Info use it for their cloud menus without reloading or discarding form edits.
-  UI scripts and styles use the `/static/app-v3/` namespace so an older installed
+  UI scripts and styles use the `/static/app-v7/` namespace so an older installed
   service worker cannot supply incompatible cached assets during an app upgrade.
   Returning to a tab checks immediately. These checks also trigger
   TTL-based refreshes for pages left open; they do not force a fetch before the TTL.
@@ -131,10 +131,15 @@ so saving settings takes effect without refreshing charging data.
   The installed app starts at `/dashboard`, retaining its original app identity.
   Older installations that start at `/` still have an offline fallback, but online
   home visits wait for the server's redirect rather than showing saved data during startup.
-- **Page navigation:** browsers supporting cross-document view transitions keep the
-  outgoing page visible until the next page is ready, then swap without a fade.
-  Other browsers use normal document navigation; links, history, and offline behavior
-  remain unchanged.
+- **Page navigation:** like Splitty's state-driven tabs, the app keeps one document,
+  header, bottom navigation, theme, and cloud menu alive. Same-origin app links fetch
+  the existing Go-rendered page and replace only its main content once it is ready,
+  without a document reload, blank loading screen, or cross-document transition API.
+  Page-specific requests, listeners, timers, and charts are disposed when leaving a
+  screen. Back/Forward, month links, settings saves, and saved offline months work
+  within the same shell. Failed navigation keeps the current screen and reports the
+  error. Downloads, sign-in, external links, modified clicks, and JavaScript-disabled
+  browsers retain normal navigation. Private page responses never enter CacheStorage.
 - **Sync indicators:** the cloud icons in `static/sync-icons.svg` are copied from
   Splitty's `src/SyncIcon.tsx`. A check means **Up to date**: the server has been
   checked and the snapshot is still inside the configured charging-data TTL.
