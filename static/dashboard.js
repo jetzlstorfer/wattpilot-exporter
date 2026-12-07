@@ -2,9 +2,8 @@ window.WattpilotDashboard = function (signal) {
     const app = window.WattpilotLocal;
     const content = document.getElementById("dashboard-content");
     const empty = content.innerHTML;
-    const currentMonth = () => new Date().toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" }).slice(0, 7);
     const validMonth = (month) => /^20\d{2}-(0[1-9]|1[0-2])$/.test(month);
-    let month = new URLSearchParams(location.search).get("date") || currentMonth();
+    let month = new URLSearchParams(location.search).get("date") || app.viennaMonth();
     let active, lastMarkup;
     function render(saved) {
         if (signal.aborted) return;
@@ -75,7 +74,7 @@ window.WattpilotDashboard = function (signal) {
     signal.addEventListener("abort", () => { unsubscribe(); observer.disconnect(); window.WattpilotCharts.clear(); }, { once: true });
     return (url) => {
         if (url.pathname !== "/dashboard") return false;
-        navigate(url.searchParams.get("date") || currentMonth(), false);
+        navigate(url.searchParams.get("date") || app.viennaMonth(), false);
         return true;
     };
 };

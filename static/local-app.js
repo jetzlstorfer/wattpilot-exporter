@@ -5,7 +5,11 @@
     const listeners = new Set();
     const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("wattpilot-local-v1") : null;
     const monthPattern = /^20\d{2}-(0[1-9]|1[0-2])$/;
-    const viennaMonth = (date) => date.toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" }).slice(0, 7);
+    const monthFormat = new Intl.DateTimeFormat("en", { calendar: "gregory", numberingSystem: "latn", year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" });
+    const viennaMonth = (date = new Date()) => {
+        const parts = monthFormat.formatToParts(date);
+        return `${parts.find(p => p.type === "year").value}-${parts.find(p => p.type === "month").value}`;
+    };
     const sessionMonth = ({ end }) => `${end.slice(6, 10)}-${end.slice(3, 5)}`;
 
     function notify() {
@@ -52,9 +56,10 @@
 
     async function request(action, body, signal) {
         if (!navigator.onLine) throw new Error("This action needs a connection to the Go host. Saved views and settings still work offline.");
-        // Same-origin cookies let API calls pass a host sign-in layer (e.g. during the Easy Auth migration).
+        // Cookie-authenticated hosts can require a Referer on browser POSTs. Send only our origin root.
         const response = await fetch(`/api/${action}`, {
-            method: "POST", cache: "no-store", credentials: "same-origin", redirect: "manual",
+            method: "POST", mode: "same-origin", cache: "no-store", credentials: "same-origin", redirect: "manual",
+            referrer: "/", referrerPolicy: "same-origin",
             headers: { "Content-Type": "application/json", "X-Wattpilot-Request": "1" },
             body: JSON.stringify(body),
             signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(35000)]) : AbortSignal.timeout(35000),
@@ -63,9 +68,22 @@
             throw new Error("The host requires sign-in. Reload the page to sign in again, then retry. Saved data is unchanged.");
         }
         if (!response.ok) {
+            if (response.status === 403) throw new Error("The host denied this request (HTTP 403). Saved data is unchanged.");
             if (response.status === 429) throw new Error("The host is busy. Wait 30 seconds before trying again; saved data is unchanged.");
-            throw new Error(action === "fetch" ? "Wattpilot could not refresh. Saved data is unchanged."
-                : "The host could not complete this action. Saved data and settings are unchanged.");
+            if (action === "fetch") {
+                const reasons = new Map([
+                    ["month", "The requested month does not match the host's current month."],
+                    ["provider", "The Wattpilot export service could not complete the request."],
+                    ["provider-data", "The Wattpilot export did not contain valid charging data."],
+                    ["provider-key", "Wattpilot denied access to the export. Check the key in Settings."],
+                    ["provider-timeout", "The Wattpilot export timed out."],
+                    ["provider-range", "Wattpilot returned sessions for a different month."],
+                ]);
+                const reason = reasons.get(response.headers.get("X-Wattpilot-Error")) ||
+                    `The host could not refresh charging data (HTTP ${response.status}).`;
+                throw new Error(`${reason} Saved data is unchanged.`);
+            }
+            throw new Error("The host could not complete this action. Saved data and settings are unchanged.");
         }
         if (action === "export") {
             if (!response.headers.get("Content-Type")?.includes("spreadsheetml")) throw new Error("Invalid Excel response.");
@@ -183,7 +201,7 @@
         if (operation || !state || document.hidden || !navigator.onLine) return;
         const month = viennaMonth(new Date());
         const needsCalculation = state.pendingCalculation || (!state.key && state.data && !state.bundle?.views[month]);
-        const fetchData = full || (!needsCalculation && (force || !state.data || !state.fetchedAt ||
+        const fetchData = full || (!needsCalculation && (force || !!error || !state.data || !state.fetchedAt ||
             !state.bundle?.views[month] || viennaMonth(new Date(state.fetchedAt)) !== month ||
             Date.now() - Date.parse(state.fetchedAt) >= state.settings.dataTTLMinutes * 60000));
         if (fetchData && !state.key) return;
@@ -386,6 +404,7 @@
         canSync: () => !!state?.key && !operation && !clearing && navigator.onLine,
         subscribe(listener) { listeners.add(listener); if (state) listener(state); return () => listeners.delete(listener); },
         sync: calculate,
+        viennaMonth,
         fullSync: () => calculate(true, { full: true }),
     };
     document.getElementById("sync-now").addEventListener("click", () => void calculate(true));
