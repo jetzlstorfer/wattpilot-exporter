@@ -4,7 +4,8 @@
   "scripts": {
     "test": "node --test tests/*.test.cjs",
     "test:browser": "node tests/browser-check.cjs",
-    "test:static-browser": "node tests/static-browser-check.cjs"
+    "test:static-browser": "node tests/static-browser-check.cjs",
+    "test:public-host-browser": "node tests/public-host-browser-check.cjs"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.8",

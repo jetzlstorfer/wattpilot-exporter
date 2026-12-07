@@ -163,3 +163,18 @@ jobs:
           output_location: ""
           skip_app_build: true
           skip_api_build: true
+
+  verify-public-host:
+    needs: [deploy, deploy-static]
+    if: >-
+      always() && needs.deploy.result == 'success' &&
+      (needs.deploy-static.result == 'success' || needs.deploy-static.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Verify public pages, offline worker and synthetic API calculation
+        env:
+          PUBLIC_URL: ${{ vars.WATTPILOT_PUBLIC_URL || 'https://wattpilot.jetzlstorfer.org' }}
+        run: node scripts/check-public-host.cjs "$PUBLIC_URL"
