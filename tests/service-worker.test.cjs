@@ -77,6 +77,21 @@ test('a responsive dashboard stays on the network and cancels the startup timer'
     assert.equal(sw.timers.size, 0);
 });
 
+test('the installed launch serves the identity-free shell without starting or waiting for a network request', async () => {
+    const sw = await worker(async () => new Response('network response'));
+    const { start_url } = JSON.parse(readFileSync(path.join(__dirname, '..', 'static', 'manifest.json'), 'utf8'));
+    const launch = await sw.request(start_url, { mode: 'navigate' });
+    assert.equal(await launch.text(), 'shell:/offline-shell');
+    assert.equal(launch.headers.get('X-Wattpilot-App-Shell'), '1');
+    assert.equal(sw.requests.length, 0);
+    assert.equal(sw.timers.size, 0);
+
+    sw.saved.delete('/offline-shell');
+    const uncached = await sw.request(start_url, { mode: 'navigate' });
+    assert.equal(await uncached.text(), 'network response');
+    assert.equal(sw.requests[0].url, origin + start_url);
+});
+
 test('a slow dashboard falls back after 1.5 seconds without waiting for the server', async () => {
     let finishFetch;
     const sw = await worker(() => new Promise((resolve) => { finishFetch = resolve; }));
@@ -156,6 +171,7 @@ test('private data endpoints, other pages, writes, and external origins are neve
         ['/data-status', {}],
         ['/info', { mode: 'navigate' }],
         ['/settings', { mode: 'navigate' }],
+        ['/dashboard?online=1', { mode: 'navigate' }],
         ['/download', { mode: 'navigate' }],
         ['/', { method: 'POST', mode: 'navigate' }],
         ['/static/app-v7/dashboard.js', { requestOrigin: 'https://other.example' }],

@@ -128,9 +128,14 @@ so saving settings takes effect without refreshing charging data.
   a connection; the dashboard's own charts remain available offline. The offline copy is cleared when signing out via
   Easy Auth or with **Clear offline copy**; use that on shared devices. Clearing pauses
   dashboard saving on that page until **Sync now** is selected or the dashboard is opened again.
-  The installed app starts at `/dashboard`, retaining its original app identity.
-  Older installations that start at `/` still have an offline fallback, but online
-  home visits wait for the server's redirect rather than showing saved data during startup.
+  The installed app starts at the cached `/offline-shell`, retaining its original app
+  identity (`/`). Opening it does not wait for a dashboard request or a fallback
+  timer. A saved month stays visible while the server checks the default month;
+  choosing a different month cancels that check. First use still needs a connection
+  to download data. If the startup sync requires sign-in, the browser opens the
+  protected dashboard without an offline fallback. Until a device picks up
+  the new launch URL, `/dashboard` still uses its network-first fallback; older `/`
+  launches still wait for the live home redirect when online.
 - **Page navigation:** like Splitty's state-driven tabs, the app keeps one document,
   header, bottom navigation, theme, and cloud menu alive. Same-origin app links fetch
   the existing Go-rendered page and replace only its main content once it is ready,
