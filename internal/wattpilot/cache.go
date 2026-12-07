@@ -18,7 +18,6 @@ import (
 const cacheTimeout = 30 * time.Second
 
 type indexedData struct {
-	json   []byte
 	data   WattpilotData
 	months map[string][]WattpilotEntry
 }
@@ -97,7 +96,7 @@ func indexData(raw []byte) (indexedData, error) {
 		month := end.Format("2006-01")
 		months[month] = append(months[month], entry)
 	}
-	return indexedData{json: raw, data: parsed, months: months}, nil
+	return indexedData{data: parsed, months: months}, nil
 }
 
 func (c *dataCache) backup(month string) *snapshot.Cache[indexedData] {

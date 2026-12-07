@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -68,7 +67,7 @@ func Defaults() Settings {
 		CarModel: "Volvo EX40",
 		OfficialPrices: map[string]float64{
 			"2024": 0.33182,
-			"2025": 0.35889,
+			"2025": 0.35889, // https://www.bmf.gv.at/themen/steuern/arbeitnehmerinnenveranlagung/pendlerfoerderung-das-pendlerpauschale/sachbezug-kraftfahrzeug.html
 			"2026": 0.32806,
 			"2027": 0.32700, // https://findok.bmf.gv.at/findok/volltext?dokumentId=a7569128-308f-4383-bba7-06eaaef412f5
 		},
@@ -295,11 +294,6 @@ func GetDataTTLMinutes() int {
 	return s.DataTTLMinutes
 }
 
-// GetForecastAddress returns the configured home address.
-func GetForecastAddress() string {
-	return Get().HomeAddress
-}
-
 // GetForecastCoordinates returns the configured home latitude and longitude.
 func GetForecastCoordinates() (float64, float64) {
 	s := Get()
@@ -327,15 +321,6 @@ func GetForecastTTLMinutes() int {
 		return Defaults().ForecastTTLMinutes
 	}
 	return s.ForecastTTLMinutes
-}
-
-// ToJSON returns the settings as a formatted JSON reader (for blob upload).
-func (s Settings) ToJSON() (*bytes.Reader, error) {
-	data, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	return bytes.NewReader(data), nil
 }
 
 // GeocodeAddress resolves a free-form street address into latitude and longitude.
