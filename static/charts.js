@@ -1,5 +1,28 @@
 window.WattpilotChartPage = function (signal) {
-    const data = JSON.parse(document.getElementById("charts-data").textContent) || [];
+    let child;
+    let last = null;
+    const unsubscribe = window.WattpilotLocal.subscribe((saved) => {
+        const markup = saved?.bundle?.chartsMarkup;
+        if (markup === last) return;
+        last = markup;
+        child?.abort();
+        const content = document.getElementById("charts-content");
+        if (!markup) {
+            content.replaceChildren();
+            const message = document.createElement("p");
+            message.className = "card rounded-2xl p-6";
+            message.textContent = "No saved charts yet. Set up a key, or restore a backup and connect to calculate views.";
+            content.append(message);
+            return;
+        }
+        content.innerHTML = markup;
+        child = new AbortController();
+        renderChartPage(child.signal, saved.bundle.charts);
+    });
+    signal.addEventListener("abort", () => { unsubscribe(); child?.abort(); }, { once: true });
+};
+
+function renderChartPage(signal, data) {
     const charts = [];
 
     function render() {

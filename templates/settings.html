@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v7/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v9/dashboard.css">
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
@@ -29,24 +29,28 @@
             <p class="text-gray-400 mt-2">Configure pricing rates and vehicle information</p>
         </div>
 
-        {{ if .Success }}
-        <div role="status" class="mb-8 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 px-6 py-4 flex items-center gap-4">
-            <span class="text-2xl">✅</span>
-            <span class="text-emerald-300 font-semibold">Settings saved successfully</span>
-        </div>
-        {{ end }}
-
-        {{ if .Error }}
-        <div class="mb-8 rounded-2xl bg-red-950/60 border border-red-500/30 px-6 py-4 flex items-center gap-4">
-            <span class="text-2xl">⚠️</span>
-            <div>
-                <span class="text-red-300 font-semibold block">Error</span>
-                <span class="text-red-400 text-sm">{{ .Error }}</span>
+        <section class="card rounded-2xl p-6 mb-6" aria-labelledby="local-heading">
+            <h2 id="local-heading" class="text-lg font-bold text-white mb-1">This browser only</h2>
+            <p class="text-sm text-gray-400 mb-4">Your export key, settings and charging history are stored in IndexedDB. This is not encryption or a secret vault: scripts on this origin and anyone using this browser profile can access them. Only use a trusted device.</p>
+            <form id="key-form">
+                <label for="wattpilot-key" class="block text-sm font-medium text-gray-400 mb-2">Wattpilot export key (the e value, not the URL)</label>
+                <input id="wattpilot-key" type="password" maxlength="2048" required autocomplete="off" spellcheck="false" class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white">
+                <p id="key-status" class="text-sm text-gray-400 mt-2">No key saved.</p>
+                <button id="key-save" type="submit" class="sync-button mt-4">Save / replace key</button>
+            </form>
+            <p class="text-sm text-gray-400 mt-4">Replacing an established account's key clears its history, views and settings in all open tabs. Back up first. The key passes through the Go host to Wattpilot during refresh; the host does not retain it.</p>
+            <div class="settings-actions mt-4">
+                <button id="backup-data" type="button" class="secondary-button">Download local backup</button>
+                <label class="secondary-button" for="restore-data">Restore backup
+                    <input id="restore-data" type="file" accept=".json,application/json" class="sr-only">
+                </label>
+                <button id="clear-local" type="button" class="secondary-button">Clear key and local data</button>
             </div>
-        </div>
-        {{ end }}
-
-        <form method="POST" action="/settings" class="settings-form">
+            <p class="text-sm text-gray-400 mt-4">Backups contain personal data and settings, but never your key. Keep them private. Restore replaces local data without a key. Reconnect the restored profile with its own Wattpilot key to keep its history and settings, even if refresh fails. For a different account, clear local data first. Rebuilding views and Excel export require a connection.</p>
+            <p id="local-action-status" role="status" class="text-sm text-gray-400 mt-4"></p>
+        </section>
+        <p id="settings-status" role="status" class="device-notice" hidden></p>
+        <form class="settings-form">
 
             <!-- Car Model -->
             <div class="card rounded-2xl p-6 mb-6">
@@ -133,14 +137,14 @@
             <!-- Forecast Settings -->
             <div class="card rounded-2xl p-6 mb-6">
                 <h2 class="text-lg font-bold text-white mb-1">Weather and PV Forecast</h2>
-                <p class="text-sm text-gray-500 mb-6">Use either a street address or direct coordinates. If an address is provided, the app geocodes it and uses the resolved coordinates for forecasts.</p>
+                <p class="text-sm text-gray-500 mb-6">Use coordinates, or explicitly resolve an address online. Address lookup sends it to the Go host and geocoding providers. Saving settings itself works offline.</p>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl">
                     <div class="md:col-span-2">
                         <label for="homeAddress" class="block text-sm font-medium text-gray-400 mb-2">Street address</label>
                         <input type="text" id="homeAddress" name="homeAddress" value="{{ .HomeAddress }}"
                             class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                             placeholder="Herrengasse 1, Graz, Austria">
-                        <p class="text-xs text-gray-600 mt-2">Optional alternative to latitude and longitude. Saving will resolve the address to coordinates automatically.</p>
+                        <button id="geocode-address" type="button" class="secondary-button mt-2">Resolve address online</button>
                     </div>
                     <div>
                         <label for="homeLatitude" class="block text-sm font-medium text-gray-400 mb-2">Latitude</label>
@@ -178,7 +182,7 @@
             <!-- Submit -->
             <div class="settings-submit flex justify-end mt-4">
                 <button type="submit" class="sync-button">
-                    💾 Save Settings
+                    💾 Save on this device
                 </button>
             </div>
         </form>

@@ -1,0 +1,314 @@
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
+const { test } = require("node:test");
+const { runInNewContext } = require("node:vm");
+const { IDBFactory } = require("fake-indexeddb");
+const { webcrypto } = require("node:crypto");
+
+const source = (name) => readFileSync(path.join(__dirname, "..", "static", name), "utf8");
+const defaults = {
+    carModel: "Synthetic EV", officialPrices: { "2024": .33182 }, purchasePrices: { "2024": .2824 },
+    networkFeeMonthly: 4.2, liveChargingWindowMinutes: 5, dataTTLMinutes: 30,
+    homeAddress: "", homeLatitude: 0, homeLongitude: 0, pvPeakKw: 0, pvPerformanceFactor: .82, forecastTTLMinutes: 120,
+};
+const data = { columns: [{ key: "energy" }], data: [{
+    session_identifier: "", id_chip: "", id_chip_name: "", seconds_total: "", seconds_charged: "",
+    start: "01.06.2024 10:00:00", end: "01.06.2024 11:00:00", energy: 10, eco: 0,
+}] };
+function bundle(energy = 10) {
+    const view = { date: "2024-06", markup: `<p>${energy}</p>`, sessions: [], totalEnergy: energy, totalPrice: 3, totalMargin: 1, chargingSessions: 1 };
+    const month = new Date().toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" }).slice(0, 7);
+    const views = { "2024-06": view, [month]: { ...view, date: month } };
+    return { schema: 1, data: { ...data, data: [{ ...data.data[0], energy }] },
+        views, charts: Object.keys(views).map(() => ({})), chartsMarkup: "<p>Chart</p>", fetchedAt: new Date().toISOString() };
+}
+const json = (body) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+const flush = () => new Promise(setImmediate);
+async function eventually(fn) {
+    for (let i = 0; i < 100; i++) { if (fn()) return; await flush(); }
+    assert.fail("condition did not become true");
+}
+
+async function app({ idb = new IDBFactory(), seed = false, mutateSeed, responses = [], online = true } = {}) {
+    const calls = [], updates = [], notices = [], frames = [], downloads = [];
+    const elements = new Map();
+    const window = {
+        addEventListener() {},
+        WattpilotShell: { updateSync: (s) => updates.push(s), notice: (s) => notices.push(s) },
+    };
+    const context = {
+        window, navigator: { onLine: online }, crypto: webcrypto, indexedDB: idb,
+        document: {
+            hidden: false, addEventListener() {},
+            getElementById(id) {
+                if (!elements.has(id)) elements.set(id, { textContent: JSON.stringify(defaults), addEventListener() {} });
+                return elements.get(id);
+            },
+            createElement: () => ({ click() {} }),
+        },
+        confirm: () => true, setInterval() {}, setTimeout, clearTimeout, AbortController, AbortSignal,
+        requestAnimationFrame: (fn) => frames.push(fn), Blob, structuredClone,
+        URL: { createObjectURL(blob) { downloads.push(blob); return "blob:test"; }, revokeObjectURL() {} },
+        fetch: async (url, options) => {
+            calls.push({ url, options });
+            assert.ok(responses.length, "unexpected fetch");
+            const response = await responses.shift();
+            if (response instanceof Error) throw response;
+            return response;
+        },
+    };
+    runInNewContext(source("offline-storage.js"), context);
+    window.WattpilotOfflineStorage = context.WattpilotOfflineStorage;
+    const storage = window.WattpilotOfflineStorage;
+    if (seed) {
+        const initial = await storage.ensure(defaults);
+        await storage.change(initial, (s) => ({ ...s, key: "synthetic-only", data, bundle: bundle(), fetchedAt: new Date().toISOString() }));
+    }
+    if (mutateSeed) await storage.change(await storage.read(), mutateSeed);
+    runInNewContext(source("local-app.js"), context);
+    await window.WattpilotLocal.ready;
+    await flush();
+    return { api: window.WattpilotLocal, storage, calls, updates, notices, frames, context, downloads };
+}
+
+test("saved structured data and views are available before any network request", async () => {
+    const a = await app({ seed: true });
+    assert.equal(a.api.get().data.data[0].energy, 10);
+    assert.equal(a.calls.length, 0);
+    a.frames[0]();
+    await flush();
+    assert.equal(a.calls.length, 0, "fresh history does not refetch on startup");
+});
+
+test("invalid saved metadata or history is not rendered, overwritten or refreshed", async () => {
+    for (const mutateSeed of [
+        (s) => ({ ...s, fetchedAt: "not a date" }),
+        (s) => ({ ...s, fetchedAt: "+275760-09-13T00:00:00.000Z" }),
+        (s) => ({ ...s, data: { columns: [], data: [] } }),
+        (s) => ({ ...s, settings: { ...s.settings, dataTTLMinutes: -1 } }),
+        (s) => ({ ...s, forecast: { markup: 42 } }),
+    ]) {
+        const a = await app({ seed: true, mutateSeed });
+        const before = await a.storage.read();
+        assert.equal(a.api.get(), null);
+        assert.equal(a.updates.at(-1).verified, false);
+        assert.equal(a.updates.at(-1).refreshState, "failed");
+        a.frames[0]();
+        await flush();
+        assert.equal(a.calls.length, 0);
+        assert.deepEqual(await a.storage.read(), before);
+        await a.api.clear();
+        assert.equal(a.api.get().data, null, "an explicit clear can recover a damaged record");
+        assert.notEqual(a.api.get().scope, before.scope);
+    }
+});
+
+test("blocked storage is reported without network requests or a false saved state", async () => {
+    const a = await app({ idb: { open() { throw new Error("Storage denied"); } } });
+    assert.equal(a.api.get(), null);
+    assert.equal(a.updates.at(-1).checking, false);
+    assert.equal(a.updates.at(-1).verified, false);
+    assert.equal(a.calls.length, 0);
+    await assert.rejects(a.api.replaceKey("synthetic"), /storage is unavailable/);
+});
+
+test("refresh uses a POST body and only marks a validated committed result fresh", async () => {
+    const a = await app({ seed: true, responses: [json(bundle(25))] });
+    await a.api.sync(true);
+    assert.equal(a.calls[0].url, "/api/fetch");
+    assert.equal(a.calls[0].options.method, "POST");
+    assert.equal(JSON.parse(a.calls[0].options.body).key, "synthetic-only");
+    assert.equal((await a.storage.read()).data.data[0].energy, 25);
+    assert.equal(a.updates.at(-1).verified, true);
+});
+
+test("failed, malformed and persistence-failed refreshes preserve the last valid history", async () => {
+    for (const response of [new TypeError("offline"), new Response("bad", { status: 502 }), json({ schema: 1 }), json(bundle(99))]) {
+        const a = await app({ seed: true, responses: [response] });
+        const before = a.api.get();
+        if (response instanceof Response && response.status === 200) {
+            const body = await response.clone().json();
+            if (body.data) {
+                const change = a.storage.change;
+                let count = 0;
+                a.storage.change = (...args) => ++count === 2 ? Promise.reject(new Error("quota exceeded")) : change(...args);
+            }
+        }
+        await a.api.sync(true);
+        const after = await a.storage.read();
+        assert.deepEqual(after.data, before.data);
+        assert.equal(after.fetchedAt, before.fetchedAt);
+        assert.equal(a.updates.at(-1).refreshState, "failed");
+    }
+});
+
+test("clear rotates the durable scope and late refresh cannot resurrect a key or old data", async () => {
+    let finish;
+    const a = await app({ seed: true, responses: [new Promise((resolve) => { finish = resolve; })] });
+    const old = a.api.get().scope;
+    const pending = a.api.sync(true);
+    await eventually(() => a.calls.length === 1);
+    await a.api.clear();
+    finish(json(bundle(99)));
+    await pending;
+    const current = await a.storage.read();
+    assert.notEqual(current.scope, old);
+    assert.equal(current.key, "");
+    assert.equal(current.data, null);
+});
+
+test("another tab's replacement wins even when an old tab misses its broadcast", async () => {
+    let finish;
+    const idb = new IDBFactory();
+    const a = await app({ idb, seed: true, responses: [new Promise((resolve) => { finish = resolve; })] });
+    const b = await app({ idb, online: false });
+    const pending = a.api.sync(true);
+    await eventually(() => a.calls.length === 1);
+    await b.api.replaceKey("second-synthetic-key");
+    finish(json(bundle(999)));
+    await pending;
+    const current = await a.storage.read();
+    assert.equal(current.key, "second-synthetic-key");
+    assert.equal(current.data, null);
+});
+
+test("offline settings persist without refetch and retain previous views as pending calculation", async () => {
+    const a = await app({ seed: true, online: false });
+    const before = a.api.get();
+    const settings = { ...before.settings, carModel: "Offline draft", networkFeeMonthly: 0 };
+    const saved = await a.api.saveSettings(settings, before.scope, before.settingsRevision);
+    assert.equal(saved.settings.carModel, "Offline draft");
+    assert.equal(saved.pendingCalculation, true);
+    assert.equal(saved.bundle.views["2024-06"].totalEnergy, 10);
+    assert.equal(a.calls.length, 0);
+    await assert.rejects(a.api.saveSettings(settings, before.scope, before.settingsRevision), /another tab/);
+});
+
+test("recalculation sends saved data without the key and never advances upstream freshness", async () => {
+    const a = await app({ seed: true, online: false, responses: [json(bundle(10))] });
+    const before = a.api.get();
+    await a.api.saveSettings({ ...before.settings, carModel: "Other" }, before.scope, before.settingsRevision);
+    a.context.navigator.onLine = true;
+    await a.api.sync();
+    assert.equal(a.calls[0].url, "/api/calculate");
+    assert.equal(JSON.parse(a.calls[0].options.body).key, undefined);
+    assert.equal(a.api.get().fetchedAt, before.fetchedAt);
+});
+
+test("a new calendar month recalculates saved history even without a key", async () => {
+    const a = await app({ seed: true, responses: [json(bundle())], mutateSeed: (s) => ({
+        ...s, key: "", bundle: { ...s.bundle, views: { "2024-06": s.bundle.views["2024-06"] }, charts: [{}] },
+    }) });
+    const before = a.api.get();
+    await a.api.sync();
+    assert.equal(a.calls[0].url, "/api/calculate");
+    assert.equal(JSON.parse(a.calls[0].options.body).key, undefined);
+    assert.equal(a.api.get().fetchedAt, before.fetchedAt);
+    assert.ok(Object.keys(a.api.get().bundle.views).length > 1);
+});
+
+test("backup excludes key and HTML; restore cannot inject markup or claim verified freshness", async () => {
+    const a = await app({ seed: true, online: false });
+    await a.api.backup();
+    const backup = JSON.parse(await a.downloads[0].text());
+    assert.deepEqual(Object.keys(backup), ["format", "version", "settings", "data"]);
+    assert.equal(JSON.stringify(backup).includes("synthetic-only"), false);
+    await assert.rejects(a.api.restore(new Blob([JSON.stringify({ ...backup, markup: "<script>bad</script>" })])), /Unsupported backup/);
+    await a.api.restore(new Blob([JSON.stringify(backup)]));
+    const restored = await a.storage.read();
+    assert.equal(restored.key, "");
+    assert.equal(restored.bundle, null);
+    assert.equal(restored.fetchedAt, "");
+    assert.equal(restored.pendingCalculation, true);
+});
+
+test("explicit restore reconnect keeps the profile during successful and failed refreshes", async () => {
+    for (const succeeds of [true, false]) {
+        let finish;
+        const responses = [json(bundle()), new Promise((resolve) => { finish = resolve; })];
+        const a = await app({ online: false, responses });
+        const restoredSettings = { ...defaults, carModel: "Restored EV", networkFeeMonthly: 9 };
+        await a.api.restore(new Blob([JSON.stringify({ format: "wattpilot-backup", version: 1, settings: restoredSettings, data })]));
+        a.context.navigator.onLine = true;
+        await a.api.sync(); // Rebuild trusted views without a key.
+        const restored = a.api.get();
+        await a.api.replaceKey("synthetic-reconnected", { reconnect: true });
+        await eventually(() => a.calls.length === 2);
+        assert.deepEqual(a.api.get().data, restored.data);
+        assert.deepEqual(a.api.get().bundle, restored.bundle);
+        assert.deepEqual(a.api.get().settings, restored.settings);
+        assert.notEqual(a.api.get().scope, restored.scope);
+        assert.equal(a.api.get().reconnectPending, true);
+        assert.equal(a.api.get().fetchedAt, "");
+        assert.equal(JSON.parse(a.calls[1].options.body).settings.carModel, "Restored EV");
+        finish(succeeds ? json(bundle(99)) : new Response("outage", { status: 502 }));
+        await eventually(() => !a.updates.at(-1).busy);
+        const current = await a.storage.read();
+        assert.deepEqual(current.settings, restored.settings);
+        assert.equal(current.key, "synthetic-reconnected");
+        assert.equal(current.data.data[0].energy, succeeds ? 99 : 10);
+        assert.equal(!!current.fetchedAt, succeeds);
+        assert.equal(current.reconnectPending, !succeeds);
+        assert.equal(a.updates.at(-1).refreshState, succeeds ? "idle" : "failed");
+        if (!succeeds) {
+            assert.deepEqual(current.bundle, restored.bundle);
+            responses.push(json(bundle(99)));
+            await a.api.replaceKey("synthetic-corrected-key", { reconnect: true });
+            await eventually(() => !!a.api.get().fetchedAt);
+            assert.deepEqual(a.api.get().settings, restored.settings);
+            assert.equal(a.api.get().data.data[0].energy, 99);
+            assert.equal(a.api.get().reconnectPending, false);
+        }
+        await assert.rejects(a.api.replaceKey("synthetic-other", { reconnect: true }), /Only a restored profile/);
+        a.context.navigator.onLine = false;
+        await a.api.replaceKey("synthetic-other");
+        const replacement = await a.storage.read();
+        assert.notEqual(replacement.scope, current.scope);
+        assert.equal(replacement.data, null);
+        assert.equal(replacement.bundle, null);
+        assert.equal(replacement.fetchedAt, "");
+        assert.equal(replacement.settings.carModel, defaults.carModel);
+    }
+});
+
+test("a restored profile's reconnect eligibility persists but cannot override another tab's replacement", async () => {
+    const idb = new IDBFactory();
+    const a = await app({ idb, online: false });
+    await a.api.restore(new Blob([JSON.stringify({ format: "wattpilot-backup", version: 1, settings: defaults, data })]));
+    const b = await app({ idb, online: false });
+    assert.equal(b.api.get().reconnectPending, true);
+    await b.api.replaceKey("synthetic-different-account");
+    await assert.rejects(a.api.replaceKey("synthetic-restored", { reconnect: true }), /active key changed/);
+    const current = await a.storage.read();
+    assert.equal(current.key, "synthetic-different-account");
+    assert.equal(current.data, null);
+});
+
+test("a late restored-profile fetch cannot resurrect an account replaced in another tab", async () => {
+    let finish;
+    const idb = new IDBFactory();
+    const a = await app({ idb, online: false, responses: [new Promise((resolve) => { finish = resolve; })] });
+    await a.api.restore(new Blob([JSON.stringify({ format: "wattpilot-backup", version: 1, settings: defaults, data })]));
+    a.context.navigator.onLine = true;
+    await a.api.replaceKey("synthetic-restored", { reconnect: true });
+    await eventually(() => a.calls.length === 1);
+    const b = await app({ idb, online: false });
+    await b.api.replaceKey("synthetic-different-account");
+    finish(json(bundle(99)));
+    await eventually(() => !a.updates.at(-1).busy);
+    const current = await a.storage.read();
+    assert.equal(current.key, "synthetic-different-account");
+    assert.equal(current.data, null);
+    assert.equal(current.reconnectPending, false);
+});
+
+test("IndexedDB compare-and-write rejects stale revisions and does not touch the legacy database", async () => {
+    const idb = new IDBFactory();
+    const a = await app({ idb });
+    const old = await a.storage.read();
+    await a.storage.change(old, (s) => ({ ...s, key: "new" }));
+    await assert.rejects(a.storage.change(old, (s) => ({ ...s, key: "old" })), /Local data changed/);
+    assert.equal((await a.storage.read()).key, "new");
+    assert.deepEqual((await idb.databases()).map((d) => d.name), ["wattpilot-local-v1"]);
+});

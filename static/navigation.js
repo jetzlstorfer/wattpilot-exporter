@@ -15,18 +15,18 @@
     let pageController;
     let restoreMonth;
     let pending;
+    let settingsDraft;
     history.replaceState({ ...history.state, wattpilotEntry: displayedEntry }, "", location.href);
 
-    function mount(savedSnapshots) {
+    function mount() {
         pageController = new AbortController();
         const signal = pageController.signal;
         restoreMonth = undefined;
         if (main.dataset.page === "dashboard") {
-            restoreMonth = window.WattpilotDashboard(signal, savedSnapshots);
+            restoreMonth = window.WattpilotDashboard(signal);
         } else {
             if (main.dataset.page === "charts") window.WattpilotChartPage(signal);
             if (main.dataset.page === "settings") window.WattpilotSettings(signal);
-            window.WattpilotFreshness(signal);
         }
     }
 
@@ -104,18 +104,14 @@
                 signal: AbortSignal.any([request.signal, AbortSignal.timeout(40_000)]),
             });
             if (request.signal.aborted) return false;
-            // Let Easy Auth handle sign-in in the browser, never inside the app's main region.
-            if (response.redirected || response.status === 401 || response.status === 403) {
-                location.assign(url.href);
-                return false;
-            }
+            if (response.redirected) throw new Error("Unexpected redirect. The app host must allow public shells.");
             if (!response.ok) throw new Error(`The server returned HTTP ${response.status}.`);
             if (!response.headers.get("Content-Type")?.includes("text/html")) {
                 throw new Error("The server did not return an app page.");
             }
             const next = new DOMParser().parseFromString(await response.text(), "text/html");
             if (request.signal.aborted) return false;
-            const nextMain = next.querySelector("main[data-page]");
+            let nextMain = next.querySelector("main[data-page]");
             if (!nextMain || nextMain.dataset.page !== routes.get(url.pathname)) {
                 throw new Error("The server returned an unexpected page.");
             }
@@ -124,17 +120,17 @@
                 location.assign(url.href);
                 return false;
             }
-            let savedSnapshots;
             for (const data of nextMain.querySelectorAll('script[type="application/json"]')) {
-                const payload = JSON.parse(data.textContent);
-                if (data.id === "dashboard-data" && payload.offlineShell) {
-                    savedSnapshots = await window.WattpilotOfflineStorage.read();
-                }
+                JSON.parse(data.textContent);
             }
             if (request.signal.aborted) return false;
 
             // Like splittY's tab switch: keep the shell mounted and commit a ready screen in one task.
             pageController.abort();
+            if (main.dataset.page === "settings") settingsDraft = main;
+            if (nextMain.dataset.page === "settings" && settingsDraft?.dataset.scope === window.WattpilotLocal.get()?.scope) {
+                nextMain = settingsDraft;
+            }
             if (mode !== "pop") setURL(url.href, mode === "replace");
             displayedURL = new URL(location.href);
             displayedEntry = history.state?.wattpilotEntry;
@@ -146,7 +142,7 @@
                 else link.removeAttribute("aria-current");
             }
             window.WattpilotShell.closeMenu();
-            mount(savedSnapshots);
+            mount();
             position(url, scroll, focus);
             return true;
         } catch (error) {
@@ -182,17 +178,6 @@
         if (main.dataset.page === "dashboard" && link.hasAttribute("data-month")) return;
         event.preventDefault();
         void navigate(url.href);
-    });
-
-    document.addEventListener("submit", (event) => {
-        const form = event.target;
-        if (event.defaultPrevented || !form.matches("form.settings-form")) return;
-        event.preventDefault();
-        const button = event.submitter;
-        const body = new URLSearchParams(new FormData(form, button));
-        if (button) button.disabled = true;
-        void navigate(form.action, { mode: "replace", body, preserveScroll: true, focus: false })
-            .finally(() => { if (button) button.disabled = false; });
     });
 
     history.scrollRestoration = "manual";

@@ -92,6 +92,7 @@ function browser(responses = [], initialURL = '/dashboard?date=2026-12') {
         WattpilotChartPage: (signal) => mount('charts', signal),
         WattpilotSettings: (signal) => mount('settings', signal),
         WattpilotFreshness: (signal) => mount('freshness', signal),
+        WattpilotLocal: { get: () => ({ scope: 'test-scope' }) },
     };
     runInNewContext(script, {
         document, window, location, history, URL, URLSearchParams, AbortController, AbortSignal,
@@ -175,7 +176,7 @@ test('a slow screen switch keeps the outgoing screen and mounted shell until the
     assert.equal(page.window.WattpilotShell, shell);
     assert.equal(page.navigation, page.document.getElementById('app-navigation'));
     assert.deepEqual(page.unmounts, ['dashboard']);
-    assert.deepEqual(page.mounts, ['dashboard', 'charts', 'freshness']);
+    assert.deepEqual(page.mounts, ['dashboard', 'charts']);
     assert.equal(page.document.title, 'charts title');
     assert.equal(page.document.activeElement, page.main.heading);
     assert.equal(page.links[1].attributes.get('aria-current'), 'page');
@@ -195,7 +196,7 @@ test('rapid navigation cancels stale responses, including a return to the curren
     await first;
     assert.equal(page.main.dataset.page, 'settings');
     assert.equal(page.location.pathname, '/settings');
-    assert.deepEqual(page.mounts, ['dashboard', 'settings', 'freshness']);
+    assert.deepEqual(page.mounts, ['dashboard', 'settings']);
 
     let release;
     const back = browser([new Promise((resolve) => { release = resolve; })]);
@@ -227,7 +228,7 @@ test('failed or malformed navigation leaves the current screen, URL and lifecycl
     }
 });
 
-test('sign-in responses and incompatible shells use real navigation instead of injecting another document', async () => {
+test('unexpected redirects preserve the screen and incompatible shells use real navigation', async () => {
     const redirected = response('charts');
     Object.defineProperty(redirected, 'redirected', { value: true });
     for (const [incoming, target] of [
@@ -238,7 +239,7 @@ test('sign-in responses and incompatible shells use real navigation instead of i
         const before = page.main;
         await page.navigate(target);
         assert.equal(page.main, before);
-        assert.deepEqual(page.assignments, [origin + target]);
+        assert.deepEqual(page.assignments, incoming.status === 401 || incoming.status === 403 || incoming.redirected ? [] : [origin + target]);
         assert.deepEqual(page.unmounts, []);
     }
 });
@@ -265,15 +266,11 @@ test('history restores screens and scroll without full navigation or interceptin
     assert.equal(dashboard.requests.length, 0, 'dashboard controller owns month restoration');
 });
 
-test('offline navigation waits for saved data before replacing the outgoing screen', async () => {
+test('offline shell navigation uses already loaded local state without a second storage read', async () => {
     const page = browser([response('dashboard', { offline: true })], '/settings');
-    let finish;
-    page.window.WattpilotOfflineStorage = { read: () => new Promise((resolve) => { finish = resolve; }) };
-    const before = page.main;
+    page.window.WattpilotOfflineStorage = { read: () => assert.fail('state is owned by local-app') };
     const pending = page.navigate('/dashboard');
     await flush();
-    assert.equal(page.main, before, 'do not flash an empty offline shell while IndexedDB is opening');
-    finish([]);
     assert.equal(await pending, true);
     assert.equal(page.main.dataset.page, 'dashboard');
 });
@@ -305,19 +302,8 @@ test('downloads, auth, external links, modified clicks, and dashboard month cont
     assert.equal(page.requests.length, 0);
 });
 
-test('settings save posts encoded form data in place, preserving the form if saving fails', async () => {
-    for (const succeeds of [true, false]) {
-        const page = browser([succeeds ? response('settings') : new TypeError('offline')], '/settings');
-        const before = page.main;
-        const button = page.submit([['carModel', 'EV & test'], ['networkFee', '4.20']]);
-        assert.equal(button.disabled, true);
-        await flush();
-        assert.equal(button.disabled, false);
-        assert.equal(page.requests[0].options.method, 'POST');
-        assert.equal(page.requests[0].options.body.toString(), 'carModel=EV+%26+test&networkFee=4.20');
-        assert.equal(page.entries.length, 1);
-        assert.equal(page.main === before, !succeeds);
-        assert.equal(page.notice.hidden, succeeds);
-        assert.deepEqual(page.assignments, []);
-    }
+test('navigation does not submit personal settings to a shared server form endpoint', () => {
+    const page = browser([], '/settings');
+    page.submit([['carModel', 'EV & test']]);
+    assert.equal(page.requests.length, 0);
 });

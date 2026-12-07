@@ -180,7 +180,9 @@ html:not(.dark) .hover\:text-white:hover { color: #0f172a !important; }
 html:not(.dark) .bg-emerald-950\/60 { background-color: rgba(209,250,229,0.7) !important; }
 html:not(.dark) .border-white\/5, html:not(.dark) .border-white\/10 { border-color: rgba(15,23,42,0.08) !important; }
 html:not(.dark) .divide-white\/5 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(15,23,42,0.08) !important; }
-.settings-form :is(input, select, textarea) { min-height: 44px; font-size: 1rem; background: var(--sync-surface); border: 1px solid var(--sync-border); color: inherit; }
+.settings-form :is(input, select, textarea), #key-form input { min-height: 44px; font-size: 1rem; background: var(--sync-surface); border: 1px solid var(--sync-border); color: inherit; }
+.excel-button:disabled { opacity: .5; cursor: not-allowed; }
+.secondary-button:focus-within { outline: 2px solid #3b82f6; outline-offset: 4px; }
 .settings-form button { min-height: 44px; min-width: 44px; }
 .settings-price-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: .5rem; margin-bottom: .75rem; }
 .settings-price-row > input { width: 100%; min-width: 0; padding-left: .75rem; padding-right: .75rem; }

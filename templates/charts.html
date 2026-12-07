@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v7/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v9/dashboard.css">
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
@@ -24,19 +24,12 @@
 
     <main data-page="charts" class="app-main max-w-6xl mx-auto px-6 py-10">
 
-        <meta id="data-freshness" data-updated-at="{{ .DataUpdatedAt }}">
-
-        {{ if .Error }}
-        <div class="data-fallback-warning" role="alert">{{ .Error }}</div>
-        {{ else }}
-        <div id="data-fallback-warning" class="data-fallback-warning" role="status" {{ if not .DataFallback }}hidden{{ end }}>
-            Live charging data is unavailable. Showing saved data. Check the connection and configuration; the app will retry when possible.
-        </div>
-        {{ end }}
-
+        <div id="charts-content">
+        {{ block "charts-content" . }}
         <div class="mb-10">
             <h1 class="text-4xl font-extrabold text-white tracking-tight">Charts</h1>
             <p class="text-gray-400 mt-2">Monthly energy consumption, cost, and savings since June 2024</p>
+            <p data-online-note class="text-sm text-gray-400 mt-2" hidden>Excel export needs a connection to the Go host. Saved charts remain available.</p>
         </div>
 
         <!-- Monthly overview chart -->
@@ -86,7 +79,7 @@
                             <td class="py-3 pr-6 text-right text-amber-400 font-semibold">{{ printf "%.2f" .ChargeToCompany }}</td>
                             <td class="py-3 pr-6 text-right text-emerald-400 font-medium">{{ printf "%.2f" .Margin }}</td>
                             <td class="py-3 text-right">
-                                <a href="/download?date={{ .Month }}" class="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white transition-colors" title="Download Excel report for {{ .Month }}">⬇ Excel</a>
+                                <button type="button" data-export-month="{{ .Month }}" class="sync-button" title="Excel export needs a connection to the Go host">⬇ Excel</button>
                             </td>
                         </tr>
                         {{ end }}
@@ -94,7 +87,8 @@
                 </table>
             </div>
         </div>
-
+        {{ end }}
+        </div>
         <script id="charts-data" type="application/json">{{ .Months }}</script>
     </main>
 
