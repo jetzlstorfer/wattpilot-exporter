@@ -35,8 +35,8 @@ window.WattpilotDashboard = function (signal) {
         document.getElementById("download-month").disabled = !saved?.data || !navigator.onLine || !view;
         if (!view) {
             document.getElementById("empty-detail").textContent = saved?.data
-                ? "No calculated view for this month. Connect to recalculate saved history; you do not need to fetch it again."
-                : saved?.key ? "Your key is saved. Choose Sync now to fetch initial charging history. Failed requests do not create an empty saved dashboard."
+                ? "This month is not saved on this device. Full history is available in Settings."
+                : saved?.key ? "Your key is saved. This month's sessions load automatically when connected."
                     : "Add your Wattpilot export key in Settings to get started. No app account is needed.";
         }
         for (const note of content.querySelectorAll(".saved-forecast-note")) note.hidden = false;

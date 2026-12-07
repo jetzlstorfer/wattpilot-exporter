@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wattpilot">
     <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v9/dashboard.css">
+    <link rel="stylesheet" href="/static/app-v10/dashboard.css">
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
 
@@ -133,7 +133,7 @@
 
         <div class="card rounded-2xl p-8 mb-6">
             <h2 class="text-xl font-bold text-white mb-4">Local-first, not a secret vault</h2>
-            <p class="text-gray-400 mb-4">Saved dashboards, charts, monthly navigation and settings work offline. New calculations, exports, tariffs and weather need the Go host. A failed refresh keeps your last valid saved data visible. Background refresh is only possible while the app is open; it is not guaranteed while closed.</p>
+            <p class="text-gray-400 mb-4">Saved dashboards, charts, monthly navigation and settings work offline. While the app is open, it refreshes this month's sessions automatically. Earlier months stay as saved unless you choose Sync full history in Settings. New calculations, exports, tariffs and weather need the Go host. A failed refresh keeps your last valid saved data visible.</p>
             <p class="text-gray-400 mb-4">IndexedDB is not encrypted by this app. Same-origin scripts can read the stored key and personal data. Data and keys pass through this host for request-scoped processing; no personal history, settings or key is retained there. Use HTTPS and a host you trust.</p>
             <p class="text-gray-400 mb-4">There is no cross-device sync or server recovery. Browsers can evict storage. Download backups regularly in Settings; they exclude your key but contain personal charging data. Replacing the key or clearing local data affects all open tabs.</p>
             <p class="text-gray-400">Older shared-account snapshots cannot be assigned safely to a new export key. They are left untouched in their separate legacy database, never shown or imported automatically. Export from the old installation before upgrading if you need that history.</p>
