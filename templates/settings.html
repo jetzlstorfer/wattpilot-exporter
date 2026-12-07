@@ -33,8 +33,16 @@
             <h2 id="local-heading" class="text-lg font-bold text-white mb-1">This browser only</h2>
             <p class="text-sm text-gray-400 mb-4">Your export key, settings and charging history are stored in IndexedDB. This is not encryption or a secret vault: scripts on this origin and anyone using this browser profile can access them. Only use a trusted device.</p>
             <form id="key-form">
-                <label for="wattpilot-key" class="block text-sm font-medium text-gray-400 mb-2">Wattpilot export key (the e value, not the URL)</label>
-                <input id="wattpilot-key" type="password" maxlength="2048" required autocomplete="off" spellcheck="false" class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white">
+                <label for="wattpilot-key" class="block text-sm font-medium text-gray-400 mb-2">Wattpilot export key or export link</label>
+                <input id="wattpilot-key" type="password" maxlength="4096" required autocomplete="off" spellcheck="false" aria-describedby="wattpilot-key-help" class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white">
+                <details id="wattpilot-key-help" class="text-sm text-gray-400 mt-2">
+                    <summary style="cursor:pointer">Where do I find it?</summary>
+                    <ol class="mt-2" style="list-style:decimal;margin-left:1.25rem;display:grid;gap:.25rem;overflow-wrap:anywhere">
+                        <li>In the Fronius Solar.wattpilot app, open your Wattpilot and choose the charging data export. It opens the Charging Session Export Portal in your browser.</li>
+                        <li>Copy the portal address, e.g. <code>https://data.wattpilot.io/export?e=…</code>. A "Direct link for json output" from that page works too.</li>
+                        <li>Paste the whole link or only the value after <code>e=</code>. Only the key is stored.</li>
+                    </ol>
+                </details>
                 <p id="key-status" class="text-sm text-gray-400 mt-2">No key saved.</p>
                 <button id="key-save" type="submit" class="sync-button mt-4">Save / replace key</button>
             </form>

@@ -82,6 +82,21 @@ func TestFetchRedactsUpstreamErrorAndValidates(t *testing.T) {
 	}
 }
 
+func TestFetchNormalizesExportLinksBeforeUpstream(t *testing.T) {
+	a := api()
+	var got string
+	a.fetch = func(_ context.Context, key string) (wattpilot.WattpilotData, error) { got = key; return fixture(), nil }
+	link := "https://data.wattpilot.io/export?e=synthetic-key"
+	if w := apiRequest(a, "fetch", requestData{Key: link, Settings: settings.Defaults()}); w.Code != 200 || got != "synthetic-key" {
+		t.Fatalf("link not normalized: %d, %q", w.Code, got)
+	}
+	got = ""
+	w := apiRequest(a, "fetch", requestData{Key: "https://example.com/export?e=synthetic-key", Settings: settings.Defaults()})
+	if w.Code != 400 || got != "" || strings.Contains(w.Body.String(), "synthetic-key") {
+		t.Fatalf("foreign link reached upstream: %d, %q", w.Code, got)
+	}
+}
+
 func TestAPIValidationAndCapacity(t *testing.T) {
 	for _, tt := range []struct {
 		name, body, origin, contentType, header string

@@ -8,7 +8,15 @@ A public, local-first PWA for Fronius Wattpilot charging history, Austrian reimb
 go run ./cmd/server
 ```
 
-Open `http://localhost:8080`. In **Settings**, enter only the `e` value from your Wattpilot export URL, not the URL itself. Choose **Save / replace key** to start the first fetch. Do not put keys in application URLs or command lines. No `WATTPILOT_KEY`, Azure storage, Key Vault, or `.env` file is required. Optional telemetry environment configuration still works.
+Open `http://localhost:8080`. In **Settings**, paste your Wattpilot export link or just its `e` value (see below). Choose **Save / replace key** to start the first fetch. Do not put keys in application URLs or command lines. No `WATTPILOT_KEY`, Azure storage, Key Vault, or `.env` file is required. Optional telemetry environment configuration still works.
+
+### Where to find your export key
+
+1. In the Fronius **Solar.wattpilot** app, open your Wattpilot and choose the charging data export. It opens the **Charging Session Export Portal** in your browser.
+2. Copy that page's address, for example `https://data.wattpilot.io/export?e=YOUR_KEY`. The portal's **Direct link for json output** (`https://data.wattpilot.io/api/v1/direct_json?e=YOUR_KEY&…`) works too.
+3. Paste the whole link or only the `e` value into **Settings**. The browser keeps only the key; other link parameters such as `from`, `to` or `timezone` are ignored. Links from other hosts are rejected.
+
+Treat the key like a password: anyone with it can read your charging history.
 
 ```sh
 go test ./...
@@ -47,7 +55,7 @@ Replacing an established account's key or clearing local data rotates the scope 
 
 ## Stateless API and host bounds
 
-All personal operations use same-origin JSON **POST** requests with `X-Wattpilot-Request: 1`; no keys in GET links, request logs, span attributes or returned error details. `/api/fetch` accepts a key and settings. `/api/calculate` and `/api/export` accept saved structured data and settings, so they do not refetch upstream. `/api/forecast`, `/api/geocode` and `/api/tariff` use fixed providers only. Requests/responses are `no-store`; redirects from credential-bearing requests are rejected. The host never accepts a client-selected upstream URL.
+All personal operations use same-origin JSON **POST** requests with `X-Wattpilot-Request: 1`; no keys in GET links, request logs, span attributes or returned error details. `/api/fetch` accepts a key (or a `data.wattpilot.io` export link, from which only `e` is used) and settings. `/api/calculate` and `/api/export` accept saved structured data and settings, so they do not refetch upstream. `/api/forecast`, `/api/geocode` and `/api/tariff` use fixed providers only. Requests/responses are `no-store`; redirects from credential-bearing requests are rejected. The host never accepts a client-selected upstream URL.
 
 Limits per process: 8 MiB request/upstream charging payload, 10,000 sessions, 32 columns, 200 rates per price map, 600 monthly views, 4 concurrent API requests, aggregate token bucket 120 requests/minute (burst 16), upstream bucket 30/minute (burst 4). Helpers have bounded responses and 6-second timeouts; charging fetch has a 10-second timeout; API context is 25 seconds. Rate limits are intentionally global and **do not trust forwarding headers**. A busy deployment may reject legitimate simultaneous requests with 429; browser retries are bounded, not a tight loop. For larger public traffic, use a properly configured trusted edge rate limiter/WAF; these application limits are not DDoS protection.
 
