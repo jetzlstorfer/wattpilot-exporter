@@ -8,6 +8,7 @@ param dockerUsername string = ''
 param dockerPassword string = ''
 param customDomainName string = ''
 param managedCertificateId string = ''
+param publicOrigin string = ''
 
 var hasDockerCredentials = !empty(dockerUsername) && !empty(dockerPassword)
 var hasCustomDomain = !empty(customDomainName) && !empty(managedCertificateId)
@@ -53,7 +54,12 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'wattpilot'
           image: containerImage
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: []
+          env: empty(publicOrigin) ? [] : [
+            {
+              name: 'WATTPILOT_PUBLIC_ORIGIN'
+              value: publicOrigin
+            }
+          ]
         }
       ]
       scale: { minReplicas: 0, maxReplicas: 1 }
@@ -62,4 +68,5 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
 }
 
 output name string = containerApp.name
+output id string = containerApp.id
 output fqdn string = containerApp.properties.configuration.ingress.fqdn

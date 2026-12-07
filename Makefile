@@ -1,10 +1,13 @@
 EXECUTABLE := wattpilot-exporter
 GO := go
 .DEFAULT_GOAL := build
-.PHONY: build run clean test docker-build docker-run lint govulncheck
+.PHONY: build build-static run clean test docker-build docker-run lint govulncheck
 
 build:
 	$(GO) build -o $(EXECUTABLE) ./cmd/server
+
+build-static:
+	$(GO) run ./cmd/static -out dist
 
 run:
 	$(GO) run ./cmd/server

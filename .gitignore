@@ -46,3 +46,4 @@ src/
 .azure/
 
 node_modules/
+/dist/

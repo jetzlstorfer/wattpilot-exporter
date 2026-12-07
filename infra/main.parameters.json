@@ -22,6 +22,18 @@
     },
     "managedCertificateId": {
       "value": "${MANAGED_CERTIFICATE_ID=}"
+    },
+    "enableStaticFrontend": {
+      "value": "${ENABLE_STATIC_FRONTEND=false}"
+    },
+    "linkStaticBackend": {
+      "value": "${LINK_STATIC_BACKEND=false}"
+    },
+    "staticFrontendLocation": {
+      "value": "${STATIC_FRONTEND_LOCATION=westeurope}"
+    },
+    "publicOrigin": {
+      "value": "${WATTPILOT_PUBLIC_ORIGIN=}"
     }
   }
 }

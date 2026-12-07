@@ -46,7 +46,10 @@ func main() {
 	logger := otelslog.NewLogger(serviceName)
 	slog.SetDefault(logger)
 
-	mux := newMux("templates", "static")
+	mux, err := newMux("templates", "static", os.Getenv("WATTPILOT_PUBLIC_ORIGIN"))
+	if err != nil {
+		log.Fatal(err)
+	}
 	// Fixed-name API spans only: do not record request URLs, headers or bodies.
 	handler := handlers.SecurityHeaders(mux)
 
@@ -82,7 +85,11 @@ func main() {
 	}
 }
 
-func newMux(templateDir, staticDir string) *http.ServeMux {
+func newMux(templateDir, staticDir, publicOrigin string) (*http.ServeMux, error) {
+	api, err := handlers.NewAPIForOrigin(templateDir, publicOrigin)
+	if err != nil {
+		return nil, err
+	}
 	mux := http.NewServeMux()
 	// Keep previous namespaces reachable while installed service workers upgrade.
 	mux.Handle("/static/app-v3/", http.StripPrefix("/static/app-v3/", http.FileServer(http.Dir(staticDir))))
@@ -107,12 +114,12 @@ func newMux(templateDir, staticDir string) *http.ServeMux {
 	mux.HandleFunc("GET /charts", handlers.PageHandler(templateDir, "charts.html"))
 	mux.HandleFunc("GET /info", handlers.PageHandler(templateDir, "info.html"))
 	mux.HandleFunc("GET /settings", handlers.PageHandler(templateDir, "settings.html"))
-	mux.Handle("/api/", handlers.NewAPI(templateDir))
+	mux.Handle("/api/", api)
 	for _, path := range []string{"/refresh", "/data-status", "/offline-snapshot", "/download", "/settings/fetch-price"} {
 		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
 			http.Error(w, "This shared-account endpoint has been retired. Update the app.", http.StatusGone)
 		})
 	}
-	return mux
+	return mux, nil
 }

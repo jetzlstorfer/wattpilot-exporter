@@ -2,6 +2,8 @@
 
 A public, local-first PWA for Fronius Wattpilot charging history, Austrian reimbursement rates, charts, weather/PV planning and Excel reports. The existing lightweight Go host does upstream fetching, validation, pricing, aggregation and Excel generation. No app account, Entra sign-in, tenant registry or personal server database is required.
 
+The frontend can be published independently to **Azure Static Web Apps**, with `/api/*` proxied to the existing Go Container App. Opening a page or switching screens then never needs a Go replica to start, including when no service worker is active. The all-in-one Go host remains supported.
+
 ## Run locally
 
 ```sh
@@ -29,11 +31,24 @@ For the reproducible browser regression: `npm ci`, start the host with `PORT=180
 
 `make run`, `make build`, `make test` and the Dockerfile remain supported. `make run-clean` and server sample/cache directories are obsolete: use browser Settings to clear or restore local state. Tests use synthetic data and mocked providers; never use a real export key in tests or screenshots.
 
+### Build the static frontend
+
+```sh
+go run ./cmd/static -out dist
+npm run test:static-browser
+```
+
+Run from the repository root. The output directory must be new or empty so stale build artifacts cannot be published accidentally. `make build-static` is equivalent. The build renders the **same Go templates** as the server and exports only public shells/assets plus `staticwebapp.config.json`; it does not read keys or personal data. Deploy `dist`, not the repository. No Node frontend framework or client-side pricing rewrite is needed.
+
+The static browser regression uses an isolated mobile-sized Edge profile and synthetic saved history with no Go server running. It covers both a blocked service worker (uncached page/navigation requests) and an installed worker, keeps API requests pending during startup, then checks offline navigation and draft preservation. Use `PLAYWRIGHT_CHANNEL=chrome` for an installed Chrome. See [AZD-SETUP.md](AZD-SETUP.md) for the opt-in Azure resources, Standard-plan requirement and origin-preserving cutover.
+
 ## Local-first contract
 
 The browser stores the export key, structured sessions, settings, last successful upstream check, and calculated dashboard/chart views in **IndexedDB (`wattpilot-local-v1`)**. Initial setup, automatic refresh and the header's **Sync now** fetch only the current calendar month in Europe/Vienna. A validated response replaces that month's sessions, even when empty; earlier sessions and dashboard views stay on the device. **Settings → Sync full history** downloads every month since June 2024 and picks up historical corrections. Public shells and static assets are the only responses in CacheStorage.
 
 The installed app retains its `/` identity and launches from the cached `/offline-shell` without waiting for the server. Saved data renders before the first network request. Refresh, reconnect and foreground checks keep it visible. Invalid responses and storage failures do not replace it or claim a successful save. Freshness uses the last validated upstream fetch and the locally configured interval (30 minutes by default), not connectivity, recalculation, restore time or download time. Imported histories are unverified until fetched again. Weather has a separate local expiry; saved weather is explicitly labeled, not represented as live.
+
+With the all-in-one host, a missing/inactive worker or evicted shell cache still requires the Container App, which is configured to scale to zero. That can delay first use or cause navigation fetch failures while the host is unavailable. Static hosting removes that backend dependency, not ordinary network latency, device startup or browser storage limits. Refresh, recalculation, provider helpers and Excel export still require the API and can incur its cold start; they never block rendering saved views.
 
 | Action | Offline |
 |---|---|
@@ -59,6 +74,8 @@ Replacing an established account's key or clearing local data rotates the scope 
 
 All personal operations use same-origin JSON **POST** requests with `X-Wattpilot-Request: 1`; no keys in GET links, request logs, span attributes or returned error details. `/api/fetch` accepts a key (or a `data.wattpilot.io` export link, from which only `e` is used) and settings. Monthly requests include the current `month` and previously saved chart totals, not historical sessions or markup. Omitting `month` requests full history and remains compatible with older installed clients. `/api/calculate` and `/api/export` accept saved structured data and settings, so they do not refetch upstream. `/api/forecast`, `/api/geocode` and `/api/tariff` use fixed providers only. Requests/responses are `no-store`; redirects from credential-bearing requests are rejected. The host never accepts a client-selected upstream URL.
 
+When a trusted same-origin API proxy changes the backend `Host`, set **`WATTPILOT_PUBLIC_ORIGIN`** to the exact public HTTPS origin (no trailing slash). With it configured, requests carrying an `Origin` must match that value, not the backend hostname. Forwarded host headers are never trusted to authorize an origin. Direct local Go hosting needs no setting.
+
 Limits per process: 8 MiB request/upstream charging payload, 10,000 sessions, 32 columns, 200 rates per price map, 600 monthly views, 4 concurrent API requests, aggregate token bucket 120 requests/minute (burst 16), upstream bucket 30/minute (burst 4). Helpers have bounded responses and 6-second timeouts; charging fetch has a 10-second timeout; API context is 25 seconds. Rate limits are intentionally global and **do not trust forwarding headers**. A busy deployment may reject legitimate simultaneous requests with 429; browser retries are bounded, not a tight loop. For larger public traffic, use a properly configured trusted edge rate limiter/WAF; these application limits are not DDoS protection.
 
 If refresh fails, the cloud menu distinguishes host access errors (such as HTTP 403) from Wattpilot timeouts, denied export access and invalid provider data. The next eligible automatic check retries the current month without clearing local history. For hosts still using cookie-based sign-in, API POSTs include a same-origin referrer containing only the origin root, never the active page path or query. External navigation retains the no-referrer policy.
@@ -69,4 +86,4 @@ Only fixed-name API spans and sanitized provider errors are recorded. Do not ena
 
 See [AZD-SETUP.md](AZD-SETUP.md) for Azure setup and the safe legacy rollout order. Do not disable existing authentication until the stateless image is active and old routes are retired.
 
-Shell/assets are generation **9**. An update waits for old app tabs to close so unsaved forms are not discarded. Close/reopen all tabs once after an upgrade. Only owned obsolete shell caches are removed. Legacy `wattpilot-offline-v1` snapshots have identity-derived ownership that cannot be matched safely to an export key: they are preserved separately but never displayed or auto-imported. Export required history from the old authenticated installation before upgrading; new backups are portable structured data.
+Shell/assets are generation **10**. An update waits for old app tabs to close so unsaved forms are not discarded. Close/reopen all tabs once after an upgrade. Only owned obsolete shell caches are removed. Legacy `wattpilot-offline-v1` snapshots have identity-derived ownership that cannot be matched safely to an export key: they are preserved separately but never displayed or auto-imported. Export required history from the old authenticated installation before upgrading; new backups are portable structured data.
