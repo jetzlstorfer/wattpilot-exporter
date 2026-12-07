@@ -32,6 +32,49 @@ func apiRequest(a *API, action string, body any) *httptest.ResponseRecorder {
 }
 func api() *API { return NewAPI(filepath.Join("..", "..", "templates")) }
 
+func TestExplicitFrontendOriginBehindProxy(t *testing.T) {
+	for _, tt := range []struct {
+		name, configured, origin, forwarded, site string
+		want                                      int
+	}{
+		{"direct host", "", "https://backend.example", "", "same-origin", 400},
+		{"linked frontend", "https://app.example", "https://app.example", "", "same-origin", 400},
+		{"other origin", "https://app.example", "https://other.example", "", "same-origin", 403},
+		{"backend origin excluded", "https://app.example", "https://backend.example", "", "same-origin", 403},
+		{"forged forwarding", "", "https://app.example", "app.example", "same-origin", 403},
+		{"cross-site metadata", "https://app.example", "https://app.example", "", "cross-site", 403},
+		{"origin with path", "", "https://backend.example/path", "", "same-origin", 403},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			a, err := NewAPIForOrigin("", tt.configured)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := httptest.NewRequest("POST", "https://backend.example/api/calculate", strings.NewReader("{}"))
+			r.Header.Set("Origin", tt.origin)
+			r.Header.Set("X-Forwarded-Host", tt.forwarded)
+			r.Header.Set("Sec-Fetch-Site", tt.site)
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("X-Wattpilot-Request", "1")
+			w := httptest.NewRecorder()
+			a.ServeHTTP(w, r)
+			if w.Code != tt.want {
+				t.Fatalf("got %d, want %d: %s", w.Code, tt.want, w.Body.String())
+			}
+		})
+	}
+}
+
+func TestRejectInvalidConfiguredFrontendOrigin(t *testing.T) {
+	for _, origin := range []string{"*", "http://app.example", "https://app.example/", "https://user@app.example",
+		"https://app.example?x=1", "https://app.example?", "https://app.example#part", "https://app.example#",
+		"https://:443", "https://*.example", "//app.example"} {
+		if _, err := NewAPIForOrigin("", origin); err == nil {
+			t.Errorf("accepted invalid frontend origin %q", origin)
+		}
+	}
+}
+
 func TestConcurrentRequestsDoNotSharePersonalDataOrSettings(t *testing.T) {
 	a := api()
 	var wg sync.WaitGroup
