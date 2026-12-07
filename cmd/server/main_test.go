@@ -9,7 +9,10 @@ import (
 
 func TestPublicShellsAndRetiredSharedAccountRoutes(t *testing.T) {
 	t.Setenv("WATTPILOT_KEY", "legacy-key-must-not-be-used")
-	mux := newMux(filepath.Join("..", "..", "templates"), filepath.Join("..", "..", "static"))
+	mux, err := newMux(filepath.Join("..", "..", "templates"), filepath.Join("..", "..", "static"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, path := range []string{"/", "/dashboard", "/charts", "/settings", "/info", "/offline-shell"} {
 		r := httptest.NewRequest("GET", path, nil)
 		r.Header.Set("X-MS-CLIENT-PRINCIPAL-ID", "old-account")
