@@ -44,7 +44,7 @@
 
     function empty(defaults) {
         return { schema: 1, scope: crypto.randomUUID(), revision: 0, settingsRevision: 0,
-            key: "", settings: defaults, data: null, bundle: null, fetchedAt: "", pendingCalculation: false, forecast: null };
+            key: "", reconnectPending: false, settings: defaults, data: null, bundle: null, fetchedAt: "", pendingCalculation: false, forecast: null };
     }
     function matches(current, expected) {
         return !!current && current.scope === expected.scope && current.revision === expected.revision;

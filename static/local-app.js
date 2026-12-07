@@ -140,6 +140,8 @@
             !Number.isSafeInteger(saved.settingsRevision) || saved.settingsRevision < 0 ||
             typeof saved.key !== "string" || saved.key.length > 2048 ||
             typeof saved.pendingCalculation !== "boolean" ||
+            (saved.reconnectPending !== undefined && typeof saved.reconnectPending !== "boolean") ||
+            (saved.reconnectPending && saved.fetchedAt !== "") ||
             typeof saved.fetchedAt !== "string" ||
             (saved.fetchedAt && !Number.isFinite(new Date(Date.parse(saved.fetchedAt) + 10080 * 60000).getTime()))) throw new Error("Invalid saved state.");
         validateSettings(saved.settings);
@@ -177,6 +179,7 @@
             const next = await storage.change(captured, (current) => ({
                 ...current, data: result.data, bundle: result, pendingCalculation: false,
                 fetchedAt: fetchData ? result.fetchedAt : current.fetchedAt,
+                reconnectPending: fetchData ? false : !!current.reconnectPending,
             }));
             if (operation !== op) return;
             window.WattpilotShell.notice("");
@@ -188,16 +191,22 @@
             if (operation === op) { operation = null; notify(); }
         }
     }
-    async function replaceKey(key) {
+    async function replaceKey(key, { reconnect = false } = {}) {
+        const scope = state?.scope;
         await ready;
         if (!state) throw new Error("Local storage is unavailable. Nothing was saved.");
         if (!key || key.length > 2048 || /\s/.test(key) || key.includes("://")) throw new Error("Enter only the export key value, not a URL.");
-        cancel();
         const current = await storage.read();
-        if (current.scope !== state.scope) throw new Error("The active key changed in another tab. Reopen Settings and try again.");
-        const next = await storage.replace(current, defaults, key);
+        if (current.scope !== scope || current.scope !== state?.scope) throw new Error("The active key changed in another tab. Reopen Settings and try again.");
+        if (reconnect && (!current.reconnectPending || current.fetchedAt)) throw new Error("Only a restored profile awaiting its first successful fetch can be reconnected. Replacing an established account clears its data.");
+        cancel();
+        const next = reconnect
+            ? await storage.change(current, (saved) => ({ ...saved, scope: crypto.randomUUID(), key }))
+            : await storage.replace(current, defaults, key);
         error = "";
-        window.WattpilotShell.notice("Key saved locally. Fetching initial charging history...");
+        window.WattpilotShell.notice(reconnect
+            ? "Reconnect key saved. Restored history and settings are kept while checking Wattpilot."
+            : "Key saved locally. Fetching initial charging history...");
         emit(next);
         void calculate(true);
     }
@@ -260,13 +269,13 @@
         const current = await storage.read();
         if (current.scope !== scope) throw new Error("The active key changed during restore. Select the backup again.");
         const next = await storage.change(current, () => ({
-            schema: 1, scope: crypto.randomUUID(), revision: 0, settingsRevision: 0, key: "",
+            schema: 1, scope: crypto.randomUUID(), revision: 0, settingsRevision: 0, key: "", reconnectPending: true,
             settings: payload.settings, data: payload.data, bundle: null, fetchedAt: "",
             pendingCalculation: !!payload.data, forecast: null,
         }));
         error = "";
         emit(next);
-        window.WattpilotShell.notice("Backup restored without a key. Connect to rebuild views. Adding a key starts a new scope and clears restored data.");
+        window.WattpilotShell.notice("Backup restored without a key. Connect to rebuild views, then reconnect this restored profile in Settings using its own Wattpilot key. Saved history and settings will be kept.");
         void calculate();
     }
     async function exportMonth(month) {

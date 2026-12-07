@@ -35,7 +35,11 @@ window.WattpilotSettings = function (signal) {
     const unsubscribe = app.subscribe((saved) => {
         if (signal.aborted) return;
         if (!saved) { message("Local storage is unavailable. Nothing has been saved."); return; }
-        document.getElementById("key-status").textContent = saved.key ? "A key is saved on this browser. It is not shown here." : "No key saved.";
+        document.getElementById("key-status").textContent = saved.reconnectPending
+            ? saved.key ? "A reconnect key is saved, but this restored profile has not been verified yet. Correct its key here without losing history or settings."
+                : "Restored profile: reconnect with its own Wattpilot key to keep saved history and settings."
+            : saved.key ? "A key is saved on this browser. It is not shown here." : "No key saved.";
+        document.getElementById("key-save").textContent = saved.reconnectPending ? "Reconnect restored profile" : "Save / replace key";
         if (main.dataset.scope === saved.scope) return; // Never replace an unsaved form during sync.
         main.dataset.scope = saved.scope;
         main.dataset.settingsRevision = String(saved.settingsRevision);
@@ -81,10 +85,19 @@ window.WattpilotSettings = function (signal) {
     }, { signal });
     document.getElementById("key-form").addEventListener("submit", async (event) => {
         event.preventDefault();
-        if ((app.get()?.key || app.get()?.data) && !confirm("Replacing the key clears history, views and settings in all tabs. Continue?")) return;
+        const reconnect = app.get()?.reconnectPending === true;
+        if (reconnect) {
+            if (!confirm("Reconnect this restored profile with the key for the same Wattpilot account? Saved history and settings will be kept, including if refresh fails. For a different account, cancel and clear local data first.")) return;
+        } else if ((app.get()?.key || app.get()?.data) && !confirm("Replacing the key clears history, views and settings in all tabs. Continue?")) return;
         const button = event.submitter;
         button.disabled = true;
-        try { await app.replaceKey(keyInput.value.trim()); keyInput.value = ""; actions.textContent = "Key saved locally. Check the sync status for the initial fetch."; }
+        try {
+            await app.replaceKey(keyInput.value.trim(), { reconnect });
+            keyInput.value = "";
+            actions.textContent = reconnect
+                ? "Reconnect key saved. Restored history and settings are kept. Check the sync status for refresh results."
+                : "Key saved locally. Check the sync status for the initial fetch.";
+        }
         catch (error) { actions.textContent = error.message; }
         finally { button.disabled = false; }
     }, { signal });

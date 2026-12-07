@@ -36,9 +36,9 @@
                 <label for="wattpilot-key" class="block text-sm font-medium text-gray-400 mb-2">Wattpilot export key (the e value, not the URL)</label>
                 <input id="wattpilot-key" type="password" maxlength="2048" required autocomplete="off" spellcheck="false" class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white">
                 <p id="key-status" class="text-sm text-gray-400 mt-2">No key saved.</p>
-                <button type="submit" class="sync-button mt-4">Save / replace key</button>
+                <button id="key-save" type="submit" class="sync-button mt-4">Save / replace key</button>
             </form>
-            <p class="text-sm text-gray-400 mt-4">Replacing a key clears the previous history, views and settings in all open tabs. Back up first. The key passes through the Go host to Wattpilot during refresh; the host does not retain it.</p>
+            <p class="text-sm text-gray-400 mt-4">Replacing an established account's key clears its history, views and settings in all open tabs. Back up first. The key passes through the Go host to Wattpilot during refresh; the host does not retain it.</p>
             <div class="settings-actions mt-4">
                 <button id="backup-data" type="button" class="secondary-button">Download local backup</button>
                 <label class="secondary-button" for="restore-data">Restore backup
@@ -46,7 +46,7 @@
                 </label>
                 <button id="clear-local" type="button" class="secondary-button">Clear key and local data</button>
             </div>
-            <p class="text-sm text-gray-400 mt-4">Backups contain personal data and settings, but never your key. Keep them private. Restore replaces local data without a key. Adding a key later starts a new scope and clears restored data/settings. Rebuilding views and Excel export require a connection.</p>
+            <p class="text-sm text-gray-400 mt-4">Backups contain personal data and settings, but never your key. Keep them private. Restore replaces local data without a key. Reconnect the restored profile with its own Wattpilot key to keep its history and settings, even if refresh fails. For a different account, clear local data first. Rebuilding views and Excel export require a connection.</p>
             <p id="local-action-status" role="status" class="text-sm text-gray-400 mt-4"></p>
         </section>
         <p id="settings-status" role="status" class="device-notice" hidden></p>
