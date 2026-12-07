@@ -131,6 +131,10 @@ so saving settings takes effect without refreshing charging data.
   The installed app starts at `/dashboard`, retaining its original app identity.
   Older installations that start at `/` still have an offline fallback, but online
   home visits wait for the server's redirect rather than showing saved data during startup.
+- **Page navigation:** browsers supporting cross-document view transitions keep the
+  outgoing page visible until the next page is ready, then swap without a fade.
+  Other browsers use normal document navigation; links, history, and offline behavior
+  remain unchanged.
 - **Sync indicators:** the cloud icons in `static/sync-icons.svg` are copied from
   Splitty's `src/SyncIcon.tsx`. A check means **Up to date**: the server has been
   checked and the snapshot is still inside the configured charging-data TTL.
