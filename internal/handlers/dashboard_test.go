@@ -51,7 +51,7 @@ func TestIsActiveCharging(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := isActiveCharging(tt.monthToCalculate, tt.latestSessionEnd, now, loc)
+			got := isActiveCharging(tt.monthToCalculate, tt.latestSessionEnd, now, loc, 5)
 			if got != tt.want {
 				t.Fatalf("isActiveCharging(...) = %v, want %v", got, tt.want)
 			}
@@ -65,8 +65,8 @@ func TestSessionEndTime(t *testing.T) {
 		t.Fatalf("failed to load location: %v", err)
 	}
 
-	t.Run("uses EndUnix when available", func(t *testing.T) {
-		expected := time.Date(2026, 4, 29, 8, 48, 57, 0, loc)
+	t.Run("uses validated End consistently even with conflicting Unix value", func(t *testing.T) {
+		expected := time.Date(2026, 4, 29, 6, 48, 57, 0, loc)
 		entry := wattpilot.WattpilotEntry{
 			End:     "29.04.2026 06:48:57",
 			EndUnix: expected.UTC().UnixMilli(),

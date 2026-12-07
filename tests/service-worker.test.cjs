@@ -1,176 +1,64 @@
-const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const path = require('node:path');
-const { test } = require('node:test');
-const { runInNewContext } = require('node:vm');
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
+const { test } = require("node:test");
+const { runInNewContext } = require("node:vm");
+const script = readFileSync(path.join(__dirname, "..", "static", "sw.js"), "utf8");
+const origin = "https://wattpilot.example";
 
-const script = readFileSync(path.join(__dirname, '..', 'static', 'sw.js'), 'utf8');
-const origin = 'https://wattpilot.example';
-
-async function worker(fetchResponse = async () => { throw new Error('offline'); }, shellResponse) {
-    const listeners = {};
-    const saved = new Map();
-    const requests = [];
-    const timers = new Map();
-    let timerId = 0;
+async function worker(invalid = false) {
+    const events = {}, saved = new Map(), deleted = [];
+    let network = 0, claimed = false;
     const cache = {
-        addAll: async (files) => files.forEach((file) => saved.set(file, new Response(`shell:${file}`))),
-        match: async (file) => saved.get(file)?.clone(),
-        put: async (file, response) => saved.set(file, response),
+        put: async (key, response) => saved.set(key, response),
+        match: async (key) => saved.get(key)?.clone(),
+        addAll: async (keys) => keys.forEach((key) => saved.set(key, new Response(key))),
     };
     runInNewContext(script, {
-        URL, Response,
-        self: {
-            location: { origin },
-            addEventListener: (name, handler) => { listeners[name] = handler; },
-            skipWaiting: async () => {},
-        },
-        caches: { open: async () => cache, match: cache.match },
-        fetch: async (request) => {
-            if (request === '/offline-shell') {
-                return shellResponse || new Response('shell:/offline-shell', {
-                    headers: { 'X-Wattpilot-App-Shell': '1' },
-                });
-            }
-            requests.push(request);
-            return fetchResponse(request);
-        },
-        setTimeout: (fn, delay) => {
-            timers.set(++timerId, { fn, delay });
-            return timerId;
-        },
-        clearTimeout: (id) => timers.delete(id),
+        URL,
+        self: { location: { origin }, addEventListener: (key, fn) => { events[key] = fn; }, clients: { claim: async () => { claimed = true; } },
+            skipWaiting() { assert.fail("must not interrupt unsaved forms"); } },
+        indexedDB: { deleteDatabase() { assert.fail("must not delete user storage"); } },
+        caches: { open: async () => cache, keys: async () => ["wattpilot-shell-v7", "wattpilot-shell-v8", "unrelated"], delete: async (key) => deleted.push(key) },
+        fetch: async (request) => { network++; return new Response(request, { headers: invalid ? {} : { "X-Wattpilot-App-Shell": "8" } }); },
     });
-    let installation;
-    listeners.install({ waitUntil: (promise) => { installation = promise; } });
-    await installation;
+    let promise;
+    events.install({ waitUntil: (p) => { promise = p; } });
+    await promise;
+    network = 0;
     return {
-        saved, requests, timers,
-        request(pathname, { method = 'GET', mode = 'cors', requestOrigin = origin, headers = {} } = {}) {
-            let response;
-            listeners.fetch({
-                request: { url: `${requestOrigin}${pathname}`, method, mode, headers: new Headers(headers) },
-                respondWith: (promise) => { response = promise; },
-            });
-            return response;
+        saved, deleted, get network() { return network; },
+        async activate() { events.activate({ waitUntil: (p) => { promise = p; } }); await promise; assert.ok(claimed); },
+        request(pathname, method = "GET", base = origin) {
+            let result;
+            events.fetch({ request: { url: base + pathname, method }, respondWith: (p) => { result = p; } });
+            return result;
         },
     };
 }
-
-test('the offline shell and all its precached assets work without an HTTP cache or network', async () => {
+test("every page starts cache-first without waiting for a slow or offline server", async () => {
     const sw = await worker();
-    for (const file of ['/static/app-v7/app-shell.js', '/static/app-v7/navigation.js', '/static/app-v7/charts.js', '/static/app-v7/settings.js', '/static/app-icons.svg', '/static/app-v7/offline-storage.js']) {
-        assert.ok(sw.saved.has(file), `${file} is needed by offline navigation and the cloud menu`);
+    for (const page of ["/", "/dashboard", "/dashboard?date=2024-06", "/charts", "/settings", "/info"]) {
+        const response = await sw.request(page);
+        assert.ok(response);
+        assert.equal(response.headers.get("X-Wattpilot-App-Shell"), "8");
     }
-    for (const file of sw.saved.keys()) {
-        const response = await sw.request(file);
-        assert.ok(response, `${file} must be served by the service worker`);
-        assert.equal(await response.text(), `shell:${file}`);
-    }
-    assert.equal(sw.requests.length, 0);
+    assert.equal(sw.network, 0);
 });
-
-test('a responsive dashboard stays on the network and cancels the startup timer', async () => {
-    const sw = await worker(async () => new Response('live dashboard'));
-    const response = await sw.request('/dashboard?date=2026-12', { mode: 'navigate' });
-    assert.equal(await response.text(), 'live dashboard');
-    assert.equal(sw.timers.size, 0);
-});
-
-test('a slow dashboard falls back after 1.5 seconds without waiting for the server', async () => {
-    let finishFetch;
-    const sw = await worker(() => new Promise((resolve) => { finishFetch = resolve; }));
-    const response = sw.request('/dashboard', { mode: 'navigate' });
-    assert.equal(sw.timers.size, 1);
-    const timer = [...sw.timers.values()][0];
-    assert.equal(timer.delay, 1500);
-    timer.fn();
-    assert.equal(await (await response).text(), 'shell:/offline-shell');
-    finishFetch(new Response('late dashboard'));
-    await new Promise(setImmediate);
-    assert.equal(sw.timers.size, 0);
-});
-
-test('offline and server failures use the shell, but authentication failures are not hidden', async () => {
-    for (const status of [0, 500, 503, 401, 403]) {
-        const sw = await worker(async () => {
-            if (status === 0) throw new Error('offline');
-            return new Response('server response', { status });
-        });
-
-        const response = await sw.request('/dashboard', { mode: 'navigate' });
-        assert.equal(await response.text(), status === 0 || status >= 500
-            ? 'shell:/offline-shell'
-            : 'server response');
-        assert.equal(sw.timers.size, 0);
-    }
-});
-
-test('in-app dashboard navigation has the same offline fallback without caching private pages', async () => {
-    for (const status of [0, 200, 401, 403, 503]) {
-        const sw = await worker(async () => {
-            if (!status) throw new Error('offline');
-            return new Response('live response', { status });
-        });
-        const response = await sw.request('/dashboard?date=2026-12', {
-            headers: { 'X-Wattpilot-Navigation': '1' },
-        });
-        assert.equal(await response.text(), status === 0 || status >= 500 ? 'shell:/offline-shell' : 'live response');
-        assert.equal(sw.saved.has('/dashboard?date=2026-12'), false);
-        assert.equal(sw.request('/charts', { headers: { 'X-Wattpilot-Navigation': '1' } }), undefined);
-        assert.equal(sw.request('/dashboard', { method: 'POST', headers: { 'X-Wattpilot-Navigation': '1' } }), undefined);
-    }
-});
-
-test('the public home waits for its redirect instead of showing a saved dashboard during startup', async () => {
-    let finishFetch;
-    const sw = await worker(() => new Promise((resolve) => { finishFetch = resolve; }));
-    const response = sw.request('/', { mode: 'navigate' });
-    assert.equal(sw.timers.size, 0);
-    finishFetch(new Response('public Info'));
-    assert.equal(await (await response).text(), 'public Info');
-    assert.ok(!sw.saved.has('/'));
-});
-
-test('live home responses and authentication failures are never replaced with dashboard data', async () => {
-    for (const status of [200, 303, 401, 403, 500, 503]) {
-        const sw = await worker(async () => new Response('home response', { status }));
-        const response = await sw.request('/', { mode: 'navigate' });
-        assert.equal(response.status, status);
-        assert.equal(await response.text(), 'home response');
-        assert.equal(sw.timers.size, 0);
-    }
-});
-
-test('old installed apps that start at home can still read saved months while offline', async () => {
+test("POST APIs and external origins never enter shell caching", async () => {
     const sw = await worker();
-    const response = await sw.request('/?date=2024-06', { mode: 'navigate' });
-    assert.equal(await response.text(), 'shell:/offline-shell');
-    assert.equal(sw.timers.size, 0);
+    for (const page of ["/api/fetch", "/api/calculate", "/api/export"]) {
+        assert.equal(sw.request(page, "POST"), undefined);
+        assert.equal(sw.request(page), undefined);
+    }
+    assert.equal(sw.request("/dashboard", "GET", "https://other.invalid"), undefined);
 });
-
-test('private data endpoints, other pages, writes, and external origins are never served from the shell cache', async () => {
+test("upgrades remove only obsolete owned caches, never legacy or local-first IndexedDB", async () => {
     const sw = await worker();
-    for (const [pathname, options] of [
-        ['/offline-snapshot?date=2026-12', {}],
-        ['/data-status', {}],
-        ['/info', { mode: 'navigate' }],
-        ['/settings', { mode: 'navigate' }],
-        ['/download', { mode: 'navigate' }],
-        ['/', { method: 'POST', mode: 'navigate' }],
-        ['/static/app-v7/dashboard.js', { requestOrigin: 'https://other.example' }],
-    ]) {
-        assert.equal(sw.request(pathname, options), undefined);
-    }
-    assert.equal(sw.requests.length, 0);
+    await sw.activate();
+    assert.deepEqual(sw.deleted, ["wattpilot-shell-v7"]);
+    assert.ok(sw.saved.has("/static/app-v8/local-app.js"));
 });
-
-test('installation rejects a login page or server error instead of caching it as the dashboard', async () => {
-    for (const response of [
-        new Response('sign in'),
-        new Response('server error', { status: 503 }),
-        new Response('private dashboard'),
-    ]) {
-        await assert.rejects(worker(undefined, response), /identity-free dashboard shell/);
-    }
+test("installation rejects a personalized or redirected legacy shell marker", async () => {
+    await assert.rejects(worker(true), /Public local-first shell unavailable/);
 });

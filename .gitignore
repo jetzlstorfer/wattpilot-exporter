@@ -45,3 +45,4 @@ src/
 # Azure Developer CLI environment (contains secrets)
 .azure/
 
+node_modules/

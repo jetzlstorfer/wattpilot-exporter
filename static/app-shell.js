@@ -38,6 +38,10 @@
         syncButton.disabled = !online || state.busy || state.clearing || state.refreshState === "refreshing" || !state.canSync;
         syncButton.textContent = view.state === "syncing" ? "Syncing..." : "Sync now";
         clearButton.disabled = state.clearing;
+        for (const button of document.querySelectorAll("[data-export-month]")) {
+            button.disabled = !online || !state.snapshot;
+        }
+        for (const note of document.querySelectorAll("[data-online-note]")) note.hidden = online;
         for (const link of document.querySelectorAll("[data-online-only]")) {
             if (!online) {
                 link.setAttribute("aria-disabled", "true");
@@ -80,20 +84,6 @@
         if (event.target.closest("a[data-online-only]") && !navigator.onLine) {
             event.preventDefault();
             notice("This page needs a connection. Your saved dashboard is still available.");
-        }
-    });
-    clearButton.addEventListener("click", async () => {
-        if (document.getElementById("dashboard-data")) return;
-        if (!window.confirm("Clear saved dashboard data from this device?")) return;
-        updateSync({ clearing: true });
-        try {
-            await window.WattpilotOfflineStorage.clear();
-            notice("Offline copy cleared. Open the dashboard to save a month again.");
-        } catch (error) {
-            console.warn("Unable to clear the offline dashboard", error);
-            notice("The offline copy could not be cleared. Please try again.");
-        } finally {
-            updateSync({ clearing: false });
         }
     });
     window.addEventListener("online", () => updateSync());

@@ -1,81 +1,73 @@
-(function () {
+(function (root) {
+    const DB = "wattpilot-local-v1";
+    const conflict = () => new Error("Local data changed in another operation or tab. Reload the saved state and try again.");
+
     function open() {
         return new Promise((resolve, reject) => {
-            const request = indexedDB.open("wattpilot-offline-v1", 1);
-            request.onupgradeneeded = () => {
-                request.result.createObjectStore("snapshots", { keyPath: "key" });
-                request.result.createObjectStore("metadata", { keyPath: "key" });
-            };
+            let settled = false;
+            const request = indexedDB.open(DB, 1);
+            const timer = setTimeout(() => { settled = true; reject(new Error("Local storage did not open. Close other app tabs and retry.")); }, 5000);
+            request.onupgradeneeded = () => request.result.createObjectStore("state");
             request.onsuccess = () => {
+                clearTimeout(timer);
+                if (settled) { request.result.close(); return; }
                 request.result.onversionchange = () => request.result.close();
                 resolve(request.result);
             };
-            request.onerror = () => reject(request.error);
-            request.onblocked = () => reject(new Error("Local storage is blocked by another tab."));
+            request.onerror = request.onblocked = () => {
+                settled = true;
+                clearTimeout(timer);
+                reject(new Error("Local storage is unavailable or blocked. No changes were saved."));
+            };
         });
     }
 
-    async function read() {
-        const database = await open();
+    async function transaction(mode, update) {
+        const db = await open();
         try {
             return await new Promise((resolve, reject) => {
-                const transaction = database.transaction(["snapshots", "metadata"], "readonly");
-                const entries = transaction.objectStore("snapshots").getAll();
-                const scope = transaction.objectStore("metadata").get("activeScope");
-                transaction.oncomplete = () => resolve((entries.result || [])
-                    .filter((item) => item.cacheScope === scope.result?.value));
-                transaction.onabort = transaction.onerror = () => reject(transaction.error);
-            });
-        } finally {
-            database.close();
-        }
-    }
-
-    async function save(snapshot, scope = snapshot.cacheScope) {
-        const database = await open();
-        try {
-            return await new Promise((resolve, reject) => {
-                const transaction = database.transaction(["snapshots", "metadata"], "readwrite");
-                const store = transaction.objectStore("snapshots");
-                const metadata = transaction.objectStore("metadata");
-                const activeScope = metadata.get("activeScope");
-                let saved = snapshot;
-                activeScope.onsuccess = () => {
-                    if (activeScope.result?.value !== scope) store.clear();
-                    metadata.put({ key: "activeScope", value: scope });
-                    if (!snapshot) return;
-                    const key = `${scope}:${snapshot.date}`;
-                    const existing = store.get(key);
-                    existing.onsuccess = () => {
-                        if (Date.parse(existing.result?.dataUpdatedAt) > Date.parse(snapshot.dataUpdatedAt)) {
-                            saved = existing.result;
-                        } else {
-                            store.put({ ...snapshot, key });
-                        }
-                    };
+                const tx = db.transaction("state", mode);
+                const store = tx.objectStore("state");
+                const request = store.get("active");
+                let result, failure;
+                request.onsuccess = () => {
+                    try {
+                        result = update(request.result);
+                        if (mode === "readwrite") store.put(result, "active");
+                    } catch (error) { failure = error; tx.abort(); }
                 };
-                transaction.oncomplete = () => resolve(saved);
-                transaction.onabort = transaction.onerror = () => reject(transaction.error);
+                tx.oncomplete = () => resolve(result);
+                tx.onabort = tx.onerror = () => reject(failure || new Error("Local storage write failed. Previous data has been kept."));
             });
-        } finally {
-            database.close();
-        }
+        } finally { db.close(); }
     }
 
-    async function clear() {
-        const database = await open();
-        try {
-            await new Promise((resolve, reject) => {
-                const transaction = database.transaction(["snapshots", "metadata"], "readwrite");
-                transaction.objectStore("snapshots").clear();
-                transaction.objectStore("metadata").clear();
-                transaction.oncomplete = resolve;
-                transaction.onabort = transaction.onerror = () => reject(transaction.error);
-            });
-        } finally {
-            database.close();
-        }
+    function empty(defaults) {
+        return { schema: 1, scope: crypto.randomUUID(), revision: 0, settingsRevision: 0,
+            key: "", settings: defaults, data: null, bundle: null, fetchedAt: "", pendingCalculation: false, forecast: null };
     }
-
-    window.WattpilotOfflineStorage = { read, save, clear };
-})();
+    function matches(current, expected) {
+        return !!current && current.scope === expected.scope && current.revision === expected.revision;
+    }
+    async function ensure(defaults) {
+        const saved = await read();
+        if (saved) {
+            if (saved.schema !== 1) throw new Error("This local data needs a newer app. It has not been changed.");
+            return saved;
+        }
+        return transaction("readwrite", (current) => {
+            if (current && current.schema !== 1) throw new Error("This local data needs a newer app. It has not been changed.");
+            return current || empty(defaults);
+        });
+    }
+    const read = () => transaction("readonly", (current) => current);
+    // Compare and write in the same IndexedDB transaction across every tab.
+    const change = (expected, update) => transaction("readwrite", (current) => {
+        if (!matches(current, expected)) throw conflict();
+        const next = update(current);
+        next.revision = current.revision + 1;
+        return next;
+    });
+    const replace = (expected, defaults, key = "") => change(expected, () => ({ ...empty(defaults), key }));
+    root.WattpilotOfflineStorage = { ensure, read, change, replace, matches };
+})(globalThis);
