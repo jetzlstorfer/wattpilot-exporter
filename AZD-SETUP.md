@@ -24,10 +24,10 @@ This is an operator-controlled migration, **not an automatic destructive cleanup
 
 1. Export needed history/settings from the old authenticated installation and preserve an appropriate private backup. Legacy browser snapshots are left untouched but not automatically attributed to a user-entered key.
 2. Keep existing authentication enabled while deploying the new stateless image. Confirm the new revision is ready and all traffic is on it. Do not leave an old revision receiving public traffic.
-3. While still protected, verify `/dashboard`, `/charts`, `/settings`, `/info` and `/offline-shell` return identity-free shells with `X-Wattpilot-App-Shell: 8`. Verify `/refresh`, `/data-status`, `/offline-snapshot`, `/download`, `/settings/fetch-price` return **410**, not the shared account's data.
+3. While still protected, verify `/dashboard`, `/charts`, `/settings`, `/info` and `/offline-shell` return identity-free shells with `X-Wattpilot-App-Shell: 9`. Verify `/refresh`, `/data-status`, `/offline-snapshot`, `/download`, `/settings/fetch-price` return **410**, not the shared account's data.
 4. Only then disable/remove the existing Container App Easy Auth configuration using your normal approved administration process. Confirm a fresh browser can load the public shells. Do not reopen public access to an old image during rollback; restore authentication first if rolling back.
 5. Disable and remove the obsolete `wattpilot-daily-sync` job, remove old `WATTPILOT_KEY`/storage environment variables and secret references, and retire unused Key Vault secrets, Blob accounts, identities and grants after checking dependencies and backup/retention needs. The new image ignores those old variables and has no sync binary, but an old job can still run an old image until you retire it.
-6. Users close/reopen all old tabs for the generation-8 worker, then enter their own export key. The new database is separate from the legacy one. Never clear all site storage as an upgrade step.
+6. Users close/reopen all old tabs for the generation-9 worker, then enter their own export key. The new database is separate from the legacy one. Never clear all site storage as an upgrade step.
 
 No Azure provisioning, deployment or live resource mutation is needed to validate a pull request.
 
