@@ -145,8 +145,9 @@ window.WattpilotSettings = function (signal) {
             const result = await app.request("geocode", { address }, signal);
             if (signal.aborted || main.dataset.scope !== scope || document.getElementById("homeAddress").value !== address) return;
             if (!Number.isFinite(result.latitude) || !Number.isFinite(result.longitude)) throw new Error("Invalid geocoding response.");
-            document.getElementById("homeLatitude").value = result.latitude;
-            document.getElementById("homeLongitude").value = result.longitude;
+            // Five decimals is about 1 m: ample for weather and PV, and readable in the form.
+            document.getElementById("homeLatitude").value = result.latitude.toFixed(5);
+            document.getElementById("homeLongitude").value = result.longitude.toFixed(5);
             message("Coordinates added to your draft. Save on this device to keep them.");
         } catch (error) { if (!signal.aborted) message(error.message); }
         finally { button.disabled = false; }
