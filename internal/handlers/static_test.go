@@ -52,8 +52,8 @@ func TestStaticExportMatchesPublicHost(t *testing.T) {
 			}
 		})
 	}
-	for _, file := range []string{"service-worker.js", "static/manifest.json", "static/tailwind.css",
-		"static/app-v10/navigation.js", "static/app-v9/local-app.js", "favicon.svg"} {
+	for _, file := range []string{"service-worker.js", "static/manifest.json", "static/almanac.css", "static/fonts/bricolage-grotesque-latin.woff2",
+		"static/app-v11/navigation.js", "static/app-v10/local-app.js", "favicon.svg"} {
 		if _, err := os.Stat(filepath.Join(output, filepath.FromSlash(file))); err != nil {
 			t.Fatal(err)
 		}

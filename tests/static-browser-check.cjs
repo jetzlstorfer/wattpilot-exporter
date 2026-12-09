@@ -8,7 +8,7 @@ const { chromium } = require("playwright");
 const root = path.resolve(__dirname, "..", "dist");
 const config = JSON.parse(readFileSync(path.join(root, "staticwebapp.config.json"), "utf8"));
 const mime = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css",
-    ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
+    ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2" };
 const pending = new Set();
 let apiRequests = 0, protectSettings = false;
 const server = http.createServer((req, res) => {
@@ -76,7 +76,7 @@ async function seedSavedProfile(page) {
             schema: 1, data, charts: [{ Month: month }], chartsMarkup: "",
             views: { [month]: {
                 date: month, sessions: [], totalEnergy: 12.5, totalPrice: 0, totalMargin: 0, chargingSessions: 1,
-                markup: content.innerHTML,
+                markup: content.innerHTML, markupVersion: window.WattpilotLocal.markupVersion,
             } },
         };
         const next = {
@@ -153,7 +153,7 @@ async function seedSavedProfile(page) {
                 await page.locator("#wattpilot-key").fill("synthetic-static-replacement");
                 await page.locator("#key-save").click();
                 await page.waitForFunction(() => window.WattpilotLocal.get()?.key === "synthetic-static-replacement");
-                await page.getByText("Key saved locally. Check the sync status for the initial fetch.", { exact: true }).waitFor();
+                await page.getByText("Key saved locally. Check the sync status for the full history download.", { exact: true }).waitFor();
             }
             if (serviceWorkers === "allow") {
                 await context.setOffline(true);
@@ -166,7 +166,7 @@ async function seedSavedProfile(page) {
                 }
                 assert.equal(await page.locator("#navigation-notice").isVisible(), false);
                 const cached = await page.evaluate(async () => {
-                    const cache = await caches.open("wattpilot-shell-v10");
+                    const cache = await caches.open("wattpilot-shell-v11");
                     return (await cache.keys()).map((request) => new URL(request.url).pathname);
                 });
                 assert.ok(!cached.some((url) => url.startsWith("/api/")));

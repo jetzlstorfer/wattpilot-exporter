@@ -6,8 +6,8 @@
   "start_url": "/offline-shell",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#059669",
+  "background_color": "#1b5fd0",
+  "theme_color": "#1b5fd0",
   "icons": [
     {
       "src": "/static/icon-192.png",

@@ -7,252 +7,281 @@
     {{ template "initial-theme" }}
     <title>Wattpilot Dashboard</title>
     {{ template "app-assets" }}
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
-    <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#059669">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Wattpilot">
-    <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v10/dashboard.css">
 </head>
-<body class="dashboard-page bg-gray-950 text-gray-100 min-h-screen antialiased">
-
+<body>
+    <!--
+    THESIS: A charging month is a sky. The sun's elevation is the month's Eco/PV share; every charging day is a two-ink disc on an almanac calendar, sized by kWh. No KPI cards, no table as the story.
+    OWN-WORLD: Austrian Mandlkalender meets the alpine weather report: Foehn-blue sky closed by an indigo ridge with snow, white almanac paper, solid yellow suns with pale rings, two-ink pictograms, Bricolage Grotesque headlines. Night theme: starry navy sky and navy paper.
+    STORY: Open the app and see whether the month was sunny or grey, how much was charged and what to claim, in two seconds. Tap a day for its session. Desktop: pick a month, download Excel.
+    FIRST VIEWPORT: Header on the sky, month line with Excel action, sun on its arc beside the almanac sentence, battery and road estimates on the horizon, calendar discs below.
+    FORM: Sun Almanac, grounded direction 4 of 7, seed 60dc25d1. Mobile sky over paper; desktop wide sky band, calendar left, sessions, totals and forecast right.
+    -->
     {{ template "app-header" }}
 
-    <main data-page="dashboard" class="app-main max-w-6xl mx-auto px-6 py-10">
+    <main id="main-content" data-page="dashboard" class="app-main">
 
         <div id="dashboard-content">
         {{ block "dashboard-content" . }}
+        <section class="sky-field" aria-labelledby="month-title" {{ if .OfflineShell }}data-sun="0.62"{{ else if .Sessions }}data-sun="{{ skyLevel .EcoShare }}"{{ else }}data-empty{{ end }}>
+            <div class="sun-layer" aria-hidden="true"></div>
+            <div class="wrap sky-inner">
+                <div class="monthline">
+                    <a id="prev-month" data-month="{{ .PrevMonth }}" href="?date={{ .PrevMonth }}" class="mstep" aria-label="Previous month: {{ .PrevMonth }}" {{ if not .PrevMonth }}hidden{{ end }}>
+                        <svg class="ic" aria-hidden="true"><use href="#i-chev-l"></use></svg>
+                    </a>
+                    <div class="mtitle">
+                        <h1 id="month-title" class="mname" tabindex="-1">{{ if .MonthName }}{{ .MonthName }} <span class="mname-year">{{ .Year }}</span>{{ else }}{{ .FormattedDate }}{{ end }}<svg class="ic mname-caret" aria-hidden="true"><use href="#i-chev-d"></use></svg></h1>
+                        <select id="month-select" class="month-select" aria-label="Choose a month">
+                            <option value="{{ .Date }}">{{ .FormattedDate }}</option>
+                        </select>
+                    </div>
+                    <a id="next-month" data-month="{{ .NextMonth }}" href="?date={{ .NextMonth }}" class="mstep" aria-label="Next month: {{ .NextMonth }}" {{ if not .NextMonth }}hidden{{ end }}>
+                        <svg class="ic" aria-hidden="true"><use href="#i-chev-r"></use></svg>
+                    </a>
+                    <button id="download-month" type="button" data-export-month="{{ .Date }}" class="btn btn-sun excel-button" aria-label="Download {{ .FormattedDate }} as Excel" title="Excel export needs a connection to the Go host">
+                        <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
+                        <span class="download-label">Download Excel</span>
+                    </button>
+                </div>
 
-        <!--
-        THESIS: Each charging session is a measured row, not a dashboard card.
-        OWN-WORLD: White ledger stock, navy rules, purple energy marks, and one red selection.
-        STORY: Read the month's energy pattern, then open a session for its details.
-        FIRST VIEWPORT: Month and Excel action, energy and official-rate amount, then the session ledger.
-        FORM: Mobile-first ruled session ledger; desktop foregrounds month selection and Excel export.
-        -->
-        <div class="dashboard-heading flex justify-between gap-4 mb-10">
-            <div class="dashboard-heading-copy">
-                <h1 id="month-title" class="text-4xl font-extrabold text-white tracking-tight">{{ .FormattedDate }}</h1>
-                <p class="dashboard-heading-note">Charging ledger</p>
-            </div>
-            <div class="month-navigation">
-                <a id="prev-month" data-month="{{ .PrevMonth }}" href="?date={{ .PrevMonth }}" class="month-step" aria-label="Previous month: {{ .PrevMonth }}" {{ if not .PrevMonth }}hidden{{ end }}>
-                    &lsaquo;
-                </a>
-                <select id="month-select" class="month-select" aria-label="Choose a month">
-                    <option value="{{ .Date }}">{{ .FormattedDate }}</option>
-                </select>
-                <a id="next-month" data-month="{{ .NextMonth }}" href="?date={{ .NextMonth }}" class="month-step" aria-label="Next month: {{ .NextMonth }}" {{ if not .NextMonth }}hidden{{ end }}>
-                    &rsaquo;
-                </a>
-                <button id="download-month" type="button" data-export-month="{{ .Date }}" class="excel-button" aria-label="Download {{ .FormattedDate }} as Excel" title="Excel export needs a connection to the Go host">
-                    <svg class="download-icon" width="22" height="22" aria-hidden="true"><use href="/static/app-icons.svg#download"></use></svg>
-                    <span class="download-label">Download Excel</span>
-                </button>
-            </div>
-        </div>
+                {{ if .Error }}
+                <p class="sky-alert" role="alert"><strong>Data unavailable.</strong> {{ .Error }}</p>
+                {{ end }}
 
-        <p data-online-note class="text-sm text-gray-400 mb-4" hidden>Excel export and new calculations need a connection to the Go host. Saved months remain available.</p>
-        <!-- Error banner -->
-        {{ if .Error }}
-        <div class="mb-8 rounded-2xl bg-red-950/60 border border-red-500/30 px-6 py-4 flex items-center gap-4">
-            <span class="text-2xl">⚠️</span>
-            <div>
-                <span class="text-red-300 font-semibold block">Data Unavailable</span>
-                <span class="text-red-400 text-sm">{{ .Error }}</span>
-            </div>
-        </div>
-        {{ end }}
+                <div id="charging-banner" class="charging-state" role="status" {{ if not (and .IsCurrentMonth .IsCharging) }}hidden{{ end }}>
+                    <span class="pulse-dot" aria-hidden="true"></span>
+                    <span id="charging-label">Vehicle was charging at the last data update</span>
+                </div>
 
-        <section id="empty-state" class="card rounded-2xl p-6 mb-8" {{ if not .OfflineShell }}hidden{{ end }}>
-            <h2 class="text-lg font-bold text-white mb-1">Your charging data, on this device</h2>
-            <p id="empty-detail" class="text-sm text-gray-400">Add your Wattpilot export key in Settings to get started. No app account is needed.</p>
-            <a href="/settings" class="sync-button mt-4">Set up Wattpilot</a>
+                <div class="stage-copy" data-arc-top>
+                    <section id="empty-state" class="welcome" {{ if not .OfflineShell }}hidden{{ end }}>
+                        <h2 class="welcome-title">Your charging data, on this device</h2>
+                        <p id="empty-detail" class="welcome-detail">Add your Wattpilot export key in Settings to get started. No app account is needed.</p>
+                        <a href="/settings" class="btn btn-sun">Set up Wattpilot</a>
+                    </section>
+                    {{ if not .OfflineShell }}
+                    {{ if .Sessions }}
+                    <p class="sentence">
+                        <span class="l l1"><span id="energy" class="n">{{ whole .TotalEnergy }}<span class="dec">{{ decimals .TotalEnergy }}</span></span><span class="w"><span class="w1">kWh</span><span class="w2">charged{{ if .IsCurrentMonth }} so far{{ end }}</span></span></span>
+                        <span class="l l2"><span id="cost" class="n">€ {{ printf "%.2f" .TotalPrice }}</span></span>
+                        <span class="l3">to claim{{ if .IsCurrentMonth }} so far{{ end }}<span class="lbl">official-rate amount (Sachbezug)</span></span>
+                    </p>
+                    <p class="quiet">
+                        <svg class="ic" aria-hidden="true"><use href="#{{ if ge .EcoShare 0.3 }}i-sun{{ else }}i-cloud{{ end }}"></use></svg>
+                        <span>{{ .EcoPercent }} % sun<span class="sr-only"> share, charged in Eco mode from PV surplus</span> · {{ .ChargingSessions }} {{ if eq .ChargingSessions 1 }}session{{ else }}sessions{{ end }}{{ if .SoFarDay }} · up to {{ .SoFarDay }} {{ printf "%.3s" .MonthName }}{{ end }}</span>
+                    </p>
+                    {{ else }}
+                    <p class="sentence sentence--empty"><span class="l-empty">No charging in {{ .FormattedDate }}</span></p>
+                    <p class="quiet"><svg class="ic" aria-hidden="true"><use href="#i-moon"></use></svg><span>A quiet month. Its page and Excel report are still here.</span></p>
+                    {{ end }}
+                    {{ end }}
+                    <p data-online-note class="saved-note" hidden><svg class="ic" aria-hidden="true"><use href="#i-archive"></use></svg><span>Offline · showing saved data. Excel export and new calculations need a connection.</span></p>
+                </div>
+            </div>
+            <div class="ridge-slot">{{ template "ridge" }}</div>
         </section>
 
         <div id="dashboard" {{ if .OfflineShell }}hidden{{ end }}>
-        <!-- Charging status banner -->
-        <div id="charging-banner" class="charging-state" role="status" {{ if not (and .IsCurrentMonth .IsCharging) }}hidden{{ end }}>
-            <span class="pulse-dot" aria-hidden="true"></span>
-            <span id="charging-label">Vehicle was charging at the last data update</span>
-        </div>
-
-        <section class="monthly-summary" aria-label="Monthly charging totals" {{ if not .Sessions }}hidden{{ end }}>
-            <div class="ledger-totals">
-            <div class="ledger-total">
-                <span class="ledger-total-label">Energy</span>
-                <span class="ledger-value-line"><span id="energy" class="ledger-total-value">{{ printf "%.2f" .TotalEnergy }}</span><small class="ledger-total-unit">kWh</small></span>
-            </div>
-            <div class="ledger-total">
-                <span class="ledger-total-label">Official-rate amount</span>
-                <span id="cost" class="ledger-total-value">€ {{ printf "%.2f" .TotalPrice }}</span>
-            </div>
-            </div>
-            <details class="dashboard-disclosure monthly-breakdown">
-                <summary>More monthly totals</summary>
-                <div class="ledger-totals ledger-secondary">
-                    <div class="ledger-total">
-                        <span class="ledger-total-label">Estimated margin</span>
-                        <span id="margin" class="ledger-total-value">€ {{ printf "%.2f" .TotalMargin }}</span>
+            {{ if or (gt .BatteryCapacity 0.0) (gt .Consumption 0.0) }}
+            <div class="band">
+                <div class="wrap band-grid">
+                    {{ if gt .BatteryCapacity 0.0 }}
+                    <div class="meta">
+                        <div class="meta-glyphs">{{ range .Batteries }}<svg class="batt" viewBox="0 0 30 16" aria-hidden="true" focusable="false"><rect class="batt-body" x="1" y="1" width="25" height="14" rx="3"/><path class="batt-tip" d="M28.7 5.6v4.8"/><rect class="batt-fill" x="3.5" y="3.5" width="20" height="9" rx="1.4" style="transform:scaleX({{ printf "%.3f" . }})"/></svg>{{ end }}</div>
+                        <p class="meta-text"><b>{{ if .Sessions }}≈ {{ printf "%.1f" .BatteryFills }} battery {{ if eq (printf "%.1f" .BatteryFills) "1.0" }}fill{{ else }}fills{{ end }}{{ else }}No battery fills{{ end }}</b>est. with a {{ printf "%g" .BatteryCapacity }} kWh battery</p>
                     </div>
-                    <div class="ledger-total">
-                        <span class="ledger-total-label">Sessions</span>
-                        <span id="count" class="ledger-total-value">{{ .ChargingSessions }}</span>
+                    {{ end }}
+                    {{ if gt .Consumption 0.0 }}
+                    <div class="meta">
+                        <div class="meta-glyphs"><svg class="road" viewBox="0 0 58 26" aria-hidden="true" focusable="false"><path class="road-edge" d="M2 25C14 18 24 12 36 9S50 5 56 4"/><path class="road-edge" d="M24 25C32 19 39 14 45 11S53 7 57 6"/><path class="road-dash" d="M13 25C22 18.5 31 13 40.5 10S52 6 56.5 5" stroke-dasharray="4 5"/></svg></div>
+                        <p class="meta-text"><b>{{ if .Sessions }}≈ {{ thousands .RangeKm }} km of range{{ else }}No range added{{ end }}</b>est. at {{ printf "%g" .Consumption }} kWh/100 km</p>
                     </div>
-                </div>
-            </details>
-        </section>
-
-        <section id="sessions-card" class="session-ledger" aria-labelledby="session-ledger-title" {{ if not .Sessions }}hidden{{ end }}>
-            <div class="session-ledger-heading">
-                <h2 id="session-ledger-title">Charging sessions</h2>
-                <span>Newest first · bar length shows energy</span>
-            </div>
-            <div class="session-ledger-columns" aria-hidden="true">
-                <span>Ended</span><span>Energy</span><span>Official-rate amount</span>
-            </div>
-            <div class="session-ledger-rows">
-                {{ range .Sessions }}
-                <details class="session-entry">
-                    <summary class="session-summary">
-                        <time class="session-time">{{ .EndTime }}</time>
-                        <span class="session-energy">
-                            <span class="session-energy-track" aria-hidden="true"><span class="session-energy-bar" style="width: {{ .EnergyPercent }}%"></span></span>
-                            <span class="session-energy-value">{{ printf "%.2f" .Energy }} <small>kWh</small></span>
-                        </span>
-                        <span class="session-amount">€ {{ printf "%.2f" .Price }}</span>
-                    </summary>
-                    <div class="session-details">
-                        <dl>
-                            <div><dt>Started</dt><dd>{{ .StartTime }}</dd></div>
-                            <div><dt>Ended</dt><dd>{{ .EndTime }}</dd></div>
-                            <div><dt>Duration</dt><dd>{{ .Duration }}</dd></div>
-                            <div><dt>Energy</dt><dd>{{ printf "%.2f" .Energy }} kWh</dd></div>
-                            <div><dt>Official-rate amount</dt><dd>€ {{ printf "%.2f" .Price }}</dd></div>
-                        </dl>
-                    </div>
-                </details>
-                {{ end }}
-            </div>
-        </section>
-
-        <!-- Charging outlook -->
-        <details id="forecast-disclosure" class="dashboard-disclosure forecast-disclosure">
-            <summary><h2>Weather and PV forecast</h2></summary>
-        <div id="forecast-panel">
-            {{ block "forecast-content" . }}
-            <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6 mb-6">
-                <div>
-                    <p class="saved-forecast-note" hidden>Saved forecast, not live weather. Reconnect to update it.</p>
-                    {{ if .Forecast.Configured }}
-                    <p class="text-sm text-gray-400 mt-2">Plan charging around the next 24 hours of local weather and estimated solar production.</p>
-                    {{ else }}
-                    <p class="text-sm text-gray-400 mt-2">Forecast cards appear once home coordinates are configured.</p>
                     {{ end }}
                 </div>
-                {{ if .Forecast.LastUpdated }}
-                <div class="text-sm text-gray-400">
-                    Last updated {{ .Forecast.LastUpdated }}
-                </div>
-                {{ end }}
             </div>
+            {{ end }}
 
-            {{ if .Forecast.Configured }}
-                {{ if .Forecast.Available }}
-                    <div class="forecast-summary-grid mb-6 items-stretch">
-                        <div class="forecast-group">
-                            <div class="forecast-group-label">
-                                Weather
+            <div class="paper">
+                <div class="wrap dash-grid">
+                    <div class="dash-main">
+                        <section class="block" aria-labelledby="cal-title">
+                            <div class="block-head">
+                                <h2 id="cal-title" class="sec-h">Charging days</h2>
+                                <p class="block-note">{{ if .Sessions }}Tap a disc for its session{{ else }}No charging days this month{{ end }}</p>
                             </div>
-                            <div class="flex items-end gap-2">
-                                <div class="forecast-reading">{{ printf "%.1f" .Forecast.CurrentTemperature }}°C</div>
-                                <div class="text-sm text-gray-400 mb-1">{{ .Forecast.CurrentWeather }}</div>
+                            <div class="cal" role="group" aria-labelledby="cal-title">
+                                <span class="cal-wd" aria-hidden="true">M</span><span class="cal-wd" aria-hidden="true">T</span><span class="cal-wd" aria-hidden="true">W</span><span class="cal-wd" aria-hidden="true">T</span><span class="cal-wd" aria-hidden="true">F</span><span class="cal-wd" aria-hidden="true">S</span><span class="cal-wd is-sunday" aria-hidden="true">S</span>
+                                {{ range $i, $c := .Calendar }}{{ if $c.Blank }}<span class="cal-cell cal-blank" aria-hidden="true"></span>{{ else if $c.Charge }}<button type="button" class="cal-cell has-disc{{ if $c.Sunday }} is-sunday{{ end }}{{ if $c.Today }} is-today{{ end }}" data-day="{{ $c.Day }}" style="--s:{{ printf "%.3f" $c.Charge.Size }};--i:{{ $i }}" aria-label="{{ $c.Weekday }} {{ $c.Day }}: {{ printf "%.2f" $c.Charge.Energy }} kWh, {{ $c.Charge.EcoPercent }} % sun share{{ if gt (len $c.Charge.Sessions) 1 }}, {{ len $c.Charge.Sessions }} sessions{{ end }}. Show details"><span class="cal-num">{{ $c.Day }}</span><span class="cal-disc-slot">{{ pie $c.Charge.EcoShare "disc" }}</span>{{ if gt (len $c.Charge.Sessions) 1 }}<span class="cal-multi" aria-hidden="true">×{{ len $c.Charge.Sessions }}</span>{{ end }}</button>{{ else if $c.Today }}<span class="cal-cell is-today{{ if $c.Sunday }} is-sunday{{ end }}"><span class="cal-num"><span class="sr-only">Today, </span>{{ $c.Day }}</span><span class="cal-today" aria-hidden="true">today</span></span>{{ else }}<span class="cal-cell{{ if $c.Sunday }} is-sunday{{ end }}{{ if $c.Future }} is-future{{ end }}" aria-hidden="true"><span class="cal-num">{{ $c.Day }}</span></span>{{ end }}{{ end }}
                             </div>
-                            <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
-                                <div>
-                                    <span class="text-gray-500 block text-xs">Cloud Cover</span>
-                                    <span class="text-white font-semibold">{{ .Forecast.CurrentCloudCover }}%</span>
-                                </div>
-                                <div>
-                                    <span class="text-gray-500 block text-xs">Rain Risk</span>
-                                    <span class="text-white font-semibold">{{ .Forecast.CurrentRainRisk }}%</span>
-                                </div>
-                            </div>
-                        </div>
+                            <ul class="legend" aria-label="Calendar legend">
+                                <li><span class="legend-swatch is-sun" aria-hidden="true"></span>Sun share · charged in Eco mode (PV surplus)</li>
+                                <li><span class="legend-swatch is-grid" aria-hidden="true"></span>Grid</li>
+                                <li><span class="legend-sizes" aria-hidden="true"><i></i><i></i><i></i></span>Disc size = kWh</li>
+                            </ul>
+                        </section>
+                    </div>
 
-                        <div class="forecast-group">
-                            <div class="forecast-group-label">
-                                Best charging window
+                    <div class="dash-side">
+                        <section id="sessions-card" class="block session-ledger" aria-labelledby="session-ledger-title">
+                            <div class="block-head">
+                                <h2 id="session-ledger-title" class="sec-h">Charging sessions</h2>
+                                {{ if .Sessions }}<p class="block-note">Newest first</p>{{ end }}
                             </div>
-                            <div class="flex-1 flex flex-col justify-between">
-                            {{ if .Forecast.BestWindowLabel }}
-                            <div>
-                                <div class="forecast-reading">{{ .Forecast.BestWindowLabel }}</div>
-                                <div class="mt-3">
-                                    <span class="text-gray-400 block text-xs">Est. PV Energy</span>
-                                    <span class="text-white font-semibold text-lg">{{ printf "%.2f" .Forecast.BestWindowEnergy }} kWh</span>
-                                </div>
+                            {{ if .Sessions }}
+                            <div class="s-head" aria-hidden="true">kWh · official-rate amount</div>
+                            <div class="session-ledger-rows">
+                                {{ range .Sessions }}
+                                <details class="session-entry srow">
+                                    <summary class="session-summary">
+                                        {{ pie (mul .Eco 0.01) "s-pie" }}
+                                        <span class="s-when"><span class="s-date">{{ .DayLabel }}</span><span class="s-time session-time">{{ .StartClock }} → {{ .EndClock }}{{ if .NextDay }}<sup aria-hidden="true">+1</sup><span class="sr-only"> next day</span>{{ end }}</span></span>
+                                        <span class="s-vals"><span class="s-kwh session-energy-value">{{ printf "%.2f" .Energy }} <small>kWh</small></span><span class="s-eur">€ {{ printf "%.2f" .Price }}</span></span>
+                                        <svg class="ic s-chev" aria-hidden="true"><use href="#i-chev-d"></use></svg>
+                                    </summary>
+                                    <div class="session-details s-detail">
+                                        <dl class="facts">
+                                            <div><dt>Started</dt><dd>{{ .StartTime }}</dd></div>
+                                            <div><dt>Ended</dt><dd>{{ .EndTime }}</dd></div>
+                                            <div><dt>Duration</dt><dd>{{ .Duration }}</dd></div>
+                                            <div><dt>Energy</dt><dd>{{ printf "%.2f" .Energy }} kWh</dd></div>
+                                            <div><dt>Official-rate amount</dt><dd>€ {{ printf "%.2f" .Price }}</dd></div>
+                                            {{ if gt .MaxPower 0.0 }}<div><dt>Max power</dt><dd>{{ printf "%.1f" .MaxPower }} kW</dd></div>{{ end }}
+                                            <div class="wide"><dt>Sun share</dt><dd>{{ printf "%.0f" .Eco }} % · {{ if ge .Eco 100.0 }}all Eco mode (PV surplus){{ else if gt .Eco 0.0 }}Eco mode (PV surplus){{ else }}from the grid{{ end }}</dd></div>
+                                        </dl>
+                                    </div>
+                                </details>
+                                {{ end }}
                             </div>
                             {{ else }}
-                            <div>
-                                <div class="forecast-reading">Limited sunlight</div>
-                                <div class="mt-3 text-sm text-gray-400">Cloud cover will limit solar output in the next 24 hours</div>
+                            <div class="empty-day">
+                                <svg class="ic" aria-hidden="true"><use href="#i-moon"></use></svg>
+                                <div><strong>No sessions in {{ .FormattedDate }}</strong>Nothing was charged this month, so the calendar stays blank. Its Excel report is still available.</div>
                             </div>
                             {{ end }}
-                            </div>
-                        </div>
+                        </section>
 
-                        <div class="forecast-group">
-                            <div class="forecast-group-label">
-                                Estimated solar production
+                        {{ if .Sessions }}
+                        <details class="dashboard-disclosure monthly-breakdown fold">
+                            <summary>
+                                <svg class="ic fold-ic" aria-hidden="true"><use href="#i-euro"></use></svg>
+                                <h2 class="fold-h">More monthly totals</h2>
+                                <span class="fold-chev" aria-hidden="true"><svg class="ic"><use href="#i-chev-d"></use></svg></span>
+                            </summary>
+                            <div class="fold-body">
+                                <dl class="ledger">
+                                    <div><dt>Estimated margin</dt><dd id="margin">€ {{ printf "%.2f" .TotalMargin }}</dd><dd class="note">Official-rate value minus purchase cost and the grid fee. Sessions charged 100 % in Eco mode keep their full official value. An estimate.</dd></div>
+                                    <div><dt>Sessions</dt><dd id="count">{{ .ChargingSessions }}</dd><dd class="note">Charging sessions that ended in {{ .FormattedDate }}.</dd></div>
+                                    <div><dt>Purchase cost</dt><dd>€ {{ printf "%.2f" .PurchaseCost }}</dd><dd class="note">What the electricity cost at your purchase price (€ {{ printf "%.5f" .PurchaseRate }}/kWh this month).</dd></div>
+                                    <div><dt>Grid fee</dt><dd>€ {{ printf "%.2f" .NetworkFee }}</dd><dd class="note">Monthly flat fee, subtracted from the margin.</dd></div>
+                                    <div><dt>Official rate used</dt><dd>€ {{ printf "%.5f" .OfficialRate }}/kWh</dd><dd class="note">Sachbezug rate that sets the official-rate amount of € {{ printf "%.2f" .TotalPrice }}.</dd></div>
+                                    <div><dt>Charging hours</dt><dd>{{ printf "%.1f" .ChargingHours }} h</dd><dd class="note">Plugged-in time across all sessions, start to end.</dd></div>
+                                </dl>
                             </div>
-                            <div class="flex-1 space-y-3 flex flex-col justify-between">
-                                <div>
+                        </details>
+                        {{ end }}
+
+                        <details id="forecast-disclosure" class="dashboard-disclosure forecast-disclosure fold">
+                            <summary>
+                                <svg class="ic fold-ic" aria-hidden="true"><use href="#i-cloud-sun"></use></svg>
+                                <h2 class="fold-h">Tomorrow’s sky <span class="fold-sub">· weather and PV forecast (estimate)</span></h2>
+                                <span class="fold-chev" aria-hidden="true"><svg class="ic"><use href="#i-chev-d"></use></svg></span>
+                            </summary>
+                            <div id="forecast-panel" class="fold-body">
+                                {{ block "forecast-content" . }}
+                                {{ if .Forecast.Configured }}
+                                    {{ if .Forecast.Available }}
+                                    <p class="saved-forecast-note fc-saved" hidden>Forecast from {{ if .Forecast.LastUpdated }}{{ .Forecast.LastUpdated }}{{ else }}an earlier check{{ end }}. Not live weather.</p>
+                                    <p class="fc-intro"><strong>An estimate for planning, not a measurement.</strong> The next 24 hours of weather and estimated solar production at home.</p>
+                                    {{ if .Forecast.BestWindowLabel }}
+                                    <div class="fc-best">
+                                        <svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg>
+                                        <div><b>Best charging window: {{ .Forecast.BestWindowLabel }}</b><span>est. {{ printf "%.2f" .Forecast.BestWindowEnergy }} kWh of PV in that window</span></div>
+                                    </div>
+                                    {{ else }}
+                                    <div class="fc-best is-low">
+                                        <svg class="ic" aria-hidden="true"><use href="#i-cloud"></use></svg>
+                                        <div><b>Limited sunlight</b><span>Cloud cover will limit solar output in the next 24 hours.</span></div>
+                                    </div>
+                                    {{ end }}
+                                    <ul class="fc-facts">
+                                        <li class="fc-fact"><svg class="ic" aria-hidden="true"><use href="#i-thermo"></use></svg><span class="fc-k">Weather now</span><span class="fc-v">{{ printf "%.1f" .Forecast.CurrentTemperature }} °C · {{ .Forecast.CurrentWeather }}</span></li>
+                                        <li class="fc-fact"><svg class="ic" aria-hidden="true"><use href="#i-cloud"></use></svg><span class="fc-k">Cloud cover</span><span class="fc-v">{{ .Forecast.CurrentCloudCover }} %</span></li>
+                                        <li class="fc-fact"><svg class="ic" aria-hidden="true"><use href="#i-rain"></use></svg><span class="fc-k">Rain risk</span><span class="fc-v">{{ .Forecast.CurrentRainRisk }} %</span></li>
+                                        <li class="fc-fact"><svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg><span class="fc-k">PV today (est.)</span><span class="fc-v">{{ printf "%.2f" .Forecast.ExpectedPVToday }} kWh</span></li>
+                                        <li class="fc-fact"><svg class="ic" aria-hidden="true"><use href="#i-sunrise"></use></svg><span class="fc-k">PV tomorrow (est.)</span><span class="fc-v">{{ printf "%.2f" .Forecast.ExpectedPVTomorrow }} kWh</span></li>
+                                    </ul>
+                                    {{ $strip := forecastStrip .Forecast }}
+                                    <figure class="fc-strip" style="--n:{{ $strip.Count }}">
+                                        <div class="fc-plot" role="img" aria-label="Next {{ $strip.Count }} hours: estimated PV per hour as bars and temperature as a line, from {{ $strip.Low.Label }} to {{ $strip.High.Label }}.{{ if .Forecast.BestWindowLabel }} Best charging window {{ .Forecast.BestWindowLabel }}.{{ end }}">
+                                            <div class="fc-cols">{{ range $strip.Columns }}<span class="fc-col{{ if .Best }} is-best{{ end }}{{ if .Night }} is-night{{ end }}{{ if .Day }} is-day{{ end }}"><i class="fc-bar" style="--pv:{{ printf "%.3f" .PV }}"></i></span>{{ end }}</div>
+                                            {{ if $strip.HasBest }}<span class="fc-bestlabel" style="left:{{ printf "%.2f" $strip.BestLeft }}%;width:{{ printf "%.2f" $strip.BestWidth }}%">Best</span>{{ end }}
+                                            <svg class="fc-temp-svg" viewBox="0 0 {{ $strip.Count }} 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polyline class="fc-temp" points="{{ $strip.Points }}"/></svg>
+                                            <span class="fc-mark" style="left:{{ printf "%.2f" $strip.Low.Left }}%;top:{{ printf "%.2f" $strip.Low.Top }}%">{{ $strip.Low.Label }}</span>
+                                            <span class="fc-mark is-high" style="left:{{ printf "%.2f" $strip.High.Left }}%;top:{{ printf "%.2f" $strip.High.Top }}%">{{ $strip.High.Label }}</span>
+                                        </div>
+                                        <div class="fc-axis" aria-hidden="true">{{ range $i, $c := $strip.Columns }}<span>{{ if eq $i 0 }}<b class="fc-now">Now</b>{{ else if $c.Day }}<b>{{ $c.Day }}</b>{{ else if $c.ShowHour }}{{ $c.Hour }}{{ end }}</span>{{ end }}</div>
+                                        <figcaption class="fc-legend"><span><i class="k-bar"></i>PV estimate per hour</span><span><i class="k-temp"></i>Temperature</span>{{ if .Forecast.BestWindowLabel }}<span><i class="k-best"></i>Best window</span>{{ end }}{{ if $strip.HasPV }}<span><i class="k-night"></i>No PV (night)</span>{{ end }}</figcaption>
+                                    </figure>
+                                    {{ else }}
+                                    <p class="fc-warning">{{ if .Forecast.Warning }}{{ .Forecast.Warning }}{{ else }}Forecast data is not available yet.{{ end }}</p>
+                                    {{ end }}
+                                {{ else }}
+                                <div class="fc-setup">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-house"></use></svg>
                                     <div>
-                                        <span class="text-gray-500 text-xs">Today</span>
-                                        <div class="forecast-reading">{{ printf "%.2f" .Forecast.ExpectedPVToday }} <small>kWh</small></div>
+                                        <strong>Enable weather and PV planning</strong>
+                                        <p>Add latitude, longitude and optional PV size in Settings to get a daily charging recommendation.</p>
+                                        <a href="/settings" class="btn btn-line btn-sm">Configure forecasts</a>
                                     </div>
                                 </div>
-                                <div>
-                                    <div>
-                                        <span class="text-gray-500 text-xs">Tomorrow</span>
-                                        <div class="forecast-reading">{{ printf "%.2f" .Forecast.ExpectedPVTomorrow }} <small>kWh</small></div>
-                                    </div>
-                                </div>
+                                {{ end }}
+                                {{ end }}
                             </div>
-                        </div>
-                    </div>
-
-                <div class="forecast-chart">
-                    <div class="mb-4">
-                        <h3 class="text-base font-semibold text-white">24-hour forecast</h3>
-                        <p class="text-sm text-gray-500">Temperature line with PV estimate bars. Highlighted bars mark the recommended charging window.</p>
-                    </div>
-                    <div class="relative" style="height:300px;">
-                        <canvas id="forecastChart" role="img" aria-label="Temperature and estimated solar production for the next 24 hours"></canvas>
+                        </details>
                     </div>
                 </div>
-                {{ else }}
-                <div class="rounded-2xl border border-amber-500/20 bg-amber-950/20 px-5 py-4 text-sm text-amber-200">
-                    {{ if .Forecast.Warning }}{{ .Forecast.Warning }}{{ else }}Forecast data is not available yet.{{ end }}
-                </div>
-                {{ end }}
-            {{ else }}
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <div>
-                    <div class="text-white font-semibold mb-1">Enable weather and PV planning</div>
-                    <div class="text-sm text-gray-400">Add latitude, longitude, and optional PV size in Settings to get a daily charging recommendation.</div>
-                </div>
-                <a href="/settings" class="sync-settings-link">Configure forecasts</a>
             </div>
+
+            {{ range .Days }}
+            <template id="day-{{ .Day }}" data-sun="{{ skyLevel .EcoShare }}">
+                <div class="day-sky">
+                    <div class="sheet-grip" aria-hidden="true"></div>
+                    <div class="day-sun" aria-hidden="true"></div>
+                    {{ if lt .EcoShare 0.3 }}<svg class="day-cloud" viewBox="0 0 150 60" aria-hidden="true" focusable="false"><g class="cl-back"><circle cx="38" cy="46" r="22"/><circle cx="78" cy="34" r="30"/><circle cx="120" cy="44" r="24"/></g><g class="cl-front"><circle cx="56" cy="54" r="20"/><circle cx="96" cy="52" r="25"/><circle cx="134" cy="56" r="17"/><circle cx="20" cy="58" r="14"/></g></svg>{{ end }}
+                    {{ template "ridge" }}
+                    <div class="day-head">
+                        <div>
+                            <h2 class="day-title" id="day-title">{{ .Label }}</h2>
+                            <p class="day-sub">{{ if ge .EcoShare 0.995 }}All sun · charged in Eco mode (PV surplus){{ else if le .EcoShare 0.005 }}From the grid · no Eco-mode share{{ else }}{{ .EcoPercent }} % sun · partly in Eco mode (PV surplus){{ end }}</p>
+                        </div>
+                        <button type="button" class="icon-button on-sky" data-close-sheet aria-label="Close session details"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
+                    </div>
+                </div>
+                {{ $count := len .Sessions }}
+                {{ range $index, $s := .Sessions }}
+                <section class="day-session" aria-label="Session {{ add1 $index }} of {{ $count }}">
+                    {{ if gt $count 1 }}<h3>Session {{ add1 $index }} of {{ $count }}</h3>{{ end }}
+                    <dl class="day-list">
+                        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-plug"></use></svg><span>Started<small>{{ $s.DayLabel }}</small></span></dt><dd>{{ $s.StartClock }}</dd></div>
+                        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-plug-out"></use></svg><span>Ended<small>{{ if $s.NextDay }}next day · {{ $s.EndLabel }}{{ else }}same day{{ end }}</small></span></dt><dd>{{ $s.EndClock }}{{ if $s.NextDay }}<sup aria-hidden="true">+1</sup>{{ end }}</dd></div>
+                        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-clock"></use></svg><span>Duration<small>start to end</small></span></dt><dd>{{ $s.Duration }}</dd></div>
+                        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg><span>Energy<small>charged</small></span></dt><dd>{{ printf "%.2f" $s.Energy }} kWh</dd></div>
+                        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg><span>Sun share<small>{{ if gt $s.Eco 0.0 }}charged in Eco mode (PV surplus){{ else }}charged from the grid{{ end }}</small></span></dt><dd>{{ printf "%.0f" $s.Eco }} %</dd></div>
+                        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-euro"></use></svg><span>Official-rate amount<small>at € {{ printf "%.5f" $s.Rate }}/kWh</small></span></dt><dd>€ {{ printf "%.2f" $s.Price }}</dd></div>
+                        {{ if gt $s.MaxPower 0.0 }}<div><dt><svg class="ic" aria-hidden="true"><use href="#i-gauge"></use></svg><span>Max power<small>highest charging power</small></span></dt><dd>{{ printf "%.1f" $s.MaxPower }} kW</dd></div>{{ end }}
+                    </dl>
+                </section>
+                {{ end }}
+                {{ if or (gt .BatteryFills 0.0) (gt .RangeKm 0) }}
+                <p class="day-est">{{ if gt .BatteryFills 0.0 }}<span><svg class="ic" aria-hidden="true"><use href="#i-battery"></use></svg>≈ {{ printf "%.1f" .BatteryFills }} battery fill (est.)</span>{{ end }}{{ if gt .RangeKm 0 }}<span><svg class="ic" aria-hidden="true"><use href="#i-road"></use></svg>≈ {{ thousands .RangeKm }} km of range (est.)</span>{{ end }}</p>
+                {{ end }}
+                <div class="day-nav">
+                    {{ if .Prev }}<button type="button" class="btn btn-line btn-sm" data-day-nav="{{ .Prev }}" aria-label="Earlier: {{ .PrevLabel }}"><svg class="ic" aria-hidden="true"><use href="#i-chev-l"></use></svg><span>{{ .PrevLabel }}</span></button>{{ else }}<span></span>{{ end }}
+                    {{ if .Next }}<button type="button" class="btn btn-line btn-sm" data-day-nav="{{ .Next }}" aria-label="Later: {{ .NextLabel }}"><span>{{ .NextLabel }}</span><svg class="ic" aria-hidden="true"><use href="#i-chev-r"></use></svg></button>{{ end }}
+                </div>
+            </template>
             {{ end }}
-            {{ end }}
-        </div>
-        </details>
+            <dialog id="day-sheet" class="sheet" aria-labelledby="day-title"><div class="sheet-scroll" id="day-body"></div></dialog>
         </div>
         {{ end }}
         </div>
@@ -262,6 +291,6 @@
 
     {{ template "app-navigation" "dashboard" }}
 
-    <noscript><p class="max-w-6xl mx-auto px-6 pb-10">This local-first app needs JavaScript and browser storage. The host does not hold your charging history.</p></noscript>
+    <noscript><p class="wrap noscript">This local-first app needs JavaScript and browser storage. The host does not hold your charging history.</p></noscript>
 </body>
 </html>

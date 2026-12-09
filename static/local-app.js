@@ -1,7 +1,12 @@
 (function () {
     const storage = window.WattpilotOfflineStorage;
     const defaults = JSON.parse(document.getElementById("default-settings").textContent);
+    // Matches handlers.MarkupVersion. Saved views rendered for an older shell are rebuilt once online.
+    const MARKUP_VERSION = 2;
     let state, operation, error = "", clearing = false, started = false, lastAttempt = 0, lastForecastAttempt = 0;
+    let markupRebuildBlocked = false, forecastVersionBlocked = false;
+    // Any month drawn by another shell version marks the saved views as stale (older tabs merge single months).
+    const staleMarkup = (saved) => !!saved?.bundle && Object.values(saved.bundle.views || {}).some((view) => view.markupVersion !== MARKUP_VERSION);
     const listeners = new Set();
     const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("wattpilot-local-v1") : null;
     const monthPattern = /^20\d{2}-(0[1-9]|1[0-2])$/;
@@ -11,18 +16,26 @@
         return `${parts.find(p => p.type === "year").value}-${parts.find(p => p.type === "month").value}`;
     };
     const sessionMonth = ({ end }) => `${end.slice(6, 10)}-${end.slice(3, 5)}`;
+    // One date style everywhere, matching session times: 09.12.2026 10:02 (Vienna).
+    const stampFormat = new Intl.DateTimeFormat("en-GB", { calendar: "gregory", numberingSystem: "latn", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Vienna" });
+    const formatTime = (date) => {
+        const part = Object.fromEntries(stampFormat.formatToParts(date).map((p) => [p.type, p.value]));
+        return `${part.day}.${part.month}.${part.year} ${part.hour}:${part.minute}`;
+    };
 
     function notify() {
         const updated = state?.fetchedAt || "";
         const expires = updated ? new Date(Date.parse(updated) + state.settings.dataTTLMinutes * 60000).toISOString() : "";
         window.WattpilotShell.updateSync({
-            snapshot: state?.data ? { dataUpdatedAt: updated, dataExpiresAt: expires, dataUpdatedLabel: updated ? new Date(updated).toLocaleString() : "Imported - not verified" } : null,
+            snapshot: state?.data ? { dataUpdatedAt: updated, dataExpiresAt: expires, dataUpdatedLabel: updated ? formatTime(new Date(updated)) : "Imported - not verified" } : null,
             busy: !!operation, checking: !started, verified: !!updated, refreshState: error ? "failed" : "idle",
             error, pendingCalculation: !!state?.pendingCalculation,
             clearing, canSync: !!state?.key, paused: false,
         });
         if (state?.pendingCalculation && !error) {
             window.WattpilotShell.notice("Settings or restored data are saved locally. Displayed views use previous settings until online recalculation succeeds.");
+        } else if (staleMarkup(state) && !error) {
+            window.WattpilotShell.notice("Saved months were drawn by an earlier version of the app. They are redrawn automatically when connected.");
         }
         for (const listener of listeners) listener(state);
     }
@@ -136,6 +149,10 @@
             if (!Number.isFinite(s[key]) || s[key] < min || s[key] > max ||
                 (key.endsWith("Minutes") && !Number.isInteger(s[key]))) throw new Error(`Invalid setting: ${key}.`);
         }
+        // Estimate settings are newer than some saved profiles and backups; absent means the default.
+        for (const [key, max] of [["batteryCapacityKwh", 1000], ["consumptionKwhPer100Km", 200]]) {
+            if (s[key] !== undefined && (!Number.isFinite(s[key]) || s[key] < 0 || s[key] > max)) throw new Error(`Invalid setting: ${key}.`);
+        }
         for (const prices of [s.officialPrices, s.purchasePrices]) {
             if (!prices || Array.isArray(prices) || Object.keys(prices).length > 200) throw new Error("Invalid prices.");
             for (const [key, value] of Object.entries(prices)) {
@@ -200,7 +217,8 @@
         await ready;
         if (operation || !state || document.hidden || !navigator.onLine) return;
         const month = viennaMonth(new Date());
-        const needsCalculation = state.pendingCalculation || (!state.key && state.data && !state.bundle?.views[month]);
+        const needsCalculation = state.pendingCalculation || (!state.key && state.data && !state.bundle?.views[month]) ||
+            (staleMarkup(state) && !markupRebuildBlocked);
         const fetchData = full || (!needsCalculation && (force || !!error || !state.data || !state.fetchedAt ||
             !state.bundle?.views[month] || viennaMonth(new Date(state.fetchedAt)) !== month ||
             Date.now() - Date.parse(state.fetchedAt) >= state.settings.dataTTLMinutes * 60000));
@@ -231,6 +249,8 @@
             }
             const response = await request(fetchData ? "fetch" : "calculate", body, op.controller.signal);
             const result = validateBundle(fetchData && !full ? mergeMonth(captured, response, month) : response, fetchData);
+            // An older host cannot redraw views for this shell; do not ask it again in this session.
+            if (!fetchData && staleMarkup({ bundle: result })) markupRebuildBlocked = true;
             if (operation !== op) return;
             const next = await storage.change(captured, ({ restoredMonths, ...current }) => ({
                 ...current, data: result.data, bundle: result, pendingCalculation: false,
@@ -378,11 +398,14 @@
         if (!state?.data || operation || !navigator.onLine || document.hidden ||
             (!state.settings.homeLatitude && !state.settings.homeLongitude) ||
             Date.now() - lastForecastAttempt < 60000 ||
-            (state.forecast && Date.now() - Date.parse(state.forecast.fetchedAt) < state.settings.forecastTTLMinutes * 60000)) return;
+            (state.forecast && (state.forecast.markupVersion === MARKUP_VERSION || forecastVersionBlocked) &&
+                Date.now() - Date.parse(state.forecast.fetchedAt) < state.settings.forecastTTLMinutes * 60000)) return;
         lastForecastAttempt = Date.now();
         const captured = state;
         try {
             const result = validateForecast(await request("forecast", { settings: captured.settings }));
+            // A host on another shell version cannot draw this forecast; fall back to the normal interval.
+            forecastVersionBlocked = result.markupVersion !== MARKUP_VERSION;
             const next = await storage.change(captured, (saved) => ({ ...saved, forecast: result }));
             emit(next);
         } catch {
@@ -406,6 +429,8 @@
         subscribe(listener) { listeners.add(listener); if (state) listener(state); return () => listeners.delete(listener); },
         sync: calculate,
         viennaMonth,
+        formatTime,
+        markupVersion: MARKUP_VERSION,
         fullSync: () => calculate(true, { full: true }),
     };
     document.getElementById("sync-now").addEventListener("click", () => void calculate(true));

@@ -50,8 +50,8 @@ been approved.
 ## Evidence on Hand
 
 README.md describes the product and privacy model. templates/template.html,
-templates/charts.html, and templates/app-shell.html describe existing surfaces.
-static/dashboard.css contains the incumbent visual system.
+templates/charts.html, templates/settings.html and templates/app-shell.html describe
+existing surfaces. static/almanac.css and static/sky.js contain the visual system.
 
 ## Product Principles
 
