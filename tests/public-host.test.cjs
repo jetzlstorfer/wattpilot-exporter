@@ -1,8 +1,8 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { checkPublicHost } = require("../scripts/check-public-host.cjs");
+const { checkPublicHost, waitForPublicHost } = require("../scripts/check-public-host.cjs");
 
-function host(failure) {
+function host(failure, shell = () => "11") {
     const calls = [];
     const pages = { "/": "dashboard", "/dashboard": "dashboard", "/charts": "charts",
         "/settings": "settings", "/info": "info", "/offline-shell": "dashboard" };
@@ -14,8 +14,8 @@ function host(failure) {
             assert.equal(options.redirect, "manual");
             assert.equal(options.credentials, "omit");
             if (failure?.path === path) return failure.response;
-            if (pages[path]) return new Response(`<main data-page="${pages[path]}"></main><script id="default-settings" type="application/json">{}</script>`,
-                { headers: { "Content-Type": "text/html", "X-Wattpilot-App-Shell": "11" } });
+            if (pages[path]) return new Response(`<main id="main-content" data-page="${pages[path]}" class="app-main"></main><script id="default-settings" type="application/json">{}</script>`,
+                { headers: { "Content-Type": "text/html", "X-Wattpilot-App-Shell": shell() } });
             if (path.endsWith(".js")) return new Response("// public", { headers: { "Content-Type": "text/javascript" } });
             if (path === "/api/calculate") {
                 assert.equal(options.method, "POST");
@@ -55,4 +55,26 @@ test("shared routes and API HTML fallbacks fail deployment verification", async 
     await assert.rejects(checkPublicHost("https://app.example", shared.fetch), /Do not disable authentication/);
     const fallback = host({ path: "/api/calculate", response: new Response("<html>", { headers: { "Content-Type": "text/html" } }) });
     await assert.rejects(checkPublicHost("https://app.example", fallback.fetch), /synthetic calculation/);
+});
+
+test("deployment verification waits for the new revision but not for real failures", async () => {
+    let served = "10";
+    const sleeps = [];
+    const rolling = host(undefined, () => served);
+    const result = await waitForPublicHost("https://app.example", {
+        fetchRequest: rolling.fetch, intervalMs: 10, timeoutMs: 100,
+        sleep: async (ms) => { sleeps.push(ms); served = "11"; }, now: () => sleeps.length,
+    });
+    assert.equal(result.checked.length, 14);
+    assert.deepEqual(sleeps, [10], "an old shell is retried once the new revision answers");
+
+    const stuck = host(undefined, () => "10");
+    await assert.rejects(waitForPublicHost("https://app.example", { fetchRequest: stuck.fetch, intervalMs: 10, timeoutMs: 25,
+        sleep: async () => {}, now: (() => { let t = 0; return () => (t += 10); })() }), /expected shell generation 11, got 10/);
+
+    let attempts = 0;
+    const blocked = host({ path: "/settings", response: new Response("", { status: 403 }) });
+    await assert.rejects(waitForPublicHost("https://app.example", { fetchRequest: async (...args) => { attempts++; return blocked.fetch(...args); },
+        sleep: async () => assert.fail("access errors must not be retried") }), /blocking anonymous access/);
+    assert.ok(attempts > 0);
 });
