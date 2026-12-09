@@ -30,7 +30,7 @@ async function checkPublicHost(input, fetchRequest = fetch) {
         const response = await request(path);
         if (response.status !== 200 || !response.headers.get("Content-Type")?.includes("text/html") ||
             response.headers.get("X-Wattpilot-App-Shell") !== "11") {
-            throw new Error(`${path}: expected an identity-free generation-10 HTML shell (HTTP ${response.status}).`);
+            throw new Error(`${path}: expected an identity-free generation-11 HTML shell (HTTP ${response.status}).`);
         }
         const html = await response.text();
         if (!html.includes(`main data-page="${page}"`)) throw new Error(`${path}: returned the wrong public page.`);

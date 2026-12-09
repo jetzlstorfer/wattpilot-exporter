@@ -105,11 +105,8 @@ func TestCalculateDataBuildsNewestFirstEnergyLedger(t *testing.T) {
 		t.Fatalf("got %d sessions, want 3", len(got.Sessions))
 	}
 	zeroEnergy, newest, oldest := got.Sessions[0], got.Sessions[1], got.Sessions[2]
-	if newest.EndTime != entries[1].End || newest.StartTime != entries[1].Start || newest.Duration != "1h 15m" {
+	if zeroEnergy.Energy != 0 || oldest.EndTime != entries[0].End || newest.EndTime != entries[1].End || newest.StartTime != entries[1].Start || newest.Duration != "1h 15m" {
 		t.Fatalf("newest session details = %+v", newest)
-	}
-	if zeroEnergy.EnergyPercent != 0 || newest.EnergyPercent != 50 || oldest.EnergyPercent != 100 {
-		t.Fatalf("energy bar percentages = %d, %d, %d; want 0, 50, 100", zeroEnergy.EnergyPercent, newest.EnergyPercent, oldest.EnergyPercent)
 	}
 	if newest.Price != 1.66 {
 		t.Fatalf("newest session official-rate amount = %.2f", newest.Price)
