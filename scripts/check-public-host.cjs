@@ -3,6 +3,10 @@ const routes = [
     ["/settings", "settings"], ["/info", "info"], ["/offline-shell", "dashboard"],
 ];
 const retired = ["/refresh", "/data-status", "/offline-snapshot", "/download", "/settings/fetch-price"];
+const SHELL = "11";
+
+// Thrown while the previous revision still answers, e.g. right after a deployment switches traffic.
+class OldShellError extends Error {}
 
 async function checkPublicHost(input, fetchRequest = fetch) {
     const base = new URL(input);
@@ -28,12 +32,15 @@ async function checkPublicHost(input, fetchRequest = fetch) {
     }
     for (const [path, page] of routes) {
         const response = await request(path);
-        if (response.status !== 200 || !response.headers.get("Content-Type")?.includes("text/html") ||
-            response.headers.get("X-Wattpilot-App-Shell") !== "11") {
-            throw new Error(`${path}: expected an identity-free generation-10 HTML shell (HTTP ${response.status}).`);
+        if (response.status !== 200 || !response.headers.get("Content-Type")?.includes("text/html")) {
+            throw new Error(`${path}: expected an identity-free generation-${SHELL} HTML shell (HTTP ${response.status}).`);
+        }
+        const shell = response.headers.get("X-Wattpilot-App-Shell");
+        if (shell !== SHELL) {
+            throw new OldShellError(`${path}: expected shell generation ${SHELL}, got ${shell || "none"}. The previous revision may still be serving.`);
         }
         const html = await response.text();
-        if (!html.includes(`main data-page="${page}"`)) throw new Error(`${path}: returned the wrong public page.`);
+        if (!new RegExp(`<main\\b[^>]*\\sdata-page="${page}"`).test(html)) throw new Error(`${path}: returned the wrong public page.`);
         if (path === "/") {
             const settings = /<script id="default-settings" type="application\/json">([\s\S]*?)<\/script>/.exec(html);
             if (!settings) throw new Error("/: public default settings are missing.");
@@ -71,9 +78,24 @@ async function checkPublicHost(input, fetchRequest = fetch) {
     return { origin: base.origin, checked };
 }
 
-module.exports = { checkPublicHost };
+// Retries only while an older shell answers; every other failure is reported immediately.
+async function waitForPublicHost(input, { timeoutMs = 300000, intervalMs = 15000, fetchRequest = fetch,
+    sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now = Date.now } = {}) {
+    const deadline = now() + timeoutMs;
+    for (;;) {
+        try {
+            return await checkPublicHost(input, fetchRequest);
+        } catch (error) {
+            if (!(error instanceof OldShellError) || now() + intervalMs > deadline) throw error;
+            console.log(`${error.message} Retrying in ${Math.round(intervalMs / 1000)} s.`);
+            await sleep(intervalMs);
+        }
+    }
+}
+
+module.exports = { checkPublicHost, waitForPublicHost };
 if (require.main === module) {
-    checkPublicHost(process.argv[2]).then((result) => {
+    waitForPublicHost(process.argv[2]).then((result) => {
         console.log(`Public host verified: ${result.origin} (${result.checked.length} checks, synthetic calculation only).`);
     }).catch((error) => { console.error(error.message); process.exitCode = 1; });
 }
