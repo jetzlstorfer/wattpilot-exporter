@@ -20,10 +20,10 @@ clean:
 	rm -f $(EXECUTABLE)
 
 docker-build:
-	docker build -t jetzlstorfer/wattpilot-exporter:local .
+	docker build -t jetzlstorfer/wattpilot-export:local .
 
 docker-run:
-	docker run --rm -p 8080:8080 jetzlstorfer/wattpilot-exporter:local
+	docker run --rm -p 8080:8080 jetzlstorfer/wattpilot-export:local
 
 lint:
 	golangci-lint run ./...

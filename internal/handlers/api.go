@@ -366,8 +366,7 @@ func (a *API) calculate(ctx context.Context, data wattpilot.WattpilotData, s set
 		result.Charts = append(result.Charts, MonthStat{
 			Month: month, Sessions: d.ChargingSessions, Energy: wattpilot.RoundFloat(d.TotalEnergy, 2),
 			Price: wattpilot.RoundFloat(d.TotalPrice, 2), Margin: wattpilot.RoundFloat(d.TotalMargin, 2),
-			ChargeToCompany: wattpilot.RoundFloat(d.TotalEnergy*s.OfficialPrice(month), 2),
-			EcoEnergy:       wattpilot.RoundFloat(d.TotalEnergy*d.EcoShare, 2),
+			EcoEnergy: wattpilot.RoundFloat(d.TotalEnergy*d.EcoShare, 2),
 		})
 	}
 	var markup bytes.Buffer
