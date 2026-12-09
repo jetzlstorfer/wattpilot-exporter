@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -34,12 +35,29 @@ func TestSettingsValidation(t *testing.T) {
 		func(s *Settings) { s.OfficialPrices["2027-13"] = .1 },
 		func(s *Settings) { s.PurchasePrices["2027"] = -1 },
 		func(s *Settings) { s.HomeLatitude = 91 },
+		func(s *Settings) { v := -1.0; s.BatteryCapacityKwh = &v },
+		func(s *Settings) { v := 201.0; s.ConsumptionKwhPer100Km = &v },
 	} {
 		s := Defaults()
 		mutate(&s)
 		if s.Validate() == nil {
 			t.Error("accepted invalid settings")
 		}
+	}
+}
+
+func TestEstimateSettingsAreOptional(t *testing.T) {
+	var legacy Settings
+	if err := json.Unmarshal([]byte(`{"carModel":"EV","officialPrices":{},"purchasePrices":{},"liveChargingWindowMinutes":5,"dataTTLMinutes":30,"pvPerformanceFactor":0.82,"forecastTTLMinutes":120}`), &legacy); err != nil {
+		t.Fatal(err)
+	}
+	if legacy.Validate() != nil || legacy.BatteryCapacity() != 75 || legacy.Consumption() != 19 {
+		t.Fatal("settings saved before the estimates must keep working with defaults")
+	}
+	zero := 0.0
+	legacy.BatteryCapacityKwh, legacy.ConsumptionKwhPer100Km = &zero, &zero
+	if legacy.Validate() != nil || legacy.BatteryCapacity() != 0 || legacy.Consumption() != 0 {
+		t.Fatal("zero must be accepted to hide the estimates")
 	}
 }
 

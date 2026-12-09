@@ -18,7 +18,7 @@ const data = { columns: [{ key: "energy" }], data: [{
 }] };
 const month = new Date().toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" }).slice(0, 7);
 function bundle(energy = 10) {
-    const view = { date: "2024-06", markup: `<p>${energy}</p>`, sessions: [], totalEnergy: energy, totalPrice: 3, totalMargin: 1, chargingSessions: 1 };
+    const view = { date: "2024-06", markup: `<p>${energy}</p>`, markupVersion: 2, sessions: [], totalEnergy: energy, totalPrice: 3, totalMargin: 1, chargingSessions: 1 };
     const views = { "2024-06": view, [month]: { ...view, date: month } };
     return { schema: 1, data: { ...data, data: [{ ...data.data[0], energy }] },
         views, charts: Object.keys(views).map(Month => ({ Month })), chartsMarkup: "<p>Chart</p>", fetchedAt: new Date().toISOString() };
@@ -145,6 +145,35 @@ test("explicit full history sync replaces earlier months instead of merging them
     await a.api.fullSync();
     assert.equal(JSON.parse(a.calls[0].options.body).month, undefined);
     assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [99]);
+});
+
+test("views drawn by an earlier shell are rebuilt from saved data once, without claiming freshness", async () => {
+    const legacy = (s) => ({ ...s, bundle: { ...s.bundle, views: { ...s.bundle.views, "2024-06": { ...s.bundle.views["2024-06"], markupVersion: undefined } } } });
+    const a = await app({ seed: true, mutateSeed: legacy, responses: [json({ ...bundle(), fetchedAt: undefined })] });
+    const fetchedAt = a.api.get().fetchedAt;
+    assert.ok(a.notices.at(-1).includes("earlier version"), "stale saved views are explained");
+    a.frames[0]();
+    await eventually(() => a.calls.length === 1 && !a.updates.at(-1).busy);
+    assert.equal(a.calls[0].url, "/api/calculate");
+    const body = JSON.parse(a.calls[0].options.body);
+    assert.equal(body.key, undefined);
+    assert.deepEqual(body.months.sort(), ["2024-06", month].sort());
+    const saved = await a.storage.read();
+    assert.ok(Object.values(saved.bundle.views).every((view) => view.markupVersion === 2));
+    assert.equal(saved.fetchedAt, fetchedAt, "redrawing is not an upstream check");
+});
+
+test("an older host that cannot redraw views is not asked again, and a month refresh keeps them stale", async () => {
+    const legacy = (s) => ({ ...s, fetchedAt: "2024-06-01T10:00:00Z", bundle: { ...s.bundle, views: { ...s.bundle.views, "2024-06": { ...s.bundle.views["2024-06"], markupVersion: undefined } } } });
+    const oldHost = bundle();
+    for (const view of Object.values(oldHost.views)) delete view.markupVersion;
+    const a = await app({ seed: true, mutateSeed: legacy, responses: [json({ ...oldHost, fetchedAt: undefined }), json(delta())] });
+    a.frames[0]();
+    await eventually(() => a.calls.length === 2 && !a.updates.at(-1).busy);
+    assert.deepEqual(a.calls.map(c => c.url), ["/api/calculate", "/api/fetch"]);
+    const views = (await a.storage.read()).bundle.views;
+    assert.equal(views[month].markupVersion, 2);
+    assert.equal(views["2024-06"].markupVersion, undefined, "one fresh month cannot mark older views current");
 });
 
 test("a newly added key downloads the full history", async () => {

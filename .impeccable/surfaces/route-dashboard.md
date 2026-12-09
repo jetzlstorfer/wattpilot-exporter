@@ -2,11 +2,15 @@
 version: 1
 slug: "route-dashboard"
 primary_target: "route:/dashboard"
-related_targets: []
+related_targets: ["route:/charts","route:/settings","route:/info"]
 ---
 
-Dashboard route for daily mobile-first charging-history review; desktop is primarily used to select a month and download its Excel report.
+Dashboard route (Operate mode) for daily mobile-first review of charging history; desktop is primarily used to select a month and download its Excel report. Related surfaces: /charts, /settings, /info share the same sky-over-paper world.
 
-The selected Session Ledger direction makes session rows the visualization: energy bars show relative kWh, official-rate amounts remain explicitly distinct from actual charging cost, and disclosure reveals session start, end, duration, energy, and amount. Foreground monthly energy and official-rate total before the newest-first ledger. Keep estimated margin and session count in a labeled, initially collapsed monthly-totals disclosure. Place weather/PV planning in a separate, initially collapsed disclosure after the ledger; expanded forecasts use neutral, unboxed groups rather than nested colored cards. Preserve the existing palette and ledger identity.
+Chosen direction: Sun Almanac (grounded direction 4 of 7, seed 60dc25d1), picked by the owner from three browsable options (Sun Almanac, Live Tiles, Boarding Pass). A charging month is a sky: the sun's elevation on its arc is the month's Eco/PV share (overcast and setting in grey months, near zenith in sunny ones); the almanac sentence states kWh charged and the official-rate amount to claim; the horizon band carries labelled estimates (battery fills, km of range); every charging day is a two-ink disc on a Monday-first calendar, sized by kWh, opening a day sheet with its sessions. Memorable moment: changing month makes the sun travel along its arc while the discs grow in.
 
-Preserve offline saved views, validated freshness states, month navigation, export availability rules, forecast/weather estimates, accessible disclosure controls, safe areas, mobile navigation, and light/dark themes. Do not invent charging cost or live charger control. The desktop header retains month selection and a prominent Excel export action.
+Keep the session ledger newest first, More monthly totals (estimated margin, purchase cost, grid fee, official rate, charging hours) and the Weather and PV forecast (estimate) collapsed after it. Official-rate amount, purchase cost and estimated margin stay distinctly labelled; sun share means Eco mode (PV surplus), not measured solar output; estimates are never "km driven".
+
+Preserve offline saved views, validated freshness states, month navigation (arrows, native select over the title, swipe), export availability rules, light (Foehn day) and dark (clear night) themes, safe areas, mobile bottom navigation and the desktop header navigation. No live charger control or real-time telemetry.
+
+Unresolved: whether a visual month-picker grid (pies per month) should complement the native month select.

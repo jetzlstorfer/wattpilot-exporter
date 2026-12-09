@@ -1,0 +1,1029 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T09:33:54.059Z",
+  "title": "Design System: Wattpilot",
+  "extensions": {
+    "colorMeta": {
+      "sun": {
+        "role": "primary",
+        "displayName": "Almanac Sun",
+        "canonical": "#ffc21a",
+        "oklch": "oklch(84.6% 0.169 84.9)",
+        "tonalRamp": [
+          "#120900",
+          "#302100",
+          "#523c01",
+          "#775803",
+          "#a27900",
+          "#cf9c01",
+          "#fdc014",
+          "#ffedc8"
+        ]
+      },
+      "sun-pale": {
+        "role": "primary",
+        "displayName": "Pale Corona",
+        "canonical": "#ffe68c",
+        "oklch": "oklch(92.6% 0.113 94.4)",
+        "tonalRamp": [
+          "#100a00",
+          "#2d2300",
+          "#4d3f01",
+          "#6f5c03",
+          "#967e1d",
+          "#bca349",
+          "#e2ca70",
+          "#ffefb5"
+        ]
+      },
+      "sun-glint": {
+        "role": "primary",
+        "displayName": "Sun Glint",
+        "canonical": "#fff6d6",
+        "oklch": "oklch(97.2% 0.043 94.1)",
+        "tonalRamp": [
+          "#100a00",
+          "#2b2409",
+          "#473f25",
+          "#655d42",
+          "#888063",
+          "#ada587",
+          "#d3cbac",
+          "#f8efcf"
+        ]
+      },
+      "sun-wash": {
+        "role": "primary",
+        "displayName": "Sun Wash",
+        "canonical": "#fff3c4",
+        "oklch": "oklch(96.2% 0.062 95.4)",
+        "tonalRamp": [
+          "#100b00",
+          "#2c2300",
+          "#4a3f14",
+          "#685d33",
+          "#8b8055",
+          "#b0a578",
+          "#d7cb9d",
+          "#fbefc0"
+        ]
+      },
+      "sun-wash-night": {
+        "role": "primary",
+        "displayName": "Sun Wash (night)",
+        "canonical": "#3a3424",
+        "oklch": "oklch(32.6% 0.028 89.9)",
+        "tonalRamp": [
+          "#100a01",
+          "#292314",
+          "#453f2f",
+          "#645d4c",
+          "#87806e",
+          "#aba491",
+          "#d1cab7",
+          "#f6eeda"
+        ]
+      },
+      "dusk": {
+        "role": "secondary",
+        "displayName": "Dusk Indigo",
+        "canonical": "#3b2f91",
+        "oklch": "oklch(38.3% 0.154 281.8)",
+        "tonalRamp": [
+          "#0a0031",
+          "#21016a",
+          "#382b8d",
+          "#534cb1",
+          "#7371d9",
+          "#9797fe",
+          "#c1c5fe",
+          "#ebedff"
+        ]
+      },
+      "dusk-night": {
+        "role": "secondary",
+        "displayName": "Dusk Indigo (night)",
+        "canonical": "#9c94f5",
+        "oklch": "oklch(71.3% 0.139 286.1)",
+        "tonalRamp": [
+          "#0c002f",
+          "#250862",
+          "#3d2d84",
+          "#594da7",
+          "#7b71cf",
+          "#9e96f7",
+          "#c5c3ff",
+          "#ededfe"
+        ]
+      },
+      "dusk-wash": {
+        "role": "secondary",
+        "displayName": "Dusk Wash",
+        "canonical": "#eeedfb",
+        "oklch": "oklch(95.1% 0.019 289.3)",
+        "tonalRamp": [
+          "#0b0a13",
+          "#24232d",
+          "#3f3e49",
+          "#5d5c68",
+          "#807f8b",
+          "#a4a3b0",
+          "#cac9d6",
+          "#eeedfb"
+        ]
+      },
+      "dusk-wash-night": {
+        "role": "secondary",
+        "displayName": "Dusk Wash (night)",
+        "canonical": "#1e2858",
+        "oklch": "oklch(29.7% 0.087 271.3)",
+        "tonalRamp": [
+          "#04022f",
+          "#161e4d",
+          "#2f3b6d",
+          "#4c5a8f",
+          "#6d7db5",
+          "#91a2dc",
+          "#b7c8ff",
+          "#e9eeff"
+        ]
+      },
+      "sky-overcast": {
+        "role": "tertiary",
+        "displayName": "Overcast Sky",
+        "canonical": "#2b4c8f",
+        "oklch": "oklch(42.9% 0.117 262.7)",
+        "tonalRamp": [
+          "#000039",
+          "#021c5b",
+          "#1c3b7d",
+          "#395b9f",
+          "#5a7fc6",
+          "#7da4ee",
+          "#b0cbfe",
+          "#e6efff"
+        ]
+      },
+      "sky-foehn": {
+        "role": "tertiary",
+        "displayName": "Foehn Sky",
+        "canonical": "#1b5fd0",
+        "oklch": "oklch(51.4% 0.187 260.4)",
+        "tonalRamp": [
+          "#00052d",
+          "#001e59",
+          "#003790",
+          "#0e54c4",
+          "#377aee",
+          "#6ea4ff",
+          "#adccff",
+          "#e6efff"
+        ]
+      },
+      "sky-zenith": {
+        "role": "tertiary",
+        "displayName": "Zenith Sky",
+        "canonical": "#1356d6",
+        "oklch": "oklch(49.9% 0.207 261.9)",
+        "tonalRamp": [
+          "#000039",
+          "#001b5f",
+          "#003398",
+          "#0b50cf",
+          "#3477f9",
+          "#71a3ff",
+          "#afcbff",
+          "#e6efff"
+        ]
+      },
+      "sky-horizon": {
+        "role": "tertiary",
+        "displayName": "Foehn Horizon",
+        "canonical": "#86c0f5",
+        "oklch": "oklch(78.8% 0.097 246.9)",
+        "tonalRamp": [
+          "#000c1d",
+          "#002643",
+          "#00426f",
+          "#296291",
+          "#4d85b7",
+          "#71aade",
+          "#9fd0fe",
+          "#e2f1ff"
+        ]
+      },
+      "sky-empty": {
+        "role": "tertiary",
+        "displayName": "Empty-Month Sky",
+        "canonical": "#22337c",
+        "oklch": "oklch(35.4% 0.126 269.1)",
+        "tonalRamp": [
+          "#030036",
+          "#0e175f",
+          "#263881",
+          "#4157a4",
+          "#627bcb",
+          "#85a0f3",
+          "#b6c9fe",
+          "#e8eeff"
+        ]
+      },
+      "sky-night": {
+        "role": "tertiary",
+        "displayName": "Clear Night Sky",
+        "canonical": "#0a1230",
+        "oklch": "oklch(19.5% 0.061 268.9)",
+        "tonalRamp": [
+          "#030724",
+          "#182241",
+          "#323e60",
+          "#4f5c80",
+          "#717fa5",
+          "#95a4cc",
+          "#bacaf3",
+          "#e8eefe"
+        ]
+      },
+      "on-sky": {
+        "role": "tertiary",
+        "displayName": "On-Sky White",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "band": {
+        "role": "tertiary",
+        "displayName": "Near Ridge Indigo",
+        "canonical": "#3b2f91",
+        "oklch": "oklch(38.3% 0.154 281.8)",
+        "tonalRamp": [
+          "#0a0031",
+          "#21016a",
+          "#382b8d",
+          "#534cb1",
+          "#7371d9",
+          "#9797fe",
+          "#c1c5fe",
+          "#ebedff"
+        ]
+      },
+      "band-night": {
+        "role": "tertiary",
+        "displayName": "Near Ridge (night)",
+        "canonical": "#070a20",
+        "oklch": "oklch(15.7% 0.046 273.4)",
+        "tonalRamp": [
+          "#06091e",
+          "#1d223a",
+          "#383e58",
+          "#555c78",
+          "#777f9d",
+          "#9ba3c2",
+          "#c0c9ea",
+          "#e9eefe"
+        ]
+      },
+      "band-ink-2": {
+        "role": "tertiary",
+        "displayName": "Band Secondary Ink",
+        "canonical": "#d6d2f7",
+        "oklch": "oklch(87.9% 0.051 290.3)",
+        "tonalRamp": [
+          "#0c061f",
+          "#241f3b",
+          "#3f3b59",
+          "#5d5979",
+          "#7f7b9d",
+          "#a4a0c3",
+          "#cac6ea",
+          "#eeecff"
+        ]
+      },
+      "ridge-far": {
+        "role": "tertiary",
+        "displayName": "Far Ridge",
+        "canonical": "#4e5bc0",
+        "oklch": "oklch(51.5% 0.157 274.0)",
+        "tonalRamp": [
+          "#060034",
+          "#17056d",
+          "#2b2f90",
+          "#4550b4",
+          "#6575dd",
+          "#899cff",
+          "#bac7ff",
+          "#e9eeff"
+        ]
+      },
+      "ridge-far-night": {
+        "role": "tertiary",
+        "displayName": "Far Ridge (night)",
+        "canonical": "#151c4c",
+        "oklch": "oklch(25.3% 0.089 272.2)",
+        "tonalRamp": [
+          "#04022f",
+          "#161e4e",
+          "#303b6e",
+          "#4c5a90",
+          "#6e7db5",
+          "#91a1dd",
+          "#b8c8ff",
+          "#e9eefe"
+        ]
+      },
+      "snow-night": {
+        "role": "tertiary",
+        "displayName": "Moonlit Snow",
+        "canonical": "#a9b4e6",
+        "oklch": "oklch(77.9% 0.072 274.9)",
+        "tonalRamp": [
+          "#060529",
+          "#1b1f46",
+          "#353c66",
+          "#525a87",
+          "#737dac",
+          "#97a2d3",
+          "#bcc8fb",
+          "#eaeefe"
+        ]
+      },
+      "cloud-1": {
+        "role": "tertiary",
+        "displayName": "Front Cloud",
+        "canonical": "#f1f5fc",
+        "oklch": "oklch(96.9% 0.010 261.8)",
+        "tonalRamp": [
+          "#090b10",
+          "#212429",
+          "#3d4045",
+          "#5a5e64",
+          "#7d8087",
+          "#a1a5ab",
+          "#c7cbd1",
+          "#ebeff6"
+        ]
+      },
+      "cloud-2": {
+        "role": "tertiary",
+        "displayName": "Back Cloud",
+        "canonical": "#cbd7ea",
+        "oklch": "oklch(87.6% 0.029 259.6)",
+        "tonalRamp": [
+          "#050b17",
+          "#1c2432",
+          "#374050",
+          "#545e6f",
+          "#768192",
+          "#9aa5b7",
+          "#bfcbde",
+          "#e5efff"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Almanac Ink",
+        "canonical": "#0f1a3a",
+        "oklch": "oklch(22.8% 0.064 267.0)",
+        "tonalRamp": [
+          "#020725",
+          "#162243",
+          "#303e62",
+          "#4d5d82",
+          "#6f7fa7",
+          "#93a4cd",
+          "#b8caf5",
+          "#e8eefe"
+        ]
+      },
+      "ink-fixed": {
+        "role": "neutral",
+        "displayName": "Fixed Ink",
+        "canonical": "#0f1a3a",
+        "oklch": "oklch(22.8% 0.064 267.0)",
+        "tonalRamp": [
+          "#020725",
+          "#162243",
+          "#303e62",
+          "#4d5d82",
+          "#6f7fa7",
+          "#93a4cd",
+          "#b8caf5",
+          "#e8eefe"
+        ]
+      },
+      "ink-night": {
+        "role": "neutral",
+        "displayName": "Almanac Ink (night)",
+        "canonical": "#e9eeff",
+        "oklch": "oklch(95.0% 0.023 272.8)",
+        "tonalRamp": [
+          "#080a15",
+          "#202330",
+          "#3b3f4c",
+          "#595d6b",
+          "#7b808f",
+          "#9fa4b4",
+          "#c5cada",
+          "#e9eeff"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "#3e4770",
+        "oklch": "oklch(40.9% 0.070 273.5)",
+        "tonalRamp": [
+          "#050528",
+          "#1a2045",
+          "#343c65",
+          "#515b85",
+          "#737eaa",
+          "#96a2d1",
+          "#bbc8f9",
+          "#e9eefe"
+        ]
+      },
+      "ink-2-night": {
+        "role": "neutral",
+        "displayName": "Ink 2 (night)",
+        "canonical": "#bac3e6",
+        "oklch": "oklch(82.2% 0.050 273.9)",
+        "tonalRamp": [
+          "#060820",
+          "#1c223c",
+          "#373e5a",
+          "#545c7a",
+          "#767e9f",
+          "#9aa3c5",
+          "#c0c9ec",
+          "#e9eefe"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Ink 3",
+        "canonical": "#5b6390",
+        "oklch": "oklch(51.2% 0.072 275.8)",
+        "tonalRamp": [
+          "#060528",
+          "#1b1f46",
+          "#353c65",
+          "#525a86",
+          "#747dac",
+          "#98a1d2",
+          "#bdc7fa",
+          "#eaeefe"
+        ]
+      },
+      "ink-3-night": {
+        "role": "neutral",
+        "displayName": "Ink 3 (night)",
+        "canonical": "#9aa4cf",
+        "oklch": "oklch(72.6% 0.064 274.5)",
+        "tonalRamp": [
+          "#060625",
+          "#1b2042",
+          "#363d61",
+          "#535b82",
+          "#747ea7",
+          "#98a2cd",
+          "#bec8f5",
+          "#e9eeff"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Almanac Paper",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "paper-night": {
+        "role": "neutral",
+        "displayName": "Night Paper",
+        "canonical": "#0e1736",
+        "oklch": "oklch(21.6% 0.062 268.6)",
+        "tonalRamp": [
+          "#030725",
+          "#182242",
+          "#323e61",
+          "#4f5c81",
+          "#717fa6",
+          "#94a4cc",
+          "#bacaf4",
+          "#e8eefe"
+        ]
+      },
+      "paper-2": {
+        "role": "neutral",
+        "displayName": "Paper 2",
+        "canonical": "#f3f6fd",
+        "oklch": "oklch(97.3% 0.010 267.4)",
+        "tonalRamp": [
+          "#090b0f",
+          "#222429",
+          "#3d4045",
+          "#5b5e63",
+          "#7d8086",
+          "#a2a4ab",
+          "#c8cad1",
+          "#ebeef5"
+        ]
+      },
+      "paper-2-night": {
+        "role": "neutral",
+        "displayName": "Paper 2 (night)",
+        "canonical": "#131e45",
+        "oklch": "oklch(25.0% 0.075 268.7)",
+        "tonalRamp": [
+          "#03052a",
+          "#152048",
+          "#2f3d67",
+          "#4c5c88",
+          "#6d7fae",
+          "#91a3d4",
+          "#b6c9fc",
+          "#e8eefe"
+        ]
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Column Well",
+        "canonical": "#e7effc",
+        "oklch": "oklch(95.0% 0.020 260.2)",
+        "tonalRamp": [
+          "#070b13",
+          "#1f242e",
+          "#3a404a",
+          "#575e69",
+          "#7a818c",
+          "#9ea5b1",
+          "#c3cbd8",
+          "#e7effc"
+        ]
+      },
+      "well-night": {
+        "role": "neutral",
+        "displayName": "Column Well (night)",
+        "canonical": "#16214a",
+        "oklch": "oklch(26.4% 0.077 269.2)",
+        "tonalRamp": [
+          "#03052b",
+          "#152049",
+          "#2f3d69",
+          "#4c5b8a",
+          "#6d7eaf",
+          "#91a3d6",
+          "#b6c9fe",
+          "#e8eeff"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#dce1ef",
+        "oklch": "oklch(91.0% 0.020 270.2)",
+        "tonalRamp": [
+          "#080b14",
+          "#20242e",
+          "#3c3f4b",
+          "#595d69",
+          "#7b808c",
+          "#a0a4b1",
+          "#c5cad8",
+          "#e9eefc"
+        ]
+      },
+      "rule-night": {
+        "role": "neutral",
+        "displayName": "Rule (night)",
+        "canonical": "#27325f",
+        "oklch": "oklch(33.2% 0.081 271.1)",
+        "tonalRamp": [
+          "#04042c",
+          "#161f4a",
+          "#303c6a",
+          "#4d5b8b",
+          "#6e7eb1",
+          "#92a2d8",
+          "#b7c8ff",
+          "#e9eefe"
+        ]
+      },
+      "rule-strong-night": {
+        "role": "neutral",
+        "displayName": "Strong Rule (night)",
+        "canonical": "#c9d1f2",
+        "oklch": "oklch(86.5% 0.047 274.6)",
+        "tonalRamp": [
+          "#06081e",
+          "#1d223a",
+          "#383e59",
+          "#555c78",
+          "#787f9d",
+          "#9ba3c2",
+          "#c1c9ea",
+          "#eaeefe"
+        ]
+      },
+      "danger": {
+        "role": "neutral",
+        "displayName": "Danger",
+        "canonical": "#b42318",
+        "oklch": "oklch(50.0% 0.182 29.5)",
+        "tonalRamp": [
+          "#210000",
+          "#4c0000",
+          "#7d0000",
+          "#ad1a10",
+          "#d74839",
+          "#ff7361",
+          "#ffb5a9",
+          "#fee9e5"
+        ]
+      },
+      "danger-night": {
+        "role": "neutral",
+        "displayName": "Danger (night)",
+        "canonical": "#ff9c8f",
+        "oklch": "oklch(79.1% 0.121 28.1)",
+        "tonalRamp": [
+          "#210000",
+          "#4c0001",
+          "#721c17",
+          "#963e35",
+          "#be6156",
+          "#e68679",
+          "#feb5ab",
+          "#ffe9e5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Almanac sentence line 1: kWh numeral with decimals at .48em and a stacked unit/verb at .29em. Desktop clamp(4.2rem, 6.4vw, 6rem)."
+      },
+      "display-amount": {
+        "displayName": "Display amount",
+        "purpose": "Almanac sentence line 2: the official-rate euro amount. Desktop clamp(3rem, 4.5vw, 4.3rem)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Sky titles on Charts, Settings and Info; empty-month sentence and welcome title."
+      },
+      "month": {
+        "displayName": "Month",
+        "purpose": "Month line on the sky; the year drops to weight 420."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Block and settings section headings (1.8rem on desktop)."
+      },
+      "title-sm": {
+        "displayName": "Title small",
+        "purpose": "Fold headings, day-sheet session headings."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Every kWh, euro, date and count on paper; tabular numerals."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Explanations in ink-2, 62-70ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Notes, hints, axis labels, the sentence's meaning label."
+      },
+      "label-caps": {
+        "displayName": "Weekday caps",
+        "purpose": "Calendar weekday initials M T W T F S S."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Buttons and chips."
+      }
+    },
+    "skyTints": {
+      "source": "static/sky.js TINTS; stops are [top, middle, horizon] written to --sky-a/--sky-b/--sky-c. Share <= 0.35 mixes lo->mid, above mixes mid->hi (linear sRGB); null share (no charging) uses empty.",
+      "light": {
+        "lo": [
+          "#2b4c8f",
+          "#3e64a6",
+          "#a6bcdd"
+        ],
+        "mid": [
+          "#1b5fd0",
+          "#2a6bd6",
+          "#86c0f5"
+        ],
+        "hi": [
+          "#1356d6",
+          "#2470e0",
+          "#9dd3ff"
+        ],
+        "empty": [
+          "#22337c",
+          "#3a4b98",
+          "#b5b8e6"
+        ]
+      },
+      "dark": {
+        "lo": [
+          "#0a1230",
+          "#101943",
+          "#1b2557"
+        ],
+        "mid": [
+          "#0a1336",
+          "#131e57",
+          "#22327c"
+        ],
+        "hi": [
+          "#0b1540",
+          "#15246a",
+          "#2a3f95"
+        ],
+        "empty": [
+          "#070c26",
+          "#0d143b",
+          "#181f52"
+        ]
+      },
+      "sunElevation": "theta = -4deg + share * 92deg; empty month -24deg (behind the ridge) with the moon shown; day sheet uses -16deg when share <= 0.005",
+      "clouds": "opacity = clamp((0.3 - share) / 0.3, 0, 1); none for empty months or decorative skies"
+    },
+    "shadows": [
+      {
+        "name": "lift",
+        "value": "0 18px 40px -18px rgba(15, 26, 58, .45), 0 2px 6px -2px rgba(15, 26, 58, .2)",
+        "purpose": "Day sheet and sync popover only (day theme)."
+      },
+      {
+        "name": "lift-night",
+        "value": "0 18px 44px -16px rgba(0, 0, 0, .7), 0 2px 6px -2px rgba(0, 0, 0, .5)",
+        "purpose": "Day sheet and sync popover (night theme)."
+      },
+      {
+        "name": "backdrop",
+        "value": "rgba(15, 26, 58, .5) / night rgba(3, 5, 18, .62)",
+        "purpose": "Scrim behind sheets; desktop sync card uses rgba(15, 26, 58, .16)."
+      },
+      {
+        "name": "stamp",
+        "value": "0 3px 0 #0f1a3a",
+        "purpose": "Primary sun button; collapses to 0 with translateY(3px) on press."
+      },
+      {
+        "name": "stamp-night",
+        "value": "0 3px 0 #8a6700",
+        "purpose": "Primary sun button in the night theme (border becomes sun)."
+      },
+      {
+        "name": "float",
+        "value": "0 6px 16px -8px rgba(8, 11, 34, .6)",
+        "purpose": "Saved note on the sky (device notice uses 0 10px 24px -14px rgba(8, 11, 34, .7))."
+      },
+      {
+        "name": "corona",
+        "value": "0 0 0 3px #ffe68c",
+        "purpose": "Ring around sun marks; not elevation."
+      },
+      {
+        "name": "focus",
+        "value": "outline 2.5px solid dusk, offset 2px; box-shadow 0 0 0 6.5px sun",
+        "purpose": "All focusable elements; outline is white on the sky. Inputs: 0 0 0 2px dusk, 0 0 0 6px sun."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "The one easing for every transition and the authored moment."
+      },
+      {
+        "name": "sun-travel",
+        "value": "--th .82s ease",
+        "purpose": "Authored moment: sun rises from behind the ridge on first view, travels along its arc from the previous month on month change."
+      },
+      {
+        "name": "sky-tint",
+        "value": "--sky-a/b/c .78s ease",
+        "purpose": "Sky re-tints with the sun's travel."
+      },
+      {
+        "name": "disc-in",
+        "value": "scale(.2)+opacity 0 -> 1, .52s ease, delay 140ms + i * 22ms",
+        "purpose": "Calendar discs grow in after the sun moves."
+      },
+      {
+        "name": "rise",
+        "value": "scaleY(0) -> 1, .7s ease",
+        "purpose": "Charts sky columns rise."
+      },
+      {
+        "name": "sheet",
+        "value": "transform .44s ease",
+        "purpose": "Day sheet slides up (phone) or in from the right (desktop)."
+      },
+      {
+        "name": "press",
+        "value": ".14s ease, scale .92-.97 or translateY(3px)",
+        "purpose": "Press feedback on buttons, chips, steps, nav."
+      },
+      {
+        "name": "nav-sun",
+        "value": "scale 0 -> 1, .34s ease",
+        "purpose": "Active nav sun disc."
+      },
+      {
+        "name": "fold",
+        "value": "rotate(180deg) .3-.35s ease",
+        "purpose": "Chevrons on folds and session rows."
+      },
+      {
+        "name": "status",
+        "value": "pulse-dot 1.5s ease-in-out infinite; sync-spin 1.2s linear infinite",
+        "purpose": "Continuous motion reserved for live status."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce -> all durations 0s; sky.js places the sun without travel",
+        "purpose": "Every animation is gated by prefers-reduced-motion: no-preference."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow-phone",
+        "value": "max-width: 370px"
+      },
+      {
+        "name": "phone",
+        "value": "max-width: 719px"
+      },
+      {
+        "name": "tablet",
+        "value": "min-width: 720px"
+      },
+      {
+        "name": "desktop",
+        "value": "min-width: 1024px"
+      },
+      {
+        "name": "desktop-compact",
+        "value": "1024px-1279px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Sun Button",
+      "kind": "button",
+      "refersTo": "button-sun",
+      "description": "Primary action (Download Excel, Sync now, Save): yellow pill with a stamped ink shadow that presses flat.",
+      "html": "<button class=\"ds-btn-sun\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3.4v11M7.4 10l4.6 4.6 4.6-4.6\"/><path d=\"M4.4 15.8v3.2a1.6 1.6 0 0 0 1.6 1.6h12a1.6 1.6 0 0 0 1.6-1.6v-3.2\"/></svg>Download Excel</button>",
+      "css": ".ds-btn-sun { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border: 1.5px solid var(--ink-fixed, #0f1a3a); border-radius: 999px; background: var(--sun, #ffc21a); color: var(--ink-fixed, #0f1a3a); box-shadow: 0 3px 0 var(--ink-fixed, #0f1a3a); font: 700 .98rem/1.1 var(--font-ui, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); cursor: pointer; transition: transform .14s cubic-bezier(.16,1,.3,1), box-shadow .14s cubic-bezier(.16,1,.3,1), background-color .2s; } .ds-btn-sun:hover { background: #ffcd45; } .ds-btn-sun:active { transform: translateY(3px); box-shadow: 0 0 0 var(--ink-fixed, #0f1a3a); } .ds-btn-sun:focus-visible { outline: 2.5px solid var(--dusk, #3b2f91); outline-offset: 2px; box-shadow: 0 3px 0 var(--ink-fixed, #0f1a3a), 0 0 0 6.5px var(--sun, #ffc21a); }"
+    },
+    {
+      "name": "Line Button",
+      "kind": "button",
+      "refersTo": "button-line",
+      "description": "Secondary action: transparent pill with a dusk border; washes on hover.",
+      "html": "<button class=\"ds-btn-line\">Configure forecasts</button>",
+      "css": ".ds-btn-line { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--dusk, #3b2f91); border-radius: 999px; background: transparent; color: var(--dusk, #3b2f91); font: 700 .92rem/1.1 var(--font-ui, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); cursor: pointer; transition: transform .14s cubic-bezier(.16,1,.3,1), background-color .2s; } .ds-btn-line:hover { background: var(--dusk-wash, #eeedfb); } .ds-btn-line:active { transform: scale(.97); } .ds-btn-line:focus-visible { outline: 2.5px solid var(--dusk, #3b2f91); outline-offset: 2px; box-shadow: 0 0 0 6.5px var(--sun, #ffc21a); }"
+    },
+    {
+      "name": "Rate Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "52px field with ink border, euro affix and a dusk-and-sun focus ring.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Official rate per kWh</span><span class=\"ds-affix\"><span aria-hidden=\"true\">€</span><input type=\"text\" value=\"0.32290\" inputmode=\"decimal\"></span><span class=\"ds-hint\">Used in Excel reports.</span></label>",
+      "css": ".ds-field { display: grid; gap: 7px; max-width: 320px; font-family: var(--font-ui, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); color: var(--ink, #0f1a3a); } .ds-field-label { font-size: .95rem; font-weight: 650; } .ds-affix { position: relative; } .ds-affix > span { position: absolute; top: 50%; left: 14px; transform: translateY(-50%); color: var(--ink-2, #3e4770); font-weight: 600; pointer-events: none; } .ds-affix input { width: 100%; min-height: 52px; padding: 0 16px 0 32px; border: 1px solid var(--ink, #0f1a3a); border-radius: 14px; background: var(--paper, #fff); color: var(--ink, #0f1a3a); font: 500 1rem/1.2 var(--font-ui, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; transition: box-shadow .15s, border-color .15s; } .ds-affix input:focus-visible { outline: none; border-color: var(--dusk, #3b2f91); box-shadow: 0 0 0 2px var(--dusk, #3b2f91), 0 0 0 6px var(--sun, #ffc21a); } .ds-hint { color: var(--ink-3, #5b6390); font-size: .84rem; }"
+    },
+    {
+      "name": "Bottom Navigation",
+      "kind": "nav",
+      "refersTo": "nav-bar",
+      "description": "Phone navigation: strong top rule, four items, a sun disc scales in behind the active icon.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Main navigation\"><a href=\"#\" aria-current=\"page\"><span class=\"ds-nav-ic\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6.4 18.6a5.6 5.6 0 0 1 11.2 0z\" fill=\"#fff6d6\"/><path d=\"M2.8 18.6h18.4M12 5.2v2.6M5.3 8.6l1.8 1.8M18.7 8.6l-1.8 1.8M7.5 21.4h9\"/></svg></span><span>Dashboard</span></a><a href=\"#\"><span class=\"ds-nav-ic\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.6 20.6h16.8\"/><rect x=\"5\" y=\"12\" width=\"3.4\" height=\"8.6\" rx=\".9\"/><rect x=\"10.3\" y=\"7.6\" width=\"3.4\" height=\"13\" rx=\".9\" fill=\"#ffc21a\"/><rect x=\"15.6\" y=\"10.2\" width=\"3.4\" height=\"10.4\" rx=\".9\"/></svg></span><span>Charts</span></a><a href=\"#\"><span class=\"ds-nav-ic\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.6 7.2h16.8M3.6 16.8h16.8\"/><circle cx=\"9\" cy=\"7.2\" r=\"2.6\" fill=\"#ffc21a\"/><circle cx=\"15\" cy=\"16.8\" r=\"2.6\" fill=\"#ffc21a\"/></svg></span><span>Settings</span></a><a href=\"#\"><span class=\"ds-nav-ic\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8.6\"/><path d=\"M12 10.8v5.8\"/><circle cx=\"12\" cy=\"7.6\" r=\"1.3\" fill=\"#ffc21a\" stroke=\"none\"/></svg></span><span>Info</span></a></nav>",
+      "css": ".ds-nav { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 560px; height: 68px; border-top: 2px solid var(--ink, #0f1a3a); background: var(--paper, #fff); } .ds-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 14px; color: var(--ink-2, #3e4770); font: 650 .75rem/1 var(--font-ui, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); text-decoration: none; } .ds-nav a[aria-current=\"page\"] { color: var(--ink, #0f1a3a); font-weight: 750; } .ds-nav-ic { position: relative; display: grid; place-items: center; width: 46px; height: 32px; transition: transform .14s cubic-bezier(.16,1,.3,1); } .ds-nav-ic::before { content: \"\"; position: absolute; width: 34px; height: 34px; border-radius: 50%; background: var(--sun, #ffc21a); box-shadow: 0 0 0 3px var(--sun-pale, #ffe68c); transform: scale(0); transition: transform .34s cubic-bezier(.16,1,.3,1); } .ds-nav a:hover .ds-nav-ic::before { transform: scale(.5); } .ds-nav a[aria-current=\"page\"] .ds-nav-ic::before { transform: scale(1); } .ds-nav svg { position: relative; width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; } .ds-nav a[aria-current=\"page\"] svg { color: var(--ink-fixed, #0f1a3a); } .ds-nav a:active .ds-nav-ic { transform: scale(.92); } .ds-nav a:focus-visible { outline: 2.5px solid var(--dusk, #3b2f91); outline-offset: 2px; }"
+    },
+    {
+      "name": "Sync Chip on the Sky",
+      "kind": "chip",
+      "refersTo": "sync-chip",
+      "description": "Freshness chip on the sky: cloud glyph with a sun-coloured state mark; opens the sync sheet.",
+      "html": "<div class=\"ds-sky\"><button class=\"ds-sync-chip\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 20.5h10.75a4.75 4.75 0 0 0 .7-9.45 6.5 6.5 0 0 0-12.8-1.4A5.5 5.5 0 0 0 7 20.5Z\"/><path d=\"m8.75 14 2.25 2.25 4.5-4.5\" stroke=\"#ffc21a\" stroke-width=\"2.1\"/></svg>Up to date</button><p class=\"ds-saved-note\">Offline · showing saved data.</p></div>",
+      "css": ".ds-sky { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 20px; background: linear-gradient(180deg, #1b5fd0 0%, #2a6bd6 70%, #86c0f5 100%); } .ds-sync-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 10px; border: 1.5px solid rgba(255,255,255,.7); border-radius: 999px; background: transparent; color: #fff; font: 650 .9rem/1 var(--font-ui, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); cursor: pointer; transition: background-color .2s, transform .14s cubic-bezier(.16,1,.3,1); } .ds-sync-chip:hover { background: rgba(255,255,255,.14); } .ds-sync-chip:active { transform: scale(.96); } .ds-sync-chip:focus-visible { outline: 2.5px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6.5px var(--sun, #ffc21a); } .ds-saved-note { margin: 0; padding: 7px 14px; border-radius: 14px; background: var(--ink-fixed, #0f1a3a); color: #fff; box-shadow: 0 6px 16px -8px rgba(8,11,34,.6); font: 600 .85rem/1.3 var(--font-ui, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); }"
+    },
+    {
+      "name": "Calendar Disc",
+      "kind": "custom",
+      "refersTo": "calendar-cell",
+      "description": "A charging day: two-ink pie (sun = Eco share, indigo = grid) sized by sqrt(kWh / 50) on a Monday-first almanac calendar.",
+      "html": "<div class=\"ds-cal\"><button class=\"ds-cell\" style=\"--s:.42\" aria-label=\"Tuesday 3: 9.10 kWh, 70 % sun share\"><span class=\"ds-num\">3</span><span class=\"ds-slot\"><svg class=\"ds-pie\" viewBox=\"-11 -11 22 22\" aria-hidden=\"true\"><circle r=\"10\" class=\"ds-p-grid\"/><path class=\"ds-p-sun\" d=\"M0 0V-10A10 10 0 1 1 -9.511 3.090Z\"/><circle r=\"10\" class=\"ds-p-ring\"/></svg></span></button><button class=\"ds-cell\" style=\"--s:.86\" aria-label=\"Wednesday 4: 37.20 kWh, 20 % sun share\"><span class=\"ds-num\">4</span><span class=\"ds-slot\"><svg class=\"ds-pie\" viewBox=\"-11 -11 22 22\" aria-hidden=\"true\"><circle r=\"10\" class=\"ds-p-grid\"/><path class=\"ds-p-sun\" d=\"M0 0V-10A10 10 0 0 1 9.511 -3.090Z\"/><circle r=\"10\" class=\"ds-p-ring\"/></svg></span></button><button class=\"ds-cell is-selected\" style=\"--s:.63\" aria-label=\"Thursday 5: 19.80 kWh, 55 % sun share\"><span class=\"ds-num\">5</span><span class=\"ds-slot\"><svg class=\"ds-pie\" viewBox=\"-11 -11 22 22\" aria-hidden=\"true\"><circle r=\"10\" class=\"ds-p-grid\"/><path class=\"ds-p-sun\" d=\"M0 0V-10A10 10 0 1 1 -3.090 9.511Z\"/><circle r=\"10\" class=\"ds-p-ring\"/></svg></span></button></div>",
+      "css": ".ds-cal { display: grid; grid-template-columns: repeat(3, 72px); border-top: 2px solid var(--ink, #0f1a3a); } .ds-cell { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; height: 84px; padding: 7px 0 0; border: 0; border-bottom: 1px solid var(--rule, #dce1ef); background: transparent; color: var(--ink, #0f1a3a); cursor: pointer; } .ds-num { font: 750 .86rem/1 var(--font-display, 'Bricolage Grotesque', 'Segoe UI Variable Display', system-ui, sans-serif); font-variant-numeric: tabular-nums; } .ds-slot { display: grid; flex: 1; place-items: center; width: 100%; } .ds-pie { width: calc(18px + 40px * var(--s)); height: calc(18px + 40px * var(--s)); overflow: visible; transition: transform .18s cubic-bezier(.16,1,.3,1); } .ds-p-grid { fill: var(--dusk, #3b2f91); } .ds-p-sun { fill: var(--sun, #ffc21a); stroke: var(--ink, #0f1a3a); stroke-width: 1px; vector-effect: non-scaling-stroke; } .ds-p-ring { fill: none; stroke: var(--ink, #0f1a3a); stroke-width: 1.5px; vector-effect: non-scaling-stroke; } .ds-cell:hover .ds-pie { transform: scale(1.06); } .ds-cell:active .ds-pie { transform: scale(.94); } .ds-cell.is-selected::before { content: \"\"; position: absolute; inset: 3px; z-index: -1; border-radius: 14px; background: var(--sun-wash, #fff3c4); } .ds-cell:focus-visible { outline: 2.5px solid var(--dusk, #3b2f91); outline-offset: -3px; border-radius: 12px; box-shadow: inset 0 0 0 6px var(--sun, #ffc21a); }"
+    },
+    {
+      "name": "Horizon Band Estimate",
+      "kind": "custom",
+      "refersTo": "horizon-band",
+      "description": "Indigo band under the ridge carrying labelled estimates only; hidden when the setting is 0.",
+      "html": "<div class=\"ds-band\"><div class=\"ds-meta\"><svg class=\"ds-batt\" viewBox=\"0 0 30 16\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"25\" height=\"14\" rx=\"3\" class=\"ds-batt-body\"/><path d=\"M28.7 5.6v4.8\" class=\"ds-batt-body\"/><rect x=\"3.5\" y=\"3.5\" width=\"20\" height=\"9\" rx=\"1.4\" class=\"ds-batt-fill\"/></svg><svg class=\"ds-batt\" viewBox=\"0 0 30 16\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"25\" height=\"14\" rx=\"3\" class=\"ds-batt-body\"/><path d=\"M28.7 5.6v4.8\" class=\"ds-batt-body\"/><rect x=\"3.5\" y=\"3.5\" width=\"8\" height=\"9\" rx=\"1.4\" class=\"ds-batt-fill\"/></svg><p><b>≈ 1.4 battery fills</b>est. with a 60 kWh battery</p></div></div>",
+      "css": ".ds-band { padding: 14px 18px; background: var(--band, #3b2f91); color: #fff; } .ds-meta { display: flex; align-items: center; gap: 8px; } .ds-meta p { margin: 0 0 0 6px; color: var(--band-ink-2, #d6d2f7); font: 500 .88rem/1.3 var(--font-ui, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); } .ds-meta b { display: block; color: #fff; font: 700 1.08rem/1.2 var(--font-display, 'Bricolage Grotesque', 'Segoe UI Variable Display', system-ui, sans-serif); font-variant-numeric: tabular-nums; } .ds-batt { width: 27px; height: 15px; overflow: visible; } .ds-batt-body { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; } .ds-batt-fill { fill: var(--sun, #ffc21a); }"
+    },
+    {
+      "name": "Sky Column",
+      "kind": "custom",
+      "refersTo": "sky-column",
+      "description": "Charts: one month as a column in a well; height = energy, sun share stacked above grid, official-rate amount below.",
+      "html": "<div class=\"ds-cols\"><a class=\"ds-col\" href=\"#\" style=\"--h:.55;--e:.62\" aria-label=\"May 2025: 210 kWh, 62 % sun\"><span class=\"ds-well\"><span class=\"ds-bar\"><span class=\"ds-sun\"></span><span class=\"ds-grid\"></span></span><span class=\"ds-mark\" aria-hidden=\"true\"></span></span><span class=\"ds-eur\">€68</span><span class=\"ds-m\">MAY</span></a><a class=\"ds-col\" href=\"#\" style=\"--h:.9;--e:.18\" aria-label=\"Jun 2025: 340 kWh, 18 % sun\"><span class=\"ds-well\"><span class=\"ds-bar\"><span class=\"ds-sun\"></span><span class=\"ds-grid\"></span></span></span><span class=\"ds-eur\">€110</span><span class=\"ds-m\">JUN</span></a></div>",
+      "css": ".ds-cols { display: grid; grid-template-columns: repeat(2, 56px); gap: 8px; } .ds-col { display: flex; flex-direction: column; gap: 6px; color: var(--ink, #0f1a3a); text-decoration: none; border-radius: 12px; } .ds-well { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 132px; padding: 0 5px; border-radius: 12px 12px 3px 3px; background: var(--well, #e7effc); transition: background-color .2s, transform .14s cubic-bezier(.16,1,.3,1); } .ds-col:hover .ds-well { background: var(--dusk-wash, #eeedfb); } .ds-col:active .ds-well { transform: scale(.97); } .ds-col:focus-visible { outline: 2.5px solid var(--dusk, #3b2f91); outline-offset: 2px; } .ds-bar { display: flex; flex-direction: column; height: calc(var(--h) * 100%); overflow: hidden; border: 1.5px solid var(--ink, #0f1a3a); border-bottom-width: 0; border-radius: 7px 7px 0 0; } .ds-sun { flex: 0 0 calc(var(--e) * 100%); background: var(--sun, #ffc21a); } .ds-grid { flex: 1 1 auto; background: var(--dusk, #3b2f91); } .ds-mark { position: absolute; left: 50%; bottom: calc(var(--h) * 100% + 7px); width: 14px; height: 14px; margin-left: -7px; border: 1px solid var(--ink, #0f1a3a); border-radius: 50%; background: var(--sun, #ffc21a); box-shadow: 0 0 0 3px var(--sun-pale, #ffe68c); } .ds-eur { font: 650 .8rem/1 var(--font-display, 'Bricolage Grotesque', 'Segoe UI Variable Display', system-ui, sans-serif); text-align: center; font-variant-numeric: tabular-nums; } .ds-m { color: var(--ink-3, #5b6390); font: 700 .72rem/1 var(--font-ui, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); letter-spacing: .04em; text-align: center; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Sun Almanac",
+    "overview": "A charging month is a sky. The world is an Austrian Mandlkalender crossed with an alpine weather report: a Foehn-blue sky closed by an indigo ridge with snow, white almanac paper beneath, solid yellow suns with pale coronas and two-ink pictograms. At night (`html.dark`, stored choice or system preference) the sky turns starry navy and the paper turns navy with it. The sun's height on its dotted arc is the month's Eco share, so a grey month reads low and overcast before a number is read.\n\nEvery screen is sky over paper. The sky carries the headline as an almanac sentence and the labelled state notes; the paper is a printed ledger of strong rules, tabular figures and disclosures. The phone is the primary surface; desktop widens the sky band and splits the paper into two columns. Nothing is decoration only: sky tint, sun elevation, clouds, disc sizes and column heights all come from the data.",
+    "keyCharacteristics": [
+      "A sky computed from data over paper ruled like a printed almanac.",
+      "Two data inks: sun yellow for Eco mode (PV surplus), dusk indigo for grid.",
+      "Bricolage Grotesque for headlines and every figure; system-ui for words and controls.",
+      "Circles and pills for everything pressable; the ridge is the only jagged form; one authored motion moment.",
+      "Server-rendered HTML/SVG charts, no chart library."
+    ],
+    "rules": [
+      {
+        "name": "The Two-Ink Rule",
+        "body": "Data has exactly two inks: sun for the Eco share, dusk indigo for the grid. Pies, sky columns, legends, margin bars and the forecast all use this pair.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sun Means Eco Rule",
+        "body": "Yellow data is the share charged in Eco mode (PV surplus), not measured solar output, and every legend says so.",
+        "section": "colors"
+      },
+      {
+        "name": "The Computed Sky Rule",
+        "body": "Data screens never paint a static sky: `data-sun` (0–1) or `data-empty` drives it. Settings and Info use fixed decorative values (0.72, 0.9) without arc or clouds.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed Ink Rule",
+        "body": "Anything on the sky or on yellow uses white or `ink-fixed`, never the theme-switching `ink`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Printed Numbers Rule",
+        "body": "Every figure (kWh, €, dates, counts) is Bricolage with tabular numerals; every explanation, label and control is system-ui.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Rule",
+        "body": "A screen's headline is a sentence with the number first and its meaning beside it, never a KPI tile.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Paper Rule",
+        "body": "Nothing on paper casts a drop shadow. Separate with a strong rule, not a card.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** label the money measures distinctly every time: \"official-rate amount\" (Sachbezug, what to claim), \"Purchase cost\", \"Estimated margin … An estimate\".",
+      "**Do** write vehicle estimates as \"≈ … est.\" and hide each one when its setting is 0.",
+      "**Do** label provenance where it appears: saved/offline notes on the sky, \"· estimate\" on the forecast, \"so far\" in the current month, \"at the last data update\" for charging.",
+      "**Do** keep touch targets at 44px or more (buttons 44–54px, inputs 52px, rows 64px) and pad fixed chrome with `env(safe-area-inset-*)`.",
+      "**Do** define every new colour in both `:root` and `html.dark`, and check it on the computed sky and on paper.",
+      "**Do** render charts on the server as HTML/SVG with custom properties and an `aria-label` summary.",
+      "**Do** keep motion inside `prefers-reduced-motion: no-preference`; the reduce block zeroes durations and `sky.js` places the sun without travel.",
+      "**Do** bump `handlers.MarkupVersion` and `MARKUP_VERSION` in `static/local-app.js` together when saved dashboard, chart or forecast markup becomes incompatible."
+    ],
+    "donts": [
+      "**Don't** add KPI cards, make a table the headline of a screen, or add a chart library.",
+      "**Don't** encode any data measure other than the Eco share in yellow, or add a third data hue.",
+      "**Don't** call the sun share solar production or the range estimate \"km driven\", and don't imply real-time telemetry or charger control.",
+      "**Don't** give paper content drop shadows or card containers; filled panels are for notes and the best-window callout.",
+      "**Don't** add a second authored moment; state transitions stay under 0.45s, and continuous animation is reserved for live status (charging pulse, sync spinner).",
+      "**Don't** paint a static sky on a data screen."
+    ]
+  }
+}

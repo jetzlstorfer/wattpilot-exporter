@@ -1,37 +1,102 @@
 {{ define "initial-theme" }}
-    <script src="/static/app-v10/theme-init.js"></script>
+    <script src="/static/app-v11/theme-init.js"></script>
 {{ end }}
 
 {{ define "app-assets" }}
-    <meta name="wattpilot-shell" content="10">
+    <meta name="wattpilot-shell" content="11">
+    <meta name="theme-color" content="#1b5fd0" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0a1230" media="(prefers-color-scheme: dark)">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Wattpilot">
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+    <link rel="preload" href="/static/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/static/app-v11/almanac.css">
     <script id="default-settings" type="application/json">{{ defaults }}</script>
-    <script src="/static/app-v10/theme.js" defer></script>
-    <script src="/static/chart.min.js" defer></script>
-    <script src="/static/app-v10/sync-status.js" defer></script>
-    <script src="/static/app-v10/offline-storage.js" defer></script>
-    <script src="/static/app-v10/app-shell.js" defer></script>
-    <script src="/static/app-v10/local-app.js" defer></script>
-    <script src="/static/app-v10/dashboard-charts.js" defer></script>
-    <script src="/static/app-v10/dashboard.js" defer></script>
-    <script src="/static/app-v10/charts.js" defer></script>
-    <script src="/static/app-v10/settings.js" defer></script>
-    <script src="/static/app-v10/navigation.js" defer></script>
-    <script src="/static/app-v10/pwa-register.js" defer></script>
+    <script src="/static/app-v11/theme.js" defer></script>
+    <script src="/static/app-v11/sync-status.js" defer></script>
+    <script src="/static/app-v11/offline-storage.js" defer></script>
+    <script src="/static/app-v11/app-shell.js" defer></script>
+    <script src="/static/app-v11/local-app.js" defer></script>
+    <script src="/static/app-v11/sky.js" defer></script>
+    <script src="/static/app-v11/dashboard.js" defer></script>
+    <script src="/static/app-v11/charts.js" defer></script>
+    <script src="/static/app-v11/settings.js" defer></script>
+    <script src="/static/app-v11/navigation.js" defer></script>
+    <script src="/static/app-v11/pwa-register.js" defer></script>
 {{ end }}
 
+{{ define "icon-sprite" }}
+    <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4" style="fill:var(--sun)"/><path d="M12 2.6v2.5M12 18.9v2.5M2.6 12h2.5M18.9 12h2.5M5.4 5.4l1.8 1.8M16.8 16.8l1.8 1.8M5.4 18.6l1.8-1.8M16.8 7.2l1.8-1.8"/></symbol>
+        <symbol id="i-sunrise" viewBox="0 0 24 24"><path d="M6.4 18.6a5.6 5.6 0 0 1 11.2 0z" style="fill:var(--sun)"/><path d="M2.8 18.6h18.4M12 5.2v2.6M5.3 8.6l1.8 1.8M18.7 8.6l-1.8 1.8M7.5 21.4h9"/></symbol>
+        <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.4 2.8 5.6 13.4h5.6l-1.1 7.8 7.9-10.8h-5.7z" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2.8v4.2M15 2.8v4.2M12 16.4v4.8"/><path d="M6.4 7h11.2v3.4a5.6 5.6 0 0 1-11.2 0z" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-plug-out" viewBox="0 0 24 24"><path d="M9 2.8v4.2M15 2.8v4.2M12 16.4v4.8M6.4 7h11.2v3.4a5.6 5.6 0 0 1-11.2 0z"/></symbol>
+        <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.4" y="7" width="17" height="10" rx="2.2"/><path d="M21.6 10.4v3.2"/><rect x="4.9" y="9.5" width="8.6" height="5" rx=".9" style="fill:var(--sun);stroke:none"/></symbol>
+        <symbol id="i-road" viewBox="0 0 24 24"><path d="M9 3.2 4 20.8M15 3.2l5 17.6"/><path d="M12 4.2v2.2M12 9.4v2.6M12 15.2v3.4" style="stroke:var(--sun);stroke-width:2.2"/></symbol>
+        <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.6h10.4a4.2 4.2 0 0 0 .4-8.4 5.6 5.6 0 0 0-10.8 1.4A3.6 3.6 0 0 0 7 18.6z"/></symbol>
+        <symbol id="i-cloud-sun" viewBox="0 0 24 24"><circle cx="15.6" cy="8" r="3.4" style="fill:var(--sun)"/><path d="M15.6 2.4v1M20.6 4.3l-.7.7M21.9 8.6h-1"/><path d="M6.6 19.6h9.6a3.9 3.9 0 0 0 .4-7.8 5.2 5.2 0 0 0-10 1.3 3.3 3.3 0 0 0 0 6.5z"/></symbol>
+        <symbol id="i-rain" viewBox="0 0 24 24"><path d="M12 3.2c3.1 4.1 5.6 7.3 5.6 10.5a5.6 5.6 0 0 1-11.2 0C6.4 10.5 8.9 7.3 12 3.2z"/><path d="M9.6 14.2a2.6 2.6 0 0 0 2.4 2.4" style="stroke:var(--sun)"/></symbol>
+        <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.4" y="5" width="17.2" height="15.6" rx="2.4"/><path d="M3.4 10h17.2M8 2.8v4.2M16 2.8v4.2"/><circle cx="15.4" cy="15.2" r="2.3" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.4v11M7.4 10l4.6 4.6 4.6-4.6"/><path d="M4.4 15.8v3.2a1.6 1.6 0 0 0 1.6 1.6h12a1.6 1.6 0 0 0 1.6-1.6v-3.2"/></symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7.4 8.6 12 4l4.6 4.6"/><path d="M4.4 15.8v3.2a1.6 1.6 0 0 0 1.6 1.6h12a1.6 1.6 0 0 0 1.6-1.6v-3.2"/></symbol>
+        <symbol id="i-sync" viewBox="0 0 24 24"><path d="M19.4 12a7.4 7.4 0 0 1-12.6 5.3M4.6 12a7.4 7.4 0 0 1 12.6-5.3"/><path d="M17.6 3.4v3.4h-3.4M6.4 20.6v-3.4h3.4"/></symbol>
+        <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="4.2" style="fill:var(--sun)"/><path d="M12.2 12h8.6M17.4 12v3.2M20.4 12v2.4"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.8" y="10.4" width="14.4" height="10.2" rx="2.2"/><path d="M8.4 10.4V8a3.6 3.6 0 0 1 7.2 0v2.4"/><circle cx="12" cy="15.5" r="1.7" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3.4" y="4.4" width="17.2" height="4.8" rx="1.2"/><path d="M5 9.2v9.4A1.6 1.6 0 0 0 6.6 20.2h10.8a1.6 1.6 0 0 0 1.6-1.6V9.2"/><path d="M10 13h4" style="stroke:var(--sun);stroke-width:2.4"/></symbol>
+        <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 12.6 6 8a2 2 0 0 1 1.8-1.2h8.4A2 2 0 0 1 18 8l2 4.6"/><rect x="2.8" y="12.4" width="18.4" height="5.2" rx="1.6"/><circle cx="7.4" cy="18" r="1.9" style="fill:var(--sun)"/><circle cx="16.6" cy="18" r="1.9" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-euro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" style="fill:var(--sun)"/><path d="M15.2 8.6a4.2 4.2 0 1 0 0 6.8M7.4 10.9h6M7.4 13.3h5"/></symbol>
+        <symbol id="i-pylon" viewBox="0 0 24 24"><path d="M12 2.8 7.2 21.2M12 2.8l4.8 18.4M5.2 7.6h13.6M6.4 12.4h11.2M9.7 12.4l4.9 8.8M14.3 12.4l-4.9 8.8"/><circle cx="12" cy="7.6" r="1.6" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/><circle cx="12" cy="12" r="1.4" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.4 16.4a7.6 7.6 0 1 1 15.2 0"/><path d="m12 16.4 3.6-4.6"/><circle cx="12" cy="16.4" r="1.8" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-house" viewBox="0 0 24 24"><circle cx="18.2" cy="5" r="2.4" style="fill:var(--sun)"/><path d="M3.6 12 11 6l7.4 6"/><path d="M5.6 10.4v9.6h10.8v-9.6"/><path d="M9.6 20v-4.6h2.8V20"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.2s-6.4-6.1-6.4-11a6.4 6.4 0 0 1 12.8 0c0 4.9-6.4 11-6.4 11z"/><circle cx="12" cy="10.2" r="2.4" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M10 14.4V5a2 2 0 0 1 4 0v9.4a3.8 3.8 0 1 1-4 0z"/><circle cx="12" cy="17.6" r="1.7" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 10.8v5.8"/><circle cx="12" cy="7.6" r="1.3" style="fill:var(--sun);stroke:none"/></symbol>
+        <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3.6 20.6h16.8"/><rect x="5" y="12" width="3.4" height="8.6" rx=".9"/><rect x="10.3" y="7.6" width="3.4" height="13" rx=".9" style="fill:var(--sun)"/><rect x="15.6" y="10.2" width="3.4" height="10.4" rx=".9"/><circle cx="12" cy="3.6" r="1.5" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3.6 7.2h16.8M3.6 16.8h16.8"/><circle cx="9" cy="7.2" r="2.6" style="fill:var(--sun)"/><circle cx="15" cy="16.8" r="2.6" style="fill:var(--sun)"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.4 14.6A7.8 7.8 0 1 1 9.4 4.6a6.2 6.2 0 0 0 10 10z" style="fill:var(--sun-pale)"/></symbol>
+        <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="M14.6 5.4 8 12l6.6 6.6"/></symbol>
+        <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9.4 5.4 6.6 6.6-6.6 6.6"/></symbol>
+        <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m5.4 9.4 6.6 6.6 6.6-6.6"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.2 6.2l11.6 11.6M17.8 6.2 6.2 17.8"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.6 7h14.8M9.8 7V4.6h4.4V7M6.8 7l.8 12.2a1.6 1.6 0 0 0 1.6 1.4h5.6a1.6 1.6 0 0 0 1.6-1.4L17.2 7"/></symbol>
+        <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 4.6v14.8M4.6 16 8 19.4 11.4 16M16 19.4V4.6M12.6 8 16 4.6 19.4 8"/></symbol>
+        <!-- Sync cloud and state paths copied from jetzlstorfer/splitty, src/SyncIcon.tsx,
+             commit a6918a31ec82cef1770d55ae147fdd49c0939bb3; adapted to reusable SVG symbols. -->
+        <symbol id="sync-cloud" viewBox="0 0 24 24"><path d="M7 20.5h10.75a4.75 4.75 0 0 0 .7-9.45 6.5 6.5 0 0 0-12.8-1.4A5.5 5.5 0 0 0 7 20.5Z"/></symbol>
+        <symbol id="sync-current" viewBox="0 0 24 24"><path d="m8.75 14 2.25 2.25 4.5-4.5"/></symbol>
+        <symbol id="sync-syncing" viewBox="0 0 24 24"><g stroke-width="1.4"><path d="M9.12 12.6a3.06 3.06 0 0 1 5.22-1.26l.72.99m0-1.98v1.98h-1.98"/><path d="M14.88 14.4a3.06 3.06 0 0 1-5.22 1.26l-.72-.99m0 1.98v-1.98h1.98"/></g></symbol>
+        <symbol id="sync-pending" viewBox="0 0 24 24"><g stroke-width="1.5"><circle cx="12" cy="13.5" r="4.25"/><path d="M12 11v2.5l1.75 1"/></g></symbol>
+        <symbol id="sync-attention" viewBox="0 0 24 24"><path d="M12 11.25v3m0 2.5h.01"/></symbol>
+        <symbol id="sync-offline" viewBox="0 0 24 24"><path d="m9.75 11.75 4.5 4.5m0-4.5-4.5 4.5"/></symbol>
+    </svg>
+{{ end }}
+
+{{ define "brand-mark" }}<svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="15" fill="#ffe68c"/><circle cx="16" cy="16" r="11.2" fill="#ffc21a"/><path d="M17.7 7.4 10.4 17.4h5.1l-1.2 7.2 7.3-10.1h-5.1z" fill="#3b2f91"/></svg>{{ end }}
+
+{{ define "ridge" }}<svg class="ridge" viewBox="0 0 1440 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false"><path class="r-far" d="M0 120L0 70L60 58L110 66L170 40L215 52L260 30L300 44L350 36L400 58L460 48L520 22L560 38L600 32L650 54L720 44L780 18L830 34L870 28L930 50L990 40L1050 24L1100 42L1160 36L1220 56L1280 38L1330 46L1390 30L1440 44L1440 120Z"/><path class="r-near" d="M0 120L0 92L50 84L95 62L130 74L175 50L210 66L250 78L300 70L345 46L380 60L420 72L470 64L520 80L575 58L615 36L650 54L690 68L740 76L800 60L845 40L880 30L915 48L960 64L1010 72L1060 56L1105 44L1150 60L1200 74L1255 66L1300 48L1340 58L1390 72L1440 64L1440 120Z"/><path class="r-snow" d="M154.4 61.0L175 50L192.5 58.0L182.9 60.5L176 62.0L164.7 64.0ZM324.4 57.0L345 46L362.5 53.0L352.9 55.5L346 57.6L334.7 60.0ZM595.0 47.0L615 36L632.5 45.0L622.9 47.5L616 48.4L605.0 50.0ZM862.5 35.0L880 30L897.5 39.0L887.9 41.5L881 39.9L871.3 38.0ZM1082.5 50.0L1105 44L1127.5 52.0L1115.1 54.5L1106 53.9L1093.8 53.0ZM1277.5 57.0L1300 48L1320.0 53.0L1309.0 55.5L1301 57.9L1288.8 60.0Z"/></svg>{{ end }}
+
 {{ define "app-header" }}
+    <a class="skip" href="#main-content">Skip to content</a>
+    {{ template "icon-sprite" }}
     <header class="app-header">
-        <div class="app-header-inner">
+        <div class="wrap app-header-inner">
             <a href="/dashboard" class="app-brand" aria-label="Wattpilot home">
-                <img src="/favicon.svg" width="32" height="32" alt="">
+                {{ template "brand-mark" }}
                 <span>Wattpilot</span>
             </a>
             <div class="app-header-actions">
                 <div id="sync-panel" class="sync-control" data-state="checking">
-                    <button id="sync-menu-toggle" type="button" class="sync-trigger" popovertarget="sync-menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="sync-menu" aria-label="Synchronization: checking freshness">
-                        <svg class="sync-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <use href="/static/sync-icons.svg#cloud"></use>
-                            <use id="sync-glyph" href="/static/sync-icons.svg#pending"></use>
+                    <button id="sync-menu-toggle" type="button" class="sync-chip" popovertarget="sync-menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="sync-menu" aria-label="Synchronization: checking freshness">
+                        <svg class="sync-icon" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+                            <use href="#sync-cloud"></use>
+                            <use id="sync-glyph" class="g-state" href="#sync-pending"></use>
                         </svg>
                         <span id="sync-label">Checking</span>
                     </button>
@@ -40,7 +105,7 @@
                         <div class="sync-menu-heading">
                             <h2 id="sync-menu-heading">Synchronization</h2>
                             <button id="sync-menu-close" type="button" class="icon-button" popovertarget="sync-menu" popovertargetaction="hide" aria-label="Close sync menu" autofocus>
-                                <svg width="22" height="22" aria-hidden="true"><use href="/static/app-icons.svg#close"></use></svg>
+                                <svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg>
                             </button>
                         </div>
                         <div class="sync-summary">
@@ -53,40 +118,40 @@
                         </dl>
                         <p id="sync-device-notice" class="sync-device-notice" hidden></p>
                         <div class="sync-actions">
-                            <button id="sync-now" type="button" class="sync-button">Sync now</button>
-                            <button id="clear-data" type="button" class="secondary-button">Clear key and local data</button>
+                            <button id="sync-now" type="button" class="btn btn-sun">Sync now</button>
+                            <button id="clear-data" type="button" class="btn btn-line btn-danger">Clear key and local data</button>
                         </div>
-                        <a href="/settings" class="sync-settings-link">Key, backup and settings</a>
+                        <a href="/settings" class="link-arrow">Key, backup and settings <svg class="ic" aria-hidden="true"><use href="#i-chev-r"></use></svg></a>
                         <p class="sync-footnote">Your key and charging history stay on this browser between requests. No account or cross-device sync.</p>
                     </section>
                 </div>
-                <button id="themeToggle" type="button" class="icon-button" aria-label="Switch to dark theme">
-                    <svg width="22" height="22" aria-hidden="true"><use id="theme-glyph" href="/static/app-icons.svg#moon"></use></svg>
+                <button id="themeToggle" type="button" class="icon-button on-sky" aria-label="Switch to dark theme">
+                    <svg class="ic" aria-hidden="true"><use id="theme-glyph" href="#i-moon"></use></svg>
                 </button>
             </div>
         </div>
+        <p id="device-notice" class="device-notice wrap" role="status" hidden></p>
+        <p id="navigation-notice" class="device-notice wrap" role="alert" hidden></p>
     </header>
-    <p id="device-notice" class="device-notice" role="status" hidden></p>
-    <p id="navigation-notice" class="device-notice" role="alert" hidden></p>
 {{ end }}
 
 {{ define "app-navigation" }}
     <nav id="app-navigation" class="bottom-navigation" aria-label="Main navigation">
         <div class="bottom-navigation-inner">
             <a href="/dashboard" {{ if eq . "dashboard" }}aria-current="page"{{ end }}>
-                <svg width="24" height="24" aria-hidden="true"><use href="/static/app-icons.svg#dashboard"></use></svg>
+                <span class="nav-ic"><svg class="ic" aria-hidden="true"><use href="#i-sunrise"></use></svg></span>
                 <span>Dashboard</span>
             </a>
             <a href="/charts" {{ if eq . "charts" }}aria-current="page"{{ end }}>
-                <svg width="24" height="24" aria-hidden="true"><use href="/static/app-icons.svg#charts"></use></svg>
+                <span class="nav-ic"><svg class="ic" aria-hidden="true"><use href="#i-chart"></use></svg></span>
                 <span>Charts</span>
             </a>
             <a href="/settings" {{ if eq . "settings" }}aria-current="page"{{ end }}>
-                <svg width="24" height="24" aria-hidden="true"><use href="/static/app-icons.svg#settings"></use></svg>
+                <span class="nav-ic"><svg class="ic" aria-hidden="true"><use href="#i-sliders"></use></svg></span>
                 <span>Settings</span>
             </a>
             <a href="/info" {{ if eq . "info" }}aria-current="page"{{ end }}>
-                <svg width="24" height="24" aria-hidden="true"><use href="/static/app-icons.svg#info"></use></svg>
+                <span class="nav-ic"><svg class="ic" aria-hidden="true"><use href="#i-info"></use></svg></span>
                 <span>Info</span>
             </a>
         </div>
