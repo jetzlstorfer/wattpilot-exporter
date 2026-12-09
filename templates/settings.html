@@ -7,200 +7,210 @@
     {{ template "initial-theme" }}
     <title>Settings – Wattpilot Dashboard</title>
     {{ template "app-assets" }}
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
-    <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#059669">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Wattpilot">
-    <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v10/dashboard.css">
 </head>
-<body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
-
+<body>
     {{ template "app-header" }}
 
-    <main data-page="settings" class="app-main max-w-6xl mx-auto px-6 py-10">
-
-        <div class="mb-10">
-            <h1 class="text-4xl font-extrabold text-white tracking-tight">Settings</h1>
-            <p class="text-gray-400 mt-2">Configure pricing rates and vehicle information</p>
-        </div>
-
-        <section class="card rounded-2xl p-6 mb-6" aria-labelledby="local-heading">
-            <h2 id="local-heading" class="text-lg font-bold text-white mb-1">This browser only</h2>
-            <p class="text-sm text-gray-400 mb-4">Your export key, settings and charging history are stored in IndexedDB. This is not encryption or a secret vault: scripts on this origin and anyone using this browser profile can access them. Only use a trusted device.</p>
-            <form id="key-form">
-                <label for="wattpilot-key" class="block text-sm font-medium text-gray-400 mb-2">Wattpilot export key or export link</label>
-                <input id="wattpilot-key" type="password" maxlength="4096" required autocomplete="off" spellcheck="false" aria-describedby="wattpilot-key-help" class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white">
-                <details id="wattpilot-key-help" class="text-sm text-gray-400 mt-2">
-                    <summary style="cursor:pointer">Where do I find it?</summary>
-                    <ol class="mt-2" style="list-style:decimal;margin-left:1.25rem;display:grid;gap:.25rem;overflow-wrap:anywhere">
-                        <li>In the Fronius Solar.wattpilot app, open your Wattpilot and choose the charging data export. It opens the Charging Session Export Portal in your browser.</li>
-                        <li>Copy the portal address, e.g. <code>https://data.wattpilot.io/export?e=…</code>. A "Direct link for json output" from that page works too.</li>
-                        <li>Paste the whole link or only the value after <code>e=</code>. Only the key is stored.</li>
-                    </ol>
-                </details>
-                <p id="key-status" class="text-sm text-gray-400 mt-2">No key saved.</p>
-                <button id="key-save" type="submit" class="sync-button mt-4">Save / replace key</button>
-            </form>
-            <p class="text-sm text-gray-400 mt-4">Replacing an established account's key clears its history, views and settings in all open tabs. Back up first. The key passes through the Go host to Wattpilot during refresh; the host does not retain it.</p>
-            <h3 class="text-lg font-bold text-white mt-4">Charging history</h3>
-            <p class="text-sm text-gray-400 mt-2">This month updates automatically. Older months stay as saved on this browser. A full sync downloads all sessions since June 2024, including corrections to earlier months.</p>
-            <button id="full-sync" type="button" class="secondary-button mt-4" disabled>Sync full history</button>
-            <div class="settings-actions mt-4">
-                <button id="backup-data" type="button" class="secondary-button">Download local backup</button>
-                <label class="secondary-button" for="restore-data">Restore backup
-                    <input id="restore-data" type="file" accept=".json,application/json" class="sr-only">
-                </label>
-                <button id="clear-local" type="button" class="secondary-button">Clear key and local data</button>
+    <main id="main-content" data-page="settings" class="app-main">
+        <section class="sky-field sky-field--short" aria-labelledby="settings-title" data-sun="0.72">
+            <div class="sun-layer" aria-hidden="true"></div>
+            <div class="wrap sky-inner">
+                <h1 id="settings-title" class="sky-title">Settings</h1>
+                <p class="sky-lede" data-arc-top>Your key, history, rates and home sky. Everything here is saved on this device only.</p>
             </div>
-            <p class="text-sm text-gray-400 mt-4">Backups contain personal data and settings, but never your key. Keep them private. Restore replaces local data without a key. Reconnect the restored profile with its own Wattpilot key to keep its history and settings, even if refresh fails. For a different account, clear local data first. Rebuilding views and Excel export require a connection.</p>
-            <p id="local-action-status" role="status" class="text-sm text-gray-400 mt-4"></p>
+            <div class="ridge-slot">{{ template "ridge" }}</div>
         </section>
-        <p id="settings-status" role="status" class="device-notice" hidden></p>
-        <form class="settings-form">
 
-            <!-- Car Model -->
-            <div class="card rounded-2xl p-6 mb-6">
-                <h2 class="text-lg font-bold text-white mb-1">Vehicle</h2>
-                <p class="text-sm text-gray-500 mb-6">Car model name used in Excel reports</p>
-                <div class="max-w-md">
-                    <label for="carModel" class="block text-sm font-medium text-gray-400 mb-2">Car Model</label>
-                    <input type="text" id="carModel" name="carModel" value="{{ .CarModel }}"
-                        class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+        <div class="paper">
+            <div class="wrap settings-layout">
+                <nav class="set-index" aria-label="Settings sections">
+                    <a href="#set-key"><svg class="ic" aria-hidden="true"><use href="#i-key"></use></svg>Export key</a>
+                    <a href="#set-history"><svg class="ic" aria-hidden="true"><use href="#i-archive"></use></svg>History and backup</a>
+                    <a href="#set-vehicle"><svg class="ic" aria-hidden="true"><use href="#i-car"></use></svg>Vehicle</a>
+                    <a href="#set-rates"><svg class="ic" aria-hidden="true"><use href="#i-euro"></use></svg>Rates</a>
+                    <a href="#set-grid"><svg class="ic" aria-hidden="true"><use href="#i-pylon"></use></svg>Grid fee</a>
+                    <a href="#set-timing"><svg class="ic" aria-hidden="true"><use href="#i-clock"></use></svg>Timing</a>
+                    <a href="#set-sky"><svg class="ic" aria-hidden="true"><use href="#i-house"></use></svg>Home sky</a>
+                </nav>
+
+                <div class="set-body">
+                    <section id="set-key" class="set-sec" aria-labelledby="local-heading">
+                        <h2 id="local-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-key"></use></svg></span>Export key, on this browser only</h2>
+                        <form id="key-form" class="set-stack">
+                            <div class="field">
+                                <label for="wattpilot-key">Wattpilot export key or export link</label>
+                                <input id="wattpilot-key" type="password" maxlength="4096" required autocomplete="off" spellcheck="false" aria-describedby="wattpilot-key-help">
+                            </div>
+                            <details id="wattpilot-key-help" class="help">
+                                <summary><svg class="ic" aria-hidden="true"><use href="#i-info"></use></svg>Where do I find it?</summary>
+                                <ol>
+                                    <li>In the Fronius Solar.wattpilot app, open your Wattpilot and choose the charging data export. It opens the Charging Session Export Portal in your browser.</li>
+                                    <li>Copy the portal address, e.g. <code>https://data.wattpilot.io/export?e=…</code>. A "Direct link for json output" from that page works too.</li>
+                                    <li>Paste the whole link or only the value after <code>e=</code>. Only the key is stored.</li>
+                                </ol>
+                            </details>
+                            <p class="key-status"><svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg><span id="key-status">No key saved.</span></p>
+                            <div class="btn-row"><button id="key-save" type="submit" class="btn btn-sun">Save / replace key</button></div>
+                        </form>
+                        <div class="note-block">
+                            <svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg>
+                            <div><p><strong>Stored in this browser, not encrypted.</strong> Your export key, settings and charging history live in IndexedDB. Scripts on this origin and anyone using this browser profile can access them. Only use a trusted device.</p><p>Replacing an established account's key clears its history, views and settings in all open tabs. Back up first. The key passes through the Go host to Wattpilot during refresh; the host does not retain it.</p></div>
+                        </div>
+                    </section>
+
+                    <section id="set-history" class="set-sec" aria-labelledby="history-heading">
+                        <h2 id="history-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-archive"></use></svg></span>Charging history and backup</h2>
+                        <p class="set-p">This month updates automatically. Older months stay as saved on this browser. A full sync downloads all sessions since June 2024, including corrections to earlier months.</p>
+                        <div class="btn-row"><button id="full-sync" type="button" class="btn btn-line" disabled><svg class="ic" aria-hidden="true"><use href="#i-sync"></use></svg>Sync full history</button></div>
+                        <div class="btn-row">
+                            <button id="backup-data" type="button" class="btn btn-line"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>Download local backup</button>
+                            <label class="btn btn-line" for="restore-data"><svg class="ic" aria-hidden="true"><use href="#i-upload"></use></svg>Restore backup
+                                <input id="restore-data" type="file" accept=".json,application/json" class="sr-only">
+                            </label>
+                            <button id="clear-local" type="button" class="btn btn-line btn-danger">Clear key and local data</button>
+                        </div>
+                        <div class="note-block">
+                            <svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg>
+                            <div><p>Backups contain personal data and settings, but never your key. Keep them private. Restore replaces local data without a key.</p><p>Reconnect the restored profile with its own Wattpilot key to keep its history and settings, even if refresh fails. For a different account, clear local data first. Rebuilding views and Excel export require a connection.</p></div>
+                        </div>
+                        <p id="local-action-status" role="status" class="set-status"></p>
+                    </section>
+
+                    <form class="settings-form">
+                        <section id="set-vehicle" class="set-sec" aria-labelledby="vehicle-heading">
+                            <h2 id="vehicle-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-car"></use></svg></span>Vehicle</h2>
+                            <div class="field-grid">
+                                <div class="field field--wide">
+                                    <label for="carModel">Car model</label>
+                                    <input type="text" id="carModel" name="carModel" value="{{ .CarModel }}" maxlength="160">
+                                    <p class="hint">Used in Excel reports.</p>
+                                </div>
+                                <div class="field">
+                                    <label for="batteryCapacity">Battery capacity (kWh) <span class="new-tag"><i aria-hidden="true"></i>New · estimates only</span></label>
+                                    <input type="number" step="0.1" min="0" max="1000" id="batteryCapacity" name="batteryCapacity" value="{{ printf "%g" .BatteryCapacity }}" aria-describedby="battery-hint">
+                                    <p id="battery-hint" class="hint">Turns energy into "≈ battery fills". 0 hides the estimate.</p>
+                                </div>
+                                <div class="field">
+                                    <label for="consumption">Consumption (kWh/100 km) <span class="new-tag"><i aria-hidden="true"></i>New · estimates only</span></label>
+                                    <input type="number" step="0.1" min="0" max="200" id="consumption" name="consumption" value="{{ printf "%g" .Consumption }}" aria-describedby="consumption-hint">
+                                    <p id="consumption-hint" class="hint">Turns energy into "≈ km of range". Not distance driven. 0 hides the estimate.</p>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section id="set-rates" class="set-sec" aria-labelledby="rates-heading">
+                            <h2 id="rates-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-euro"></use></svg></span>Rates</h2>
+                            <h3 class="set-h3">Official rates (Sachbezug)</h3>
+                            <p class="set-p">Austrian government rate per kWh. It sets the official-rate amount you claim from your company. Use YYYY-MM for monthly rates or YYYY for year-level fallbacks.</p>
+                            <div class="rates">
+                                <div class="rate-cols" aria-hidden="true"><span>Period</span><span>€ per kWh</span><span></span></div>
+                                <div id="official_entries" class="rate-rows">
+                                    {{ range $i, $e := .OfficialPrices }}
+                                    <div class="settings-price-row rate-row">
+                                        <input type="text" name="official_month_{{ $i }}" value="{{ $e.Month }}" placeholder="YYYY-MM or YYYY" aria-label="Official rate month or year" required>
+                                        <div class="affix"><span aria-hidden="true">€</span><input type="number" step="0.00001" name="official_price_{{ $i }}" value="{{ printf "%.5f" $e.Price }}" placeholder="0.00000" aria-label="Official rate per kWh" required></div>
+                                        <button type="button" data-remove-price="official" aria-label="Remove official rate" class="icon-button settings-remove"><svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg></button>
+                                    </div>
+                                    {{ end }}
+                                </div>
+                                <div class="btn-row"><button type="button" data-add-price="official" class="btn btn-line btn-sm"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Add rate</button></div>
+                            </div>
+
+                            <h3 class="set-h3">Purchase prices</h3>
+                            <p class="set-p">What you actually pay per kWh for electricity. Used for purchase cost and the estimated margin. Use YYYY-MM for monthly rates or YYYY for year-level fallbacks.</p>
+                            <div class="rates">
+                                <div class="rate-cols" aria-hidden="true"><span>Period</span><span>€ per kWh</span><span></span></div>
+                                <div id="purchase_entries" class="rate-rows">
+                                    {{ range $i, $e := .PurchasePrices }}
+                                    <div class="settings-price-row rate-row">
+                                        <input type="text" name="purchase_month_{{ $i }}" value="{{ $e.Month }}" placeholder="YYYY-MM or YYYY" aria-label="Purchase price month or year" required>
+                                        <div class="affix"><span aria-hidden="true">€</span><input type="number" step="0.00001" name="purchase_price_{{ $i }}" value="{{ printf "%.5f" $e.Price }}" placeholder="0.00000" aria-label="Purchase price per kWh" required></div>
+                                        <button type="button" data-remove-price="purchase" aria-label="Remove purchase price" class="icon-button settings-remove"><svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg></button>
+                                    </div>
+                                    {{ end }}
+                                </div>
+                                <div class="btn-row">
+                                    <button type="button" data-add-price="purchase" class="btn btn-line btn-sm"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Add price</button>
+                                    <button type="button" id="fetchPriceBtn" class="btn btn-line btn-sm"><svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg>Fetch SteirerStrom Flex</button>
+                                </div>
+                                <p id="fetchPriceStatus" class="set-status" role="status"></p>
+                            </div>
+                        </section>
+
+                        <section id="set-grid" class="set-sec" aria-labelledby="grid-heading">
+                            <h2 id="grid-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-pylon"></use></svg></span>Grid fee</h2>
+                            <div class="field-grid">
+                                <div class="field">
+                                    <label for="networkFee">Monthly fee (€)</label>
+                                    <div class="affix"><span aria-hidden="true">€</span><input type="number" step="0.01" min="0" id="networkFee" name="networkFee" value="{{ printf "%.2f" .NetworkFeeMonthly }}" aria-describedby="fee-hint"></div>
+                                    <p id="fee-hint" class="hint">Flat fee for grid infrastructure, subtracted from the estimated margin in every month with charging.</p>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section id="set-timing" class="set-sec" aria-labelledby="timing-heading">
+                            <h2 id="timing-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-clock"></use></svg></span>Timing</h2>
+                            <div class="field-grid">
+                                <div class="field">
+                                    <label for="liveChargingWindowMinutes">Charging window (minutes)</label>
+                                    <input type="number" step="1" min="1" id="liveChargingWindowMinutes" name="liveChargingWindowMinutes" value="{{ .LiveChargingWindowMinutes }}" aria-describedby="window-hint">
+                                    <p id="window-hint" class="hint">Sessions that ended this recently show "Vehicle was charging at the last data update" (default: 5).</p>
+                                </div>
+                                <div class="field">
+                                    <label for="dataTTLMinutes">Data refresh interval (minutes)</label>
+                                    <input type="number" step="1" min="1" id="dataTTLMinutes" name="dataTTLMinutes" value="{{ .DataTTLMinutes }}" aria-describedby="ttl-hint">
+                                    <p id="ttl-hint" class="hint">This month's sessions refresh automatically after this interval (default: 30).</p>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section id="set-sky" class="set-sec" aria-labelledby="sky-heading">
+                            <h2 id="sky-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-house"></use></svg></span>Home sky · weather and PV</h2>
+                            <p class="set-p">Use coordinates, or explicitly resolve an address online. Address lookup sends it to the Go host and geocoding providers. Saving settings itself works offline.</p>
+                            <div class="field-grid">
+                                <div class="field field--wide">
+                                    <label for="homeAddress">Street address</label>
+                                    <div class="input-with-action">
+                                        <input type="text" id="homeAddress" name="homeAddress" value="{{ .HomeAddress }}" maxlength="300" placeholder="Herrengasse 1, Graz, Austria">
+                                        <button id="geocode-address" type="button" class="btn btn-line"><svg class="ic" aria-hidden="true"><use href="#i-pin"></use></svg>Resolve address online</button>
+                                    </div>
+                                </div>
+                                <div class="field">
+                                    <label for="homeLatitude">Latitude</label>
+                                    <input type="number" step="any" min="-90" max="90" id="homeLatitude" name="homeLatitude" value="{{ printf "%.5f" .HomeLatitude }}">
+                                </div>
+                                <div class="field">
+                                    <label for="homeLongitude">Longitude</label>
+                                    <input type="number" step="any" min="-180" max="180" id="homeLongitude" name="homeLongitude" value="{{ printf "%.5f" .HomeLongitude }}">
+                                </div>
+                                <div class="field">
+                                    <label for="pvPeakKW">PV size (kWp)</label>
+                                    <input type="number" step="0.1" min="0" id="pvPeakKW" name="pvPeakKW" value="{{ printf "%.1f" .PVPeakKW }}" aria-describedby="pv-hint">
+                                    <p id="pv-hint" class="hint">Leave at 0 for the weather forecast only.</p>
+                                </div>
+                                <div class="field">
+                                    <label for="pvPerformanceFactor">PV performance factor</label>
+                                    <input type="number" step="0.01" min="0.1" max="1.2" id="pvPerformanceFactor" name="pvPerformanceFactor" value="{{ printf "%.2f" .PVPerformanceFactor }}" aria-describedby="factor-hint">
+                                    <p id="factor-hint" class="hint">Inverter, cable and temperature losses. A reasonable default is 0.82.</p>
+                                </div>
+                                <div class="field">
+                                    <label for="forecastTTLMinutes">Forecast refresh interval (minutes)</label>
+                                    <input type="number" step="1" min="1" id="forecastTTLMinutes" name="forecastTTLMinutes" value="{{ .ForecastTTLMinutes }}" aria-describedby="forecast-hint">
+                                    <p id="forecast-hint" class="hint">Forecasts are cached separately from charging history.</p>
+                                </div>
+                            </div>
+                        </section>
+
+                        <div class="savebar">
+                            <p id="settings-status" role="status" class="save-status" hidden></p>
+                            <button type="submit" class="btn btn-sun btn-lg">Save on this device</button>
+                        </div>
+                    </form>
                 </div>
             </div>
-
-            <!-- Official Prices -->
-            <div class="card rounded-2xl p-6 mb-6">
-                <h2 class="text-lg font-bold text-white mb-1">Official Rates (Sachbezug)</h2>
-                <p class="text-sm text-gray-500 mb-6">Austrian government-mandated rate per kWh — used to calculate what you charge your company. Use YYYY-MM for monthly rates or YYYY for year-level fallbacks.</p>
-                <div id="official_entries">
-                    {{ range $i, $e := .OfficialPrices }}
-                    <div class="settings-price-row">
-                        <input type="text" name="official_month_{{ $i }}" value="{{ $e.Month }}" placeholder="YYYY-MM or YYYY"
-                            class="w-full sm:w-40 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-                        <input type="number" step="0.00001" name="official_price_{{ $i }}" value="{{ printf "%.5f" $e.Price }}" placeholder="€/kWh"
-                            class="w-full sm:w-44 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-                        <button type="button" data-remove-price="official" aria-label="Remove official rate" class="icon-button settings-remove">&times;</button>
-                    </div>
-                    {{ end }}
-                </div>
-                <button type="button" data-add-price="official" class="secondary-button mt-2">+ Add Entry</button>
-            </div>
-
-            <!-- Purchase Prices -->
-            <div class="card rounded-2xl p-6 mb-6">
-                <h2 class="text-lg font-bold text-white mb-1">Purchase Prices</h2>
-                <p class="text-sm text-gray-500 mb-6">What you actually pay per kWh for electricity — used to calculate savings/margin. Use YYYY-MM for monthly rates or YYYY for year-level fallbacks.</p>
-                <div id="purchase_entries">
-                    {{ range $i, $e := .PurchasePrices }}
-                    <div class="settings-price-row">
-                        <input type="text" name="purchase_month_{{ $i }}" value="{{ $e.Month }}" placeholder="YYYY-MM or YYYY"
-                            class="w-full sm:w-40 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-                        <input type="number" step="0.00001" name="purchase_price_{{ $i }}" value="{{ printf "%.5f" $e.Price }}" placeholder="€/kWh"
-                            class="w-full sm:w-44 px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" required>
-                        <button type="button" data-remove-price="purchase" aria-label="Remove purchase price" class="icon-button settings-remove">&times;</button>
-                    </div>
-                    {{ end }}
-                </div>
-                <div class="settings-actions">
-                    <button type="button" data-add-price="purchase" class="secondary-button">+ Add Entry</button>
-                    <button type="button" id="fetchPriceBtn" class="sync-button">⚡ Fetch SteirerStrom Flex</button>
-                    <span id="fetchPriceStatus" class="self-center text-sm text-gray-400"></span>
-                </div>
-            </div>
-
-            <!-- Network Fee -->
-            <div class="card rounded-2xl p-6 mb-6">
-                <h2 class="text-lg font-bold text-white mb-1">Network Infrastructure Fee</h2>
-                <p class="text-sm text-gray-500 mb-6">Monthly flat fee for grid infrastructure — subtracted from savings/margin</p>
-                <div class="max-w-md">
-                    <label for="networkFee" class="block text-sm font-medium text-gray-400 mb-2">Monthly fee (€)</label>
-                    <input type="number" step="0.01" min="0" id="networkFee" name="networkFee" value="{{ printf "%.2f" .NetworkFeeMonthly }}"
-                        class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                </div>
-            </div>
-
-            <!-- Timing Settings -->
-            <div id="sync-settings" class="card rounded-2xl p-6 mb-6">
-                <h2 class="text-lg font-bold text-white mb-1">Timing</h2>
-                <p class="text-sm text-gray-500 mb-6">Control how the dashboard detects active charging sessions and how often data is considered stale</p>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl">
-                    <div>
-                        <label for="liveChargingWindowMinutes" class="block text-sm font-medium text-gray-400 mb-2">Live charging window (minutes)</label>
-                        <input type="number" step="1" min="1" id="liveChargingWindowMinutes" name="liveChargingWindowMinutes" value="{{ .LiveChargingWindowMinutes }}"
-                            class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                        <p class="text-xs text-gray-600 mt-2">Sessions ending within this many minutes are shown as currently charging (default: 5)</p>
-                    </div>
-                    <div>
-                        <label for="dataTTLMinutes" class="block text-sm font-medium text-gray-400 mb-2">Data refresh interval (minutes)</label>
-                        <input type="number" step="1" min="1" id="dataTTLMinutes" name="dataTTLMinutes" value="{{ .DataTTLMinutes }}"
-                            class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                        <p class="text-xs text-gray-600 mt-2">This month's sessions refresh automatically after this interval (default: 30).</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Forecast Settings -->
-            <div class="card rounded-2xl p-6 mb-6">
-                <h2 class="text-lg font-bold text-white mb-1">Weather and PV Forecast</h2>
-                <p class="text-sm text-gray-500 mb-6">Use coordinates, or explicitly resolve an address online. Address lookup sends it to the Go host and geocoding providers. Saving settings itself works offline.</p>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl">
-                    <div class="md:col-span-2">
-                        <label for="homeAddress" class="block text-sm font-medium text-gray-400 mb-2">Street address</label>
-                        <input type="text" id="homeAddress" name="homeAddress" value="{{ .HomeAddress }}"
-                            class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                            placeholder="Herrengasse 1, Graz, Austria">
-                        <button id="geocode-address" type="button" class="secondary-button mt-2">Resolve address online</button>
-                    </div>
-                    <div>
-                        <label for="homeLatitude" class="block text-sm font-medium text-gray-400 mb-2">Latitude</label>
-                        <input type="number" step="any" min="-90" max="90" id="homeLatitude" name="homeLatitude" value="{{ printf "%.5f" .HomeLatitude }}"
-                            class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                        <p class="text-xs text-gray-600 mt-2">Used directly if you prefer manual coordinates.</p>
-                    </div>
-                    <div>
-                        <label for="homeLongitude" class="block text-sm font-medium text-gray-400 mb-2">Longitude</label>
-                        <input type="number" step="any" min="-180" max="180" id="homeLongitude" name="homeLongitude" value="{{ printf "%.5f" .HomeLongitude }}"
-                            class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                        <p class="text-xs text-gray-600 mt-2">Used directly if you prefer manual coordinates.</p>
-                    </div>
-                    <div>
-                        <label for="pvPeakKW" class="block text-sm font-medium text-gray-400 mb-2">PV size (kWp)</label>
-                        <input type="number" step="0.1" min="0" id="pvPeakKW" name="pvPeakKW" value="{{ printf "%.1f" .PVPeakKW }}"
-                            class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                        <p class="text-xs text-gray-600 mt-2">Leave at 0 if you only want the weather forecast.</p>
-                    </div>
-                    <div>
-                        <label for="pvPerformanceFactor" class="block text-sm font-medium text-gray-400 mb-2">PV performance factor</label>
-                        <input type="number" step="0.01" min="0.1" max="1.2" id="pvPerformanceFactor" name="pvPerformanceFactor" value="{{ printf "%.2f" .PVPerformanceFactor }}"
-                            class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                        <p class="text-xs text-gray-600 mt-2">Accounts for inverter, cable, and temperature losses. A reasonable default is 0.82.</p>
-                    </div>
-                    <div>
-                        <label for="forecastTTLMinutes" class="block text-sm font-medium text-gray-400 mb-2">Forecast refresh interval (minutes)</label>
-                        <input type="number" step="1" min="1" id="forecastTTLMinutes" name="forecastTTLMinutes" value="{{ .ForecastTTLMinutes }}"
-                            class="w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                        <p class="text-xs text-gray-600 mt-2">Forecast data is cached separately from charging history.</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Submit -->
-            <div class="settings-submit flex justify-end mt-4">
-                <button type="submit" class="sync-button">
-                    💾 Save on this device
-                </button>
-            </div>
-        </form>
-
+        </div>
     </main>
 
     {{ template "app-navigation" "settings" }}
-
 </body>
 </html>

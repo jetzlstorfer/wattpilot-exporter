@@ -1,5 +1,6 @@
 window.WattpilotSettings = function (signal) {
     const app = window.WattpilotLocal;
+    const defaults = JSON.parse(document.getElementById("default-settings").textContent);
     const main = document.querySelector('main[data-page="settings"]');
     const form = main.querySelector("form.settings-form");
     const status = document.getElementById("settings-status");
@@ -10,26 +11,33 @@ window.WattpilotSettings = function (signal) {
         carModel: "carModel", networkFee: "networkFeeMonthly", liveChargingWindowMinutes: "liveChargingWindowMinutes",
         dataTTLMinutes: "dataTTLMinutes", homeAddress: "homeAddress", homeLatitude: "homeLatitude",
         homeLongitude: "homeLongitude", pvPeakKW: "pvPeakKw", pvPerformanceFactor: "pvPerformanceFactor",
-        forecastTTLMinutes: "forecastTTLMinutes",
+        forecastTTLMinutes: "forecastTTLMinutes", batteryCapacity: "batteryCapacityKwh", consumption: "consumptionKwhPer100Km",
     };
     const message = (text) => { status.textContent = text; status.hidden = !text; };
+    const label = { official: "official rate", purchase: "purchase price" };
     function addRow(section, month = "", price = "") {
         const container = document.getElementById(section + "_entries");
         if (container.children.length >= 200) { message("At most 200 price entries are supported."); return null; }
         const row = document.createElement("div");
-        row.className = "settings-price-row";
+        row.className = "settings-price-row rate-row";
         const key = document.createElement("input");
         key.type = "text"; key.placeholder = "YYYY-MM or YYYY"; key.value = month;
         key.required = true; key.maxLength = 7; key.pattern = "20[0-9]{2}(-(0[1-9]|1[0-2]))?";
-        key.setAttribute("aria-label", `${section} rate month or year`);
+        key.setAttribute("aria-label", `${label[section]} month or year`);
+        const affix = document.createElement("div");
+        affix.className = "affix";
+        const euro = document.createElement("span");
+        euro.textContent = "€"; euro.setAttribute("aria-hidden", "true");
         const value = document.createElement("input");
         value.type = "number"; value.step = "0.00001"; value.min = "0"; value.max = "100"; value.value = price; value.required = true;
-        value.setAttribute("aria-label", `${section} rate per kWh`);
-        for (const input of [key, value]) input.className = "w-full px-4 py-3 rounded-xl bg-gray-800 border border-white/10 text-white";
+        value.placeholder = "0.00000";
+        value.setAttribute("aria-label", `${label[section]} per kWh`);
+        affix.append(euro, value);
         const remove = document.createElement("button");
-        remove.type = "button"; remove.textContent = "\u00d7"; remove.dataset.removePrice = section;
-        remove.className = "icon-button settings-remove"; remove.setAttribute("aria-label", `Remove ${section} rate`);
-        row.append(key, value, remove);
+        remove.type = "button"; remove.dataset.removePrice = section;
+        remove.className = "icon-button settings-remove"; remove.setAttribute("aria-label", `Remove ${label[section]}`);
+        remove.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>';
+        row.append(key, affix, remove);
         container.append(row);
         return row;
     }
@@ -47,7 +55,7 @@ window.WattpilotSettings = function (signal) {
         main.dataset.settingsRevision = String(saved.settingsRevision);
         keyInput.value = "";
         message("");
-        for (const [id, key] of Object.entries(fields)) document.getElementById(id).value = saved.settings[key];
+        for (const [id, key] of Object.entries(fields)) document.getElementById(id).value = saved.settings[key] ?? defaults[key];
         for (const section of ["official", "purchase"]) {
             document.getElementById(`${section}_entries`).replaceChildren();
             for (const [month, price] of Object.entries(saved.settings[`${section}Prices`]).sort()) addRow(section, month, price);
@@ -65,7 +73,7 @@ window.WattpilotSettings = function (signal) {
         const add = event.target.closest("[data-add-price]");
         if (add) addRow(add.dataset.addPrice);
         const remove = event.target.closest("[data-remove-price]");
-        if (remove) remove.parentElement.remove();
+        if (remove) remove.closest(".settings-price-row").remove();
     }, { signal });
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -122,7 +130,7 @@ window.WattpilotSettings = function (signal) {
     }, { signal });
     document.getElementById("fetchPriceBtn").addEventListener("click", async (event) => {
         const scope = main.dataset.scope;
-        const button = event.target;
+        const button = event.currentTarget;
         const label = document.getElementById("fetchPriceStatus");
         button.disabled = true;
         try {
@@ -137,7 +145,7 @@ window.WattpilotSettings = function (signal) {
         finally { button.disabled = false; }
     }, { signal });
     document.getElementById("geocode-address").addEventListener("click", async (event) => {
-        const button = event.target;
+        const button = event.currentTarget;
         const scope = main.dataset.scope;
         const address = document.getElementById("homeAddress").value;
         button.disabled = true;

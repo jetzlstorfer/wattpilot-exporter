@@ -28,9 +28,18 @@ type Settings struct {
 	PVPeakKW                  float64            `json:"pvPeakKw"`
 	PVPerformanceFactor       float64            `json:"pvPerformanceFactor"`
 	ForecastTTLMinutes        int                `json:"forecastTTLMinutes"`
+	// Optional: settings saved before these existed omit them and use the defaults. Zero hides the estimate.
+	BatteryCapacityKwh     *float64 `json:"batteryCapacityKwh,omitempty"`
+	ConsumptionKwhPer100Km *float64 `json:"consumptionKwhPer100Km,omitempty"`
 }
 
+const (
+	defaultBatteryCapacityKwh     = 75
+	defaultConsumptionKwhPer100Km = 19
+)
+
 func Defaults() Settings {
+	battery, consumption := float64(defaultBatteryCapacityKwh), float64(defaultConsumptionKwhPer100Km)
 	return Settings{
 		CarModel: "Volvo EX40",
 		OfficialPrices: map[string]float64{
@@ -40,7 +49,24 @@ func Defaults() Settings {
 		PurchasePrices:    map[string]float64{"2024": 0.2824, "2025": 0.25, "2026": 0.25},
 		NetworkFeeMonthly: 4.20, LiveChargingWindowMinutes: 5, DataTTLMinutes: 30,
 		PVPerformanceFactor: 0.82, ForecastTTLMinutes: 120,
+		BatteryCapacityKwh: &battery, ConsumptionKwhPer100Km: &consumption,
 	}
+}
+
+// BatteryCapacity is only used for the labelled "battery fills" estimate.
+func (s Settings) BatteryCapacity() float64 {
+	if s.BatteryCapacityKwh == nil {
+		return defaultBatteryCapacityKwh
+	}
+	return *s.BatteryCapacityKwh
+}
+
+// Consumption is only used for the labelled "km of range" estimate.
+func (s Settings) Consumption() float64 {
+	if s.ConsumptionKwhPer100Km == nil {
+		return defaultConsumptionKwhPer100Km
+	}
+	return *s.ConsumptionKwhPer100Km
 }
 
 var priceKey = regexp.MustCompile(`^20[0-9]{2}(-(0[1-9]|1[0-2]))?$`)
@@ -56,7 +82,8 @@ func (s Settings) Validate() error {
 		!finite(s.PVPerformanceFactor, 0.1, 1.2) ||
 		s.LiveChargingWindowMinutes < 1 || s.LiveChargingWindowMinutes > 1440 ||
 		s.DataTTLMinutes < 1 || s.DataTTLMinutes > 10080 ||
-		s.ForecastTTLMinutes < 1 || s.ForecastTTLMinutes > 10080 {
+		s.ForecastTTLMinutes < 1 || s.ForecastTTLMinutes > 10080 ||
+		!finite(s.BatteryCapacity(), 0, 1000) || !finite(s.Consumption(), 0, 200) {
 		return errors.New("settings outside supported limits")
 	}
 	for _, prices := range []map[string]float64{s.OfficialPrices, s.PurchasePrices} {

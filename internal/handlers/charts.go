@@ -7,8 +7,6 @@ type MonthStat struct {
 	Price           float64
 	Margin          float64
 	ChargeToCompany float64
-}
-
-type ChartsData struct {
-	Months []MonthStat
+	// EcoEnergy is absent from charts saved before the Sun Almanac and then reads as zero until views are rebuilt.
+	EcoEnergy float64 `json:",omitempty"`
 }

@@ -6,142 +6,71 @@
     <meta name="color-scheme" content="light dark">
     {{ template "initial-theme" }}
     <title>About – Wattpilot Dashboard</title>
-    {{ template "app-assets" . }}
-    <link rel="manifest" href="/static/manifest.json">
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
-    <meta name="theme-color" content="#059669">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Wattpilot">
-    <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v10/dashboard.css">
+    {{ template "app-assets" }}
 </head>
-<body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
+<body>
+    {{ template "app-header" }}
 
-    {{ template "app-header" . }}
-
-    <main data-page="info" class="app-main max-w-3xl mx-auto px-6 py-16">
-
-        <!-- Hero -->
-        <div class="text-center mb-16">
-            <div class="inline-flex items-center justify-center w-20 h-20 bg-blue-600/20 border border-blue-500/30 rounded-3xl text-4xl mb-6">⚡</div>
-            <h1 class="text-5xl font-extrabold text-white tracking-tight mb-4">Wattpilot Exporter</h1>
-            <p class="text-xl text-gray-400 leading-relaxed max-w-xl mx-auto">
-                A personal dashboard for tracking your EV charging costs, energy consumption, and savings.
-            </p>
-            <p class="text-sm text-gray-400 mt-4">No app account. Your key and data live on this device.</p>
-            <a href="/settings" class="sync-button mt-4">Set up your Wattpilot</a>
-        </div>
-
-        <!-- What it does -->
-        <div class="card rounded-2xl p-8 mb-6">
-            <h2 class="text-xl font-bold text-white mb-4 flex items-center gap-3">
-                <span class="w-8 h-8 bg-blue-500/20 rounded-lg flex items-center justify-center text-base">📡</span>
-                What it does
-            </h2>
-            <p class="text-gray-400 leading-relaxed mb-4">
-                <strong class="text-gray-200">Wattpilot Exporter</strong> fetches your EV charging session data from the
-                <a href="https://data.wattpilot.io/export" target="_blank" class="text-blue-400 hover:text-blue-300 underline underline-offset-2">Wattpilot cloud API</a>
-                and turns it into a clean, easy-to-read dashboard.
-            </p>
-            <p class="text-gray-400 leading-relaxed">
-                It calculates how much energy you consumed each month, the official tax-relevant cost based on Austrian government rates, and your estimated savings when charging from your own solar energy.
-            </p>
-        </div>
-
-        <!-- Features grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-            <div class="card rounded-2xl p-6">
-                <div class="text-2xl mb-3">📊</div>
-                <h3 class="font-semibold text-white mb-2">Monthly Stats</h3>
-                <p class="text-sm text-gray-400 leading-relaxed">Browse energy and cost data month by month, with intuitive navigation.</p>
+    <main id="main-content" data-page="info" class="app-main">
+        <section class="sky-field sky-field--short" aria-labelledby="info-title" data-sun="0.9">
+            <div class="sun-layer" aria-hidden="true"></div>
+            <div class="wrap sky-inner">
+                <h1 id="info-title" class="sky-title">Wattpilot Exporter</h1>
+                <p class="sky-lede" data-arc-top>A personal almanac of your EV charging: energy, official-rate amounts and the sun you charged with. No app account. Your key and data live on this device.</p>
+                <a href="/settings" class="btn btn-sun sky-action">Set up your Wattpilot</a>
             </div>
-            <div class="card rounded-2xl p-6">
-                <div class="text-2xl mb-3">📈</div>
-                <h3 class="font-semibold text-white mb-2">Session Charts</h3>
-                <p class="text-sm text-gray-400 leading-relaxed">Visualise per-session and historical charging data with interactive bar charts.</p>
-            </div>
-            <div class="card rounded-2xl p-6">
-                <div class="text-2xl mb-3">💶</div>
-                <h3 class="font-semibold text-white mb-2">Cost Calculation</h3>
-                <p class="text-sm text-gray-400 leading-relaxed">Uses the official Austrian government kWh rates to compute the exact tax-relevant car benefit (Sachbezug).</p>
-            </div>
-            <div class="card rounded-2xl p-6">
-                <div class="text-2xl mb-3">☀️</div>
-                <h3 class="font-semibold text-white mb-2">Solar Savings</h3>
-                <p class="text-sm text-gray-400 leading-relaxed">Tracks estimated savings (margin) when sessions are charged with eco / solar energy.</p>
+            <div class="ridge-slot">{{ template "ridge" }}</div>
+        </section>
+
+        <div class="paper">
+            <div class="wrap info-layout">
+                <section class="info-sec" aria-labelledby="what-heading">
+                    <h2 id="what-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-calendar"></use></svg></span>What it does</h2>
+                    <p><strong>Wattpilot Exporter</strong> fetches your EV charging session data from the <a href="https://data.wattpilot.io/export" target="_blank" rel="noopener noreferrer">Wattpilot cloud API</a> and turns it into a month-by-month almanac.</p>
+                    <p>It shows how much energy you charged each month, the official-rate amount based on Austrian government rates (Sachbezug), how much of it was charged in Eco mode from PV surplus, and an estimated margin. Battery fills and km of range are estimates from your vehicle settings, not measurements.</p>
+                    <ul class="info-list">
+                        <li><svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg><span><strong>Monthly sky</strong>The sun climbs with the share charged in Eco mode.</span></li>
+                        <li><svg class="ic" aria-hidden="true"><use href="#i-calendar"></use></svg><span><strong>Charging days</strong>Every charging day is a disc sized by kWh; tap it for the session.</span></li>
+                        <li><svg class="ic" aria-hidden="true"><use href="#i-euro"></use></svg><span><strong>Official-rate amount</strong>The exact tax-relevant car benefit to claim, kept apart from purchase cost and margin.</span></li>
+                        <li><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg><span><strong>Excel reports</strong>One report per month for your employer.</span></li>
+                    </ul>
+                </section>
+
+                <section class="info-sec" aria-labelledby="rates-heading">
+                    <h2 id="rates-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-euro"></use></svg></span>Official price rates</h2>
+                    <table class="rate-table">
+                        <thead>
+                            <tr><th scope="col">Year</th><th scope="col">Official rate (€/kWh)</th><th scope="col">Purchase price (€/kWh)</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>2024</td><td>0.33182</td><td>0.2824</td></tr>
+                            <tr><td>2025</td><td>0.35889</td><td>0.2500</td></tr>
+                            <tr><td>2026</td><td>0.32806</td><td>0.2500</td></tr>
+                            <tr><td>2027</td><td>0.32700</td><td>Configurable</td></tr>
+                        </tbody>
+                    </table>
+                    <p class="info-source">Source: <a href="https://www.bmf.gv.at/themen/steuern/arbeitnehmerveranlagung/pendlerfoerderung-das-pendlerpauschale/sachbezug-kraftfahrzeug.html" target="_blank" rel="noopener noreferrer">bmf.gv.at – Sachbezug Kraftfahrzeug</a> · <a href="https://findok.bmf.gv.at/findok/volltext?dokumentId=a7569128-308f-4383-bba7-06eaaef412f5" target="_blank" rel="noopener noreferrer">BMF – 2027 rate (32.700 cents/kWh)</a></p>
+                </section>
+
+                <section class="info-sec" aria-labelledby="run-heading">
+                    <h2 id="run-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-plug"></use></svg></span>Running the app</h2>
+                    <p>Run the Go host without a server-side key, then enter your Wattpilot export key in Settings. In the Fronius Solar.wattpilot app, open the charging data export; it opens <code>https://data.wattpilot.io/export?e=…</code>. Paste that link (or a direct json link from the portal) or just the e value. Never paste it into this app's address bar.</p>
+                    <pre class="code-block">go run ./cmd/server</pre>
+                    <p>Open <code>http://localhost:8080</code> in your browser.</p>
+                </section>
+
+                <section class="info-sec" aria-labelledby="local-heading">
+                    <h2 id="local-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg></span>Local-first, not a secret vault</h2>
+                    <p>Saved dashboards, charts, monthly navigation and settings work offline. While the app is open, it refreshes this month's sessions automatically. Earlier months stay as saved unless you choose Sync full history in Settings. New calculations, exports, tariffs and weather need the Go host. A failed refresh keeps your last valid saved data visible.</p>
+                    <p>IndexedDB is not encrypted by this app. Same-origin scripts can read the stored key and personal data. Data and keys pass through this host for request-scoped processing; no personal history, settings or key is retained there. Use HTTPS and a host you trust.</p>
+                    <p>There is no cross-device sync or server recovery. Browsers can evict storage. Download backups regularly in Settings; they exclude your key but contain personal charging data. Replacing the key or clearing local data affects all open tabs.</p>
+                    <p>Older shared-account snapshots cannot be assigned safely to a new export key. They are left untouched in their separate legacy database, never shown or imported automatically. Export from the old installation before upgrading if you need that history.</p>
+                    <p class="info-source">Headlines use Bricolage Grotesque, licensed under the SIL Open Font License.</p>
+                </section>
             </div>
         </div>
-
-        <!-- Price rates -->
-        <div class="card rounded-2xl p-8 mb-6">
-            <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-3">
-                <span class="w-8 h-8 bg-emerald-500/20 rounded-lg flex items-center justify-center text-base">💹</span>
-                Official Price Rates
-            </h2>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="border-b border-white/10">
-                            <th class="text-left text-gray-500 font-medium pb-3">Year</th>
-                            <th class="text-right text-gray-500 font-medium pb-3">Official rate (€/kWh)</th>
-                            <th class="text-right text-gray-500 font-medium pb-3">Purchase price (€/kWh)</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5">
-                        <tr>
-                            <td class="py-3 text-gray-300 font-medium">2024</td>
-                            <td class="py-3 text-right text-gray-400">0.33182</td>
-                            <td class="py-3 text-right text-gray-400">0.2824</td>
-                        </tr>
-                        <tr>
-                            <td class="py-3 text-gray-300 font-medium">2025</td>
-                            <td class="py-3 text-right text-gray-400">0.35889</td>
-                            <td class="py-3 text-right text-gray-400">0.2500</td>
-                        </tr>
-                        <tr>
-                            <td class="py-3 text-gray-300 font-medium">2026</td>
-                            <td class="py-3 text-right text-gray-400">0.32806</td>
-                            <td class="py-3 text-right text-gray-400">0.2500</td>
-                        </tr>
-                        <tr>
-                            <td class="py-3 text-gray-300 font-medium">2027</td>
-                            <td class="py-3 text-right text-gray-400">0.32700</td>
-                            <td class="py-3 text-right text-gray-400">Configurable</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <p class="text-xs text-gray-600 mt-4">
-                Source: <a href="https://www.bmf.gv.at/themen/steuern/arbeitnehmerveranlagung/pendlerfoerderung-das-pendlerpauschale/sachbezug-kraftfahrzeug.html" target="_blank" class="hover:text-gray-400 underline underline-offset-2">bmf.gv.at – Sachbezug Kraftfahrzeug</a>
-                · <a href="https://findok.bmf.gv.at/findok/volltext?dokumentId=a7569128-308f-4383-bba7-06eaaef412f5" target="_blank" rel="noopener noreferrer" class="hover:text-gray-400 underline underline-offset-2">BMF – 2027 rate (32.700 cents/kWh)</a>
-            </p>
-        </div>
-
-        <!-- How to run -->
-        <div class="card rounded-2xl p-8 mb-6">
-            <h2 class="text-xl font-bold text-white mb-4 flex items-center gap-3">
-                <span class="w-8 h-8 bg-purple-500/20 rounded-lg flex items-center justify-center text-base">🚀</span>
-                Running the app
-            </h2>
-            <p class="text-gray-400 text-sm leading-relaxed mb-4">Run the Go host without a server-side key, then enter your Wattpilot export key in Settings. In the Fronius Solar.wattpilot app, open the charging data export; it opens <span class="text-gray-300">https://data.wattpilot.io/export?e=…</span>. Paste that link (or a direct json link from the portal) or just the e value. Never paste it into this app's address bar.</p>
-            <pre class="bg-gray-900 border border-white/10 rounded-xl p-4 text-xs font-mono text-green-400 overflow-x-auto">go run ./cmd/server</pre>
-            <p class="text-gray-500 text-xs mt-3">Open <span class="text-gray-300">http://localhost:8080</span> in your browser.</p>
-        </div>
-
-        <div class="card rounded-2xl p-8 mb-6">
-            <h2 class="text-xl font-bold text-white mb-4">Local-first, not a secret vault</h2>
-            <p class="text-gray-400 mb-4">Saved dashboards, charts, monthly navigation and settings work offline. While the app is open, it refreshes this month's sessions automatically. Earlier months stay as saved unless you choose Sync full history in Settings. New calculations, exports, tariffs and weather need the Go host. A failed refresh keeps your last valid saved data visible.</p>
-            <p class="text-gray-400 mb-4">IndexedDB is not encrypted by this app. Same-origin scripts can read the stored key and personal data. Data and keys pass through this host for request-scoped processing; no personal history, settings or key is retained there. Use HTTPS and a host you trust.</p>
-            <p class="text-gray-400 mb-4">There is no cross-device sync or server recovery. Browsers can evict storage. Download backups regularly in Settings; they exclude your key but contain personal charging data. Replacing the key or clearing local data affects all open tabs.</p>
-            <p class="text-gray-400">Older shared-account snapshots cannot be assigned safely to a new export key. They are left untouched in their separate legacy database, never shown or imported automatically. Export from the old installation before upgrading if you need that history.</p>
-        </div>
-
     </main>
 
     {{ template "app-navigation" "info" }}
-
 </body>
 </html>

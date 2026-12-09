@@ -162,7 +162,7 @@ func TestMonthlyFetchOnlyRendersChangedDashboardAndKeepsChartHistory(t *testing.
 	var b bundle
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &b) != nil || len(b.Views) != 1 || b.Views[month].Date != month ||
 		len(b.Charts) != 2 || b.Charts[0] != input.PreviousCharts[0] || b.Charts[1].Month != month ||
-		!strings.Contains(b.ChartsMarkup, `data-export-month="2024-06"`) || b.FetchedAt == "" {
+		!strings.Contains(b.ChartsMarkup, `data-export-month="2024-06"`) || b.FetchedAt == "" || b.Views[month].MarkupVersion != MarkupVersion {
 		t.Fatal("unexpected monthly delta or lost historical chart row")
 	}
 	snapshot = fixture()

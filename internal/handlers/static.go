@@ -59,7 +59,7 @@ func ExportStaticSite(output, templateDir, staticDir string) error {
 		if err := os.WriteFile(filepath.Join(output, page.file), content, 0644); err != nil {
 			return err
 		}
-		headers := map[string]string{"X-Wattpilot-App-Shell": "10", "Cache-Control": "no-cache"}
+		headers := map[string]string{"X-Wattpilot-App-Shell": "11", "Cache-Control": "no-cache"}
 		config.Routes = append(config.Routes,
 			staticRoute{Route: page.route, Rewrite: "/" + page.file, Methods: []string{"GET", "HEAD"}, Headers: headers},
 			staticRoute{Route: "/" + page.file, Methods: []string{"GET", "HEAD"}, Headers: headers})
@@ -71,7 +71,7 @@ func ExportStaticSite(output, templateDir, staticDir string) error {
 		return err
 	}
 	// Match the Go host's aliases while existing installations finish upgrading.
-	for version := 3; version <= 10; version++ {
+	for version := 3; version <= 11; version++ {
 		if err := os.CopyFS(filepath.Join(output, "static", fmt.Sprintf("app-v%d", version)), os.DirFS(staticDir)); err != nil {
 			return err
 		}

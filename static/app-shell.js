@@ -28,7 +28,7 @@
         panel.dataset.connection = online ? "online" : "offline";
         trigger.setAttribute("aria-label", `Synchronization: ${label}, ${online ? "online" : "offline"}`);
         trigger.setAttribute("aria-busy", String(view.state === "syncing" || state.clearing));
-        document.getElementById("sync-glyph").setAttribute("href", `/static/sync-icons.svg#${view.icon}`);
+        document.getElementById("sync-glyph").setAttribute("href", `#sync-${view.icon}`);
         setText("sync-label", state.clearing ? "Clearing" : !online ? "Offline" : view.label);
         setText("sync-status", label);
         setText("sync-detail", view.detail);
@@ -76,7 +76,12 @@
         });
     }
     const header = document.querySelector(".app-header");
-    const alignMenu = () => document.documentElement.style.setProperty("--app-header-bottom", `${header.getBoundingClientRect().bottom}px`);
+    // The header floats on each page's sky; the sky reserves exactly its height, including notices.
+    const alignMenu = () => {
+        const box = header.getBoundingClientRect();
+        document.documentElement.style.setProperty("--app-header-bottom", `${box.bottom}px`);
+        document.documentElement.style.setProperty("--app-header-h", `${Math.ceil(box.height)}px`);
+    };
     new ResizeObserver(alignMenu).observe(header);
     alignMenu();
 

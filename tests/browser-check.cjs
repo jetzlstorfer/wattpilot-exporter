@@ -139,7 +139,8 @@ async function checkUpgrade(browser) {
         await page.waitForFunction(() => document.getElementById("energy")?.textContent === "103.60");
         const sessions = page.locator("#sessions-card .session-entry");
         assert.equal(await sessions.count(), 5, "the ledger shows each charging session");
-        assert.equal(await sessions.first().locator(".session-time").textContent(), "21.06.2024 12:00:00", "sessions are newest first");
+        assert.equal(await sessions.first().locator(".s-date").textContent(), "Fri 21 Jun", "sessions are newest first");
+        assert.equal(await sessions.first().locator(".session-time").textContent(), "10:00 → 12:00");
         assert.equal(await sessions.first().locator(".session-energy-value").textContent(), "16.40 kWh");
         assert.equal(await page.locator("#cost").isVisible(), true);
         assert.equal(await page.locator("#margin").isVisible(), false, "secondary totals start collapsed");
@@ -155,25 +156,14 @@ async function checkUpgrade(browser) {
         await page.locator("#forecast-disclosure > summary").click();
         assert.equal(await page.getByRole("link", { name: "Configure forecasts", exact: true }).isVisible(), true);
         await page.locator("#forecast-disclosure > summary").click();
-        const forecastMarkup = await page.locator("#forecast-panel").innerHTML();
-        await page.evaluate((month) => {
-            document.getElementById("forecast-panel").innerHTML = '<div style="position:relative;height:300px"><canvas id="forecastChart"></canvas></div>';
-            window.WattpilotCharts.render({
-                ...window.WattpilotLocal.get().bundle.views[month],
-                forecast: { Available: true, Hours: [{ TimeLabel: "12:00", TemperatureC: 20, PVKwh: 2, Recommended: true }] },
-            });
-        }, month);
-        await page.locator("#forecast-disclosure > summary").click();
-        await page.waitForFunction(() => {
-            const canvas = document.getElementById("forecastChart");
-            return canvas.width > 0 && canvas.height > 0 && canvas.getBoundingClientRect().width > 0;
-        });
-        await page.locator("#forecast-disclosure > summary").click();
-        await page.evaluate(({ markup, month }) => {
-            window.WattpilotCharts.clear();
-            document.getElementById("forecast-panel").innerHTML = markup;
-            window.WattpilotCharts.render(window.WattpilotLocal.get().bundle.views[month]);
-        }, { markup: forecastMarkup, month });
+        const days = page.locator(".cal-cell.has-disc");
+        assert.equal(await days.count(), 5, "every charging day is a disc on the calendar");
+        await days.first().click();
+        const sheet = page.locator("#day-sheet");
+        await sheet.getByText("Official-rate amount").waitFor();
+        assert.ok((await sheet.innerText()).includes("2h 0m"), "a day disc opens its session details");
+        await page.keyboard.press("Escape");
+        await sheet.waitFor({ state: "hidden" });
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({ path: path.join(assets, "calmer-dashboard-desktop.png") });
         await page.screenshot({ path: path.join(assets, "session-ledger-dashboard-desktop.png") });
@@ -186,7 +176,7 @@ async function checkUpgrade(browser) {
         await page.locator('#app-navigation a[href="/settings"]').click();
         await page.locator("#carModel").fill("Synthetic offline EV");
         await page.locator('#app-navigation a[href="/charts"]').click();
-        await page.locator("#monthlyChart").waitFor();
+        await page.locator("#year-chart").waitFor();
         await page.locator('#app-navigation a[href="/settings"]').click();
         assert.equal(await page.locator("#carModel").inputValue(), "Synthetic offline EV", "unsaved draft survives navigation");
         await page.getByRole("button", { name: "Save on this device" }).click();
@@ -223,7 +213,7 @@ async function checkUpgrade(browser) {
         const offlineMs = Date.now() - start;
         assert.ok(offlineMs < 2500, `offline saved paint took ${offlineMs}ms`);
         await page.locator('#app-navigation a[href="/charts"]').click();
-        await page.locator("#monthlyChart").waitFor();
+        await page.locator("#year-chart").waitFor();
         await page.locator('#app-navigation a[href="/settings"]').click();
         await page.locator("#networkFee").fill("0");
         await page.getByRole("button", { name: "Save on this device" }).click();
@@ -317,6 +307,6 @@ async function checkUpgrade(browser) {
         assert.deepEqual(errors, []);
         await checkUpgrade(browser);
         console.log(JSON.stringify({ result: "passed", offlineSavedPaintMs: offlineMs, screenshots: 11, syntheticFetches: fetchCount,
-            covered: ["setup", "current-month refresh", "full history from Settings", "settings/draft", "charts", "session ledger order/details/energy scale", "keyboard and offline monthly totals disclosure", "forecast disclosure and chart sizing", "Excel", "backup/restore", "restore reconnect confirmation/cancel", "restore reconnect failed/successful sync", "offline reopen", "failure preservation", "cross-tab clear", "late response", "key replacement", "private cache exclusion", "worker upgrade / draft and database preservation"] }, null, 2));
+            covered: ["setup", "current-month refresh", "full history from Settings", "settings/draft", "charts", "session ledger order/details/energy scale", "keyboard and offline monthly totals disclosure", "forecast disclosure", "calendar day sheet", "Excel", "backup/restore", "restore reconnect confirmation/cancel", "restore reconnect failed/successful sync", "offline reopen", "failure preservation", "cross-tab clear", "late response", "key replacement", "private cache exclusion", "worker upgrade / draft and database preservation"] }, null, 2));
     } finally { await context.close(); await browser.close(); }
 })().catch((e) => { console.error(e); process.exitCode = 1; });
