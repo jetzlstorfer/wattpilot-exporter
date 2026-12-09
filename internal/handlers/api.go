@@ -33,6 +33,8 @@ type requestData struct {
 type view struct {
 	DashboardData
 	Markup string `json:"markup"`
+	// Each view carries its own version: older clients merge single months into saved bundles.
+	MarkupVersion int `json:"markupVersion"`
 }
 
 type bundle struct {
@@ -219,7 +221,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Forecast view unavailable", 500)
 			return
 		}
-		writeJSON(w, map[string]any{"forecast": value, "markup": markup.String(), "fetchedAt": time.Now().UTC().Format(time.RFC3339Nano)})
+		writeJSON(w, map[string]any{"forecast": value, "markup": markup.String(), "markupVersion": MarkupVersion, "fetchedAt": time.Now().UTC().Format(time.RFC3339Nano)})
 	case "fetch", "calculate", "export":
 		fetchedAt := ""
 		var months []string
@@ -360,15 +362,16 @@ func (a *API) calculate(ctx context.Context, data wattpilot.WattpilotData, s set
 		if err := dashboard.ExecuteTemplate(&markup, "dashboard-content", d); err != nil {
 			return result, err
 		}
-		result.Views[month] = view{d, markup.String()}
+		result.Views[month] = view{d, markup.String(), MarkupVersion}
 		result.Charts = append(result.Charts, MonthStat{
 			Month: month, Sessions: d.ChargingSessions, Energy: wattpilot.RoundFloat(d.TotalEnergy, 2),
 			Price: wattpilot.RoundFloat(d.TotalPrice, 2), Margin: wattpilot.RoundFloat(d.TotalMargin, 2),
 			ChargeToCompany: wattpilot.RoundFloat(d.TotalEnergy*s.OfficialPrice(month), 2),
+			EcoEnergy:       wattpilot.RoundFloat(d.TotalEnergy*d.EcoShare, 2),
 		})
 	}
 	var markup bytes.Buffer
-	if err := charts.ExecuteTemplate(&markup, "charts-content", ChartsData{Months: result.Charts}); err != nil {
+	if err := charts.ExecuteTemplate(&markup, "charts-content", newChartsData(result.Charts, s, wattpilot.CurrentMonth())); err != nil {
 		return result, err
 	}
 	result.ChartsMarkup = markup.String()

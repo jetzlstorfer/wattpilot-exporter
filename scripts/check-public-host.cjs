@@ -29,7 +29,7 @@ async function checkPublicHost(input, fetchRequest = fetch) {
     for (const [path, page] of routes) {
         const response = await request(path);
         if (response.status !== 200 || !response.headers.get("Content-Type")?.includes("text/html") ||
-            response.headers.get("X-Wattpilot-App-Shell") !== "10") {
+            response.headers.get("X-Wattpilot-App-Shell") !== "11") {
             throw new Error(`${path}: expected an identity-free generation-10 HTML shell (HTTP ${response.status}).`);
         }
         const html = await response.text();
@@ -41,7 +41,7 @@ async function checkPublicHost(input, fetchRequest = fetch) {
         }
         checked.push(path);
     }
-    for (const path of ["/service-worker.js", "/static/app-v10/navigation.js"]) {
+    for (const path of ["/service-worker.js", "/static/app-v11/navigation.js"]) {
         const response = await request(path);
         if (response.status !== 200 || !/(javascript|ecmascript)/i.test(response.headers.get("Content-Type") || "")) {
             throw new Error(`${path}: expected a public JavaScript asset (HTTP ${response.status}).`);

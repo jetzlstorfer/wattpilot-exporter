@@ -4,7 +4,7 @@
     const darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
     const setIcon = () => {
         const dark = document.documentElement.classList.contains('dark');
-        document.getElementById('theme-glyph').setAttribute('href', `/static/app-icons.svg#${dark ? 'sun' : 'moon'}`);
+        document.getElementById('theme-glyph').setAttribute('href', dark ? '#i-sun' : '#i-moon');
         toggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
     };
     setIcon();

@@ -7,84 +7,136 @@
     {{ template "initial-theme" }}
     <title>Charts – Wattpilot Dashboard</title>
     {{ template "app-assets" }}
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
-    <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#059669">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Wattpilot">
-    <link rel="stylesheet" href="/static/tailwind.css">
-    <link rel="stylesheet" href="/static/app-v10/dashboard.css">
 </head>
-<body class="bg-gray-950 text-gray-100 min-h-screen antialiased">
-
+<body>
     {{ template "app-header" }}
 
-    <main data-page="charts" class="app-main max-w-6xl mx-auto px-6 py-10">
+    <main id="main-content" data-page="charts" class="app-main">
 
         <div id="charts-content">
         {{ block "charts-content" . }}
-        <div class="mb-10">
-            <h1 class="text-4xl font-extrabold text-white tracking-tight">Charts</h1>
-            <p class="text-gray-400 mt-2">Monthly energy consumption, cost, and savings since June 2024</p>
-            <p data-online-note class="text-sm text-gray-400 mt-2" hidden>Excel export needs a connection to the Go host. Saved charts remain available.</p>
-        </div>
+        <section class="sky-field" aria-labelledby="charts-title" data-sun="{{ if .HasHistory }}{{ skyLevel .Total.EcoShare }}{{ else }}0.5{{ end }}">
+            <div class="sun-layer" aria-hidden="true"></div>
+            <div class="wrap sky-inner">
+                <h1 id="charts-title" class="sky-title">The year in suns</h1>
+                <div class="stage-copy stage-copy--wide" data-arc-top>
+                    {{ if .HasHistory }}
+                    <p class="sentence">
+                        <span class="l l1"><span class="n">{{ whole .Total.Energy }}</span><span class="w"><span class="w1">kWh</span><span class="w2">since June 2024</span></span></span>
+                        <span class="l l2"><span class="n">€ {{ euro .Total.Official }}</span></span>
+                        <span class="l3">official-rate amount in total<span class="lbl">{{ thousands .Total.Sessions }} sessions · {{ percent .Total.EcoShare }} % sun</span></span>
+                    </p>
+                    {{ else }}
+                    <p class="sky-lede">Monthly energy, official-rate amounts and estimated margin since June 2024 appear here once your history is saved on this device.</p>
+                    {{ end }}
+                    <p data-online-note class="saved-note" hidden><svg class="ic" aria-hidden="true"><use href="#i-archive"></use></svg><span>Offline · saved charts. Excel export needs a connection.</span></p>
+                </div>
+            </div>
+            <div class="ridge-slot">{{ template "ridge" }}</div>
+        </section>
 
-        <!-- Monthly overview chart -->
-        <div class="card rounded-2xl p-6 mb-6">
-            <h2 class="text-lg font-bold text-white mb-1">Monthly Overview</h2>
-            <p class="text-sm text-gray-500 mb-6">kWh charged and cost (€) per month</p>
-            <div class="relative" style="height:340px;">
-                <canvas id="monthlyChart"></canvas>
+        {{ if .HasHistory }}
+        <div class="band">
+            <div class="wrap band-grid band-grid--three">
+                {{ if gt .Total.RangeKm 0 }}
+                <div class="meta">
+                    <div class="meta-glyphs"><svg class="road" viewBox="0 0 58 26" aria-hidden="true" focusable="false"><path class="road-edge" d="M2 25C14 18 24 12 36 9S50 5 56 4"/><path class="road-edge" d="M24 25C32 19 39 14 45 11S53 7 57 6"/><path class="road-dash" d="M13 25C22 18.5 31 13 40.5 10S52 6 56.5 5" stroke-dasharray="4 5"/></svg></div>
+                    <p class="meta-text"><b>≈ {{ thousands .Total.RangeKm }} km of range</b>est. from your consumption setting</p>
+                </div>
+                {{ end }}
+                {{ if .Total.Sunniest }}
+                <div class="meta">
+                    <div class="meta-glyphs"><svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg></div>
+                    <p class="meta-text"><b>{{ .Total.Sunniest }}</b>sunniest month · {{ .Total.SunniestPercent }} % sun</p>
+                </div>
+                {{ end }}
+                {{ if .Total.Biggest }}
+                <div class="meta">
+                    <div class="meta-glyphs"><svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg></div>
+                    <p class="meta-text"><b>{{ .Total.Biggest }}</b>most energy · {{ printf "%.2f" .Total.BiggestEnergy }} kWh</p>
+                </div>
+                {{ end }}
             </div>
         </div>
+        {{ end }}
 
-        <!-- Savings chart -->
-        <div class="card rounded-2xl p-6 mb-6">
-            <h2 class="text-lg font-bold text-white mb-1">Estimated Savings</h2>
-            <p class="text-sm text-gray-500 mb-6">Monthly margin (€) – value of eco/solar sessions vs. purchase price</p>
-            <div class="relative" style="height:260px;">
-                <canvas id="marginChart"></canvas>
-            </div>
-        </div>
+        <div class="paper">
+            <div class="wrap charts-wrap">
+                {{ if .HasHistory }}
+                <section class="block" aria-labelledby="years-title">
+                    <div class="block-head"><h2 id="years-title" class="sec-h">Every month as a sky column</h2></div>
+                    <p class="block-lede">Height is energy. Yellow is the share charged in Eco mode (PV surplus), indigo the grid. The number below is the official-rate amount. Tap a month to open it.</p>
+                    <div id="year-chart" class="years-scroll" tabindex="0" role="region" aria-label="Monthly energy by year">
+                        <div class="years">
+                            {{ range .Years }}
+                            <div class="yr">
+                                <div class="yr-head"><h3 class="yr-year">{{ .Year }}</h3><p class="yr-sum">{{ whole .Energy }} kWh · € {{ euro .Official }}</p></div>
+                                <div class="yr-cols">
+                                    {{ range .Columns }}{{ if .Out }}<span class="skycol is-out" aria-hidden="true"><span class="skycol-well"></span><span class="skycol-eur">–</span><span class="skycol-m">{{ .Short }}</span></span>{{ else }}<a class="skycol{{ if .Empty }} is-nil{{ end }}{{ if .Partial }} is-partial is-current{{ end }}" href="/dashboard?date={{ .Key }}" style="--h:{{ printf "%.3f" .Height }};--e:{{ printf "%.3f" .EcoShare }}" aria-label="{{ .Label }}: {{ if .Empty }}no charging{{ else }}{{ printf "%.2f" .Energy }} kWh, {{ percent .EcoShare }} % sun, € {{ printf "%.2f" .Official }} official-rate amount{{ end }}{{ if .Partial }}, so far{{ end }}"><span class="skycol-well">{{ if not .Empty }}<span class="skycol-bar"><span class="skycol-sun"></span><span class="skycol-grid"></span></span>{{ if .Sunny }}<span class="skycol-sunmark"></span>{{ end }}{{ end }}</span><span class="skycol-eur">{{ if .Empty }}–{{ else }}€{{ printf "%.0f" .Official }}{{ end }}</span><span class="skycol-m">{{ .Short }}</span></a>{{ end }}{{ end }}
+                                </div>
+                            </div>
+                            {{ end }}
+                        </div>
+                    </div>
+                    <ul class="legend" aria-label="Chart legend">
+                        <li><span class="legend-swatch is-sun" aria-hidden="true"></span>Eco mode (PV surplus)</li>
+                        <li><span class="legend-swatch is-grid" aria-hidden="true"></span>Grid</li>
+                        <li><span class="legend-sunmark" aria-hidden="true"></span>At least half sun</li>
+                    </ul>
+                </section>
 
-        <!-- Summary table -->
-        <div class="card rounded-2xl p-6">
-            <h2 class="text-lg font-bold text-white mb-1">Monthly Breakdown</h2>
-            <p class="text-sm text-gray-500 mb-6">Newest month first by default. Click a column header to sort.</p>
-            <div class="overflow-x-auto">
-                <table id="monthlyBreakdownTable" class="w-full text-sm">
-                    <thead>
-                        <tr class="border-b border-white/10">
-                            <th data-col="0" class="sortable-header text-left text-gray-500 font-medium pb-3 pr-6 cursor-pointer select-none whitespace-nowrap hover:text-white transition-colors">Month <span class="sort-icon ml-1 text-xs opacity-50">⇅</span></th>
-                            <th data-col="1" class="sortable-header text-right text-gray-500 font-medium pb-3 pr-6 cursor-pointer select-none whitespace-nowrap hover:text-white transition-colors">Sessions <span class="sort-icon ml-1 text-xs opacity-50">⇅</span></th>
-                            <th data-col="2" class="sortable-header text-right text-gray-500 font-medium pb-3 pr-6 cursor-pointer select-none whitespace-nowrap hover:text-white transition-colors">Energy (kWh) <span class="sort-icon ml-1 text-xs opacity-50">⇅</span></th>
-                            <th data-col="3" class="sortable-header text-right text-gray-500 font-medium pb-3 pr-6 cursor-pointer select-none whitespace-nowrap hover:text-white transition-colors">Cost (€) <span class="sort-icon ml-1 text-xs opacity-50">⇅</span></th>
-                            <th data-col="4" class="sortable-header text-right text-amber-500/80 font-medium pb-3 pr-6 cursor-pointer select-none whitespace-nowrap hover:text-amber-300 transition-colors">Charge to Company (€) <span class="sort-icon ml-1 text-xs opacity-50">⇅</span></th>
-                            <th data-col="5" class="sortable-header text-right text-gray-500 font-medium pb-3 pr-6 cursor-pointer select-none whitespace-nowrap hover:text-white transition-colors">Margin (€) <span class="sort-icon ml-1 text-xs opacity-50">⇅</span></th>
-                            <th class="text-right text-gray-500 font-medium pb-3">Download</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5">
-                        {{ range .Months }}
-                        <tr class="hover:bg-white/5 transition-colors">
-                            <td class="py-3 pr-6">
-                                <a href="/dashboard?date={{ .Month }}" class="text-blue-400 hover:text-blue-300 font-medium transition-colors">{{ .Month }}</a>
-                            </td>
-                            <td class="py-3 pr-6 text-right text-gray-400">{{ .Sessions }}</td>
-                            <td class="py-3 pr-6 text-right text-gray-300 font-medium">{{ printf "%.2f" .Energy }}</td>
-                            <td class="py-3 pr-6 text-right text-gray-300">{{ printf "%.2f" .Price }}</td>
-                            <td class="py-3 pr-6 text-right text-amber-400 font-semibold">{{ printf "%.2f" .ChargeToCompany }}</td>
-                            <td class="py-3 pr-6 text-right text-emerald-400 font-medium">{{ printf "%.2f" .Margin }}</td>
-                            <td class="py-3 text-right">
-                                <button type="button" data-export-month="{{ .Month }}" class="sync-button" title="Excel export needs a connection to the Go host">⬇ Excel</button>
-                            </td>
-                        </tr>
-                        {{ end }}
-                    </tbody>
-                </table>
+                <section class="block" aria-labelledby="margin-title">
+                    <div class="block-head"><h2 id="margin-title" class="sec-h">Estimated margin</h2></div>
+                    <p class="block-lede">Official-rate value minus purchase cost and the monthly grid fee. Sessions charged 100 % in Eco mode keep their full official value. An estimate, not the amount you claim.</p>
+                    <div class="hz{{ if .HasNegative }} has-negative{{ end }}" style="--n:{{ len .Margins }}" role="img" aria-label="Estimated margin per month from {{ (index .Margins 0).Label }}, largest monthly value € {{ printf "%.2f" .MarginMax }}.">
+                        <div class="hz-plot">
+                            <span class="hz-grid is-max" aria-hidden="true"><b>€ {{ printf "%.0f" .MarginMax }}</b></span>
+                            <span class="hz-grid is-half" aria-hidden="true"><b>€ {{ printf "%.0f" .MarginHalf }}</b></span>
+                            <div class="hz-bars">{{ range .Margins }}<span class="hz-slot{{ if .Best }} is-best{{ end }}" title="{{ .Label }}: € {{ printf "%.2f" .Value }}"><i class="hz-up" style="--v:{{ printf "%.3f" .Up }}"></i><i class="hz-down" style="--v:{{ printf "%.3f" .Down }}"></i>{{ if .Best }}<b class="hz-callout" style="--v:{{ printf "%.3f" .Up }}">€ {{ printf "%.2f" .Value }}<small>best · {{ .Label }}</small></b>{{ end }}</span>{{ end }}</div>
+                            <div class="hz-zero" aria-hidden="true">{{ template "ridge" }}</div>
+                        </div>
+                        <div class="hz-axis" aria-hidden="true">{{ range .Margins }}<span>{{ .YearStart }}</span>{{ end }}</div>
+                    </div>
+                </section>
+
+                <section class="block" aria-labelledby="ledger-title">
+                    <div class="block-head"><h2 id="ledger-title" class="sec-h">Month by month</h2></div>
+                    <p class="sortbar-label" aria-hidden="true">Sort by</p>
+                    <table id="monthlyBreakdownTable" class="ltable">
+                        <caption class="sr-only">Monthly breakdown. Newest month first; choose a column to sort.</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col" data-col="0"><button type="button" class="sort-btn">Month<svg class="ic" aria-hidden="true"><use href="#i-sort"></use></svg></button></th>
+                                <th scope="col" data-col="1"><button type="button" class="sort-btn">Sessions<svg class="ic" aria-hidden="true"><use href="#i-sort"></use></svg></button></th>
+                                <th scope="col" data-col="2"><button type="button" class="sort-btn">kWh<svg class="ic" aria-hidden="true"><use href="#i-sort"></use></svg></button></th>
+                                <th scope="col" data-col="3"><button type="button" class="sort-btn">Official-rate amount<svg class="ic" aria-hidden="true"><use href="#i-sort"></use></svg></button></th>
+                                <th scope="col" data-col="4"><button type="button" class="sort-btn">Est. margin<svg class="ic" aria-hidden="true"><use href="#i-sort"></use></svg></button></th>
+                                <th scope="col" class="l-xl-h"><span class="sr-only">Excel</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{ range .Ledger }}
+                            <tr data-sort-0="{{ .Month }}" data-sort-1="{{ .Sessions }}" data-sort-2="{{ .Energy }}" data-sort-3="{{ .Price }}" data-sort-4="{{ .Margin }}">
+                                <th scope="row">
+                                    <a class="l-month" href="/dashboard?date={{ .Month }}">{{ pie (monthEco .) "" }}{{ monthLabel .Month }}</a>
+                                    <span class="l-sub"><span>{{ .Sessions }}&nbsp;sessions</span> · <b>{{ printf "%.2f" .Energy }}&nbsp;kWh</b> · <span>€&nbsp;{{ printf "%.2f" .Price }} official-rate</span> · <span>est.&nbsp;margin €&nbsp;{{ printf "%.2f" .Margin }}</span></span>
+                                </th>
+                                <td class="l-num">{{ .Sessions }}</td>
+                                <td class="l-num">{{ printf "%.2f" .Energy }}</td>
+                                <td class="l-num l-eur">€ {{ printf "%.2f" .Price }}</td>
+                                <td class="l-num">€ {{ printf "%.2f" .Margin }}</td>
+                                <td class="l-xl"><button type="button" data-export-month="{{ .Month }}" class="icon-button" aria-label="Download {{ monthLabel .Month }} as Excel" title="Excel export needs a connection to the Go host"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg></button></td>
+                            </tr>
+                            {{ end }}
+                        </tbody>
+                    </table>
+                </section>
+                {{ else }}
+                <div class="empty-day">
+                    <svg class="ic" aria-hidden="true"><use href="#i-chart"></use></svg>
+                    <div><strong>No saved charts yet</strong>Set up a key, or restore a backup and connect to calculate views.<br><a href="/settings" class="btn btn-sun">Open Settings</a></div>
+                </div>
+                {{ end }}
             </div>
         </div>
         {{ end }}

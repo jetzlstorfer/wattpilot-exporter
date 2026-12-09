@@ -19,8 +19,8 @@ async function worker(invalid = false) {
         self: { location: { origin }, addEventListener: (key, fn) => { events[key] = fn; }, clients: { claim: async () => { claimed = true; } },
             skipWaiting() { assert.fail("must not interrupt unsaved forms"); } },
         indexedDB: { deleteDatabase() { assert.fail("must not delete user storage"); } },
-        caches: { open: async () => cache, keys: async () => ["wattpilot-shell-v7", "wattpilot-shell-v8", "wattpilot-shell-v9", "wattpilot-shell-v10", "unrelated"], delete: async (key) => deleted.push(key) },
-        fetch: async (request) => { network++; return new Response(request, { headers: invalid ? {} : { "X-Wattpilot-App-Shell": "10" } }); },
+        caches: { open: async () => cache, keys: async () => ["wattpilot-shell-v7", "wattpilot-shell-v8", "wattpilot-shell-v9", "wattpilot-shell-v10", "wattpilot-shell-v11", "unrelated"], delete: async (key) => deleted.push(key) },
+        fetch: async (request) => { network++; return new Response(request, { headers: invalid ? {} : { "X-Wattpilot-App-Shell": "11" } }); },
     });
     let promise;
     events.install({ waitUntil: (p) => { promise = p; } });
@@ -41,7 +41,7 @@ test("every page starts cache-first without waiting for a slow or offline server
     for (const page of ["/", "/dashboard", "/dashboard?date=2024-06", "/charts", "/settings", "/info", "/offline-shell"]) {
         const response = await sw.request(page);
         assert.ok(response);
-        assert.equal(response.headers.get("X-Wattpilot-App-Shell"), "10");
+        assert.equal(response.headers.get("X-Wattpilot-App-Shell"), "11");
     }
     assert.equal(sw.network, 0);
 });
@@ -50,7 +50,7 @@ test("installed launch uses the cached shell, falling back to the network if abs
     const manifest = JSON.parse(readFileSync(path.join(__dirname, "..", "static", "manifest.json"), "utf8"));
     assert.equal(manifest.id, "/");
     assert.equal(manifest.start_url, "/offline-shell");
-    assert.equal((await sw.request(manifest.start_url)).headers.get("X-Wattpilot-App-Shell"), "10");
+    assert.equal((await sw.request(manifest.start_url)).headers.get("X-Wattpilot-App-Shell"), "11");
     assert.equal(sw.network, 0);
     sw.saved.delete(manifest.start_url);
     assert.ok(await sw.request(manifest.start_url));
@@ -67,8 +67,8 @@ test("POST APIs and external origins never enter shell caching", async () => {
 test("upgrades remove only obsolete owned caches, never legacy or local-first IndexedDB", async () => {
     const sw = await worker();
     await sw.activate();
-    assert.deepEqual(sw.deleted, ["wattpilot-shell-v7", "wattpilot-shell-v8", "wattpilot-shell-v9"]);
-    assert.ok(sw.saved.has("/static/app-v10/local-app.js"));
+    assert.deepEqual(sw.deleted, ["wattpilot-shell-v7", "wattpilot-shell-v8", "wattpilot-shell-v9", "wattpilot-shell-v10"]);
+    assert.ok(sw.saved.has("/static/app-v11/local-app.js"));
 });
 test("installation rejects a personalized or redirected legacy shell marker", async () => {
     await assert.rejects(worker(true), /Public local-first shell unavailable/);

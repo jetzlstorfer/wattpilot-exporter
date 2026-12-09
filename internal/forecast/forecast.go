@@ -184,7 +184,7 @@ func buildDashboardForecast(now time.Time, payload []byte, lastUpdated time.Time
 		HasWeather:         true,
 		HasPV:              peakKW > 0,
 		Available:          len(hours) > 0,
-		LastUpdated:        lastUpdated.In(loc).Format("02 Jan 15:04"),
+		LastUpdated:        lastUpdated.In(loc).Format("02.01.2006 15:04"),
 		ExpectedPVToday:    roundFloat(todayPV, 2),
 		ExpectedPVTomorrow: roundFloat(tomorrowPV, 2),
 		Hours:              hours,

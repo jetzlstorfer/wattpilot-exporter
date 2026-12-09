@@ -15,7 +15,7 @@ function host(failure) {
             assert.equal(options.credentials, "omit");
             if (failure?.path === path) return failure.response;
             if (pages[path]) return new Response(`<main data-page="${pages[path]}"></main><script id="default-settings" type="application/json">{}</script>`,
-                { headers: { "Content-Type": "text/html", "X-Wattpilot-App-Shell": "10" } });
+                { headers: { "Content-Type": "text/html", "X-Wattpilot-App-Shell": "11" } });
             if (path.endsWith(".js")) return new Response("// public", { headers: { "Content-Type": "text/javascript" } });
             if (path === "/api/calculate") {
                 assert.equal(options.method, "POST");
