@@ -6,6 +6,7 @@ const { once } = require("node:events");
 const path = require("node:path");
 const { chromium } = require("playwright");
 const root = path.resolve(__dirname, "..", "dist");
+const assets = process.env.WATTPILOT_TEST_ASSETS || path.join(__dirname, "..", "assets");
 const config = JSON.parse(readFileSync(path.join(root, "staticwebapp.config.json"), "utf8"));
 const mime = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css",
     ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2" };
@@ -145,7 +146,7 @@ async function seedSavedProfile(page) {
                 await page.getByRole("alert").filter({ hasText: "The host still requires sign-in" }).waitFor();
                 assert.equal(new URL(page.url()).pathname, "/dashboard");
                 assert.equal(await page.locator("#static-saved-fixture").isVisible(), true);
-                await page.screenshot({ path: path.join(__dirname, "..", "assets", "host-access-settings-error.png") });
+                await page.screenshot({ path: path.join(assets, "host-access-settings-error.png") });
                 protectSettings = false;
                 await page.locator('#app-navigation a[href="/settings"]').click();
                 await page.waitForURL(origin + "/settings");
@@ -166,7 +167,7 @@ async function seedSavedProfile(page) {
                 }
                 assert.equal(await page.locator("#navigation-notice").isVisible(), false);
                 const cached = await page.evaluate(async () => {
-                    const cache = await caches.open("wattpilot-shell-v11");
+                    const cache = await caches.open("wattpilot-shell-v12");
                     return (await cache.keys()).map((request) => new URL(request.url).pathname);
                 });
                 assert.ok(!cached.some((url) => url.startsWith("/api/")));

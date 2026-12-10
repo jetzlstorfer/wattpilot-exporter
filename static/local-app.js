@@ -2,7 +2,7 @@
     const storage = window.WattpilotOfflineStorage;
     const defaults = JSON.parse(document.getElementById("default-settings").textContent);
     // Matches handlers.MarkupVersion. Saved views rendered for an older shell are rebuilt once online.
-    const MARKUP_VERSION = 2;
+    const MARKUP_VERSION = 3;
     let state, operation, error = "", clearing = false, started = false, lastAttempt = 0, lastForecastAttempt = 0;
     let markupRebuildBlocked = false, forecastVersionBlocked = false;
     // Any month drawn by another shell version marks the saved views as stale (older tabs merge single months).

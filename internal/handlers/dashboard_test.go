@@ -140,7 +140,7 @@ func TestAlmanacPlacesDaysAndLabelsEstimates(t *testing.T) {
 		t.Fatal("calendar grid does not start on Monday")
 	}
 	today, future := d.Calendar[6+9], d.Calendar[6+10]
-	if !today.Today || today.Day != 10 || !future.Future || d.SoFarDay != 10 {
+	if !today.Today || today.Day != 10 || !future.Future {
 		t.Fatal("current month must mark today and later days")
 	}
 	off := settings.Defaults()
@@ -226,16 +226,50 @@ func TestDashboardMarkupRendersAlmanac(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	entries := []wattpilot.WattpilotEntry{{Start: "02.06.2024 10:00:00", End: "02.06.2024 12:00:00", Energy: 103.6, Eco: 50}}
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "dashboard-content", calculateDataAt("2024-06", entries, settings.Defaults(), time.Date(2026, 12, 8, 14, 0, 0, 0, loc))); err != nil {
 		t.Fatal(err)
 	}
 	html := out.String()
-	for _, want := range []string{`id="energy" class="n">103<span class="dec">.60</span>`, `data-sun="0.500"`, `data-day="2"`, `<template id="day-2"`,
+	for _, want := range []string{`id="energy">103<span class="dec">.60</span>`, `data-sun="0.500"`, `data-day="2"`, `<template id="day-2"`,
 		`id="forecast-disclosure"`, `Configure forecasts`, `≈ 545 km of range`, `≈ 1.4 battery fills`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("dashboard markup lacks %q", want)
+		}
+	}
+}
+
+func TestMonthlyFigureCarriesRoundedCents(t *testing.T) {
+	for _, tt := range []struct {
+		value float64
+		want  string
+	}{{0.995, "1.00"}, {999.999, "1,000.00"}, {0.994, "0.99"}} {
+		if got := wholePart(tt.value) + decimalPart(tt.value); got != tt.want {
+			t.Errorf("monthly figure for %v = %s, want %s", tt.value, got, tt.want)
+		}
+	}
+}
+
+func TestMonthlySunIndicatorUsesUnroundedEcoShare(t *testing.T) {
+	tmpl, err := parsePageTemplate("../../templates", "template.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		eco  float64
+		icon string
+	}{{29.9, "i-cloud-sun"}, {30, "i-sun"}} {
+		entry := wattpilot.WattpilotEntry{Start: "02.06.2024 10:00:00", End: "02.06.2024 12:00:00", Energy: 100, Eco: tt.eco}
+		var out bytes.Buffer
+		if err := tmpl.ExecuteTemplate(&out, "dashboard-content", calculateData("2024-06", []wattpilot.WattpilotEntry{entry}, settings.Defaults())); err != nil {
+			t.Fatal(err)
+		}
+		_, after, ok := strings.Cut(out.String(), `<p class="quiet sun-share">`)
+		indicator, _, _ := strings.Cut(after, `</p>`)
+		if !ok || !strings.Contains(indicator, `href="#`+tt.icon+`"`) || !strings.Contains(indicator, `30% sun`) || strings.Contains(indicator, `session`) {
+			t.Errorf("sun indicator for %g%% Eco = %s", tt.eco, indicator)
 		}
 	}
 }

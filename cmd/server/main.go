@@ -101,6 +101,7 @@ func newMux(templateDir, staticDir, publicOrigin string) (*http.ServeMux, error)
 	mux.Handle("/static/app-v9/", http.StripPrefix("/static/app-v9/", http.FileServer(http.Dir(staticDir))))
 	mux.Handle("/static/app-v10/", http.StripPrefix("/static/app-v10/", http.FileServer(http.Dir(staticDir))))
 	mux.Handle("/static/app-v11/", http.StripPrefix("/static/app-v11/", http.FileServer(http.Dir(staticDir))))
+	mux.Handle("/static/app-v12/", http.StripPrefix("/static/app-v12/", http.FileServer(http.Dir(staticDir))))
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))))
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, filepath.Join(staticDir, "favicon.ico"))
