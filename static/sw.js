@@ -21,8 +21,11 @@ self.addEventListener("install", (event) => {
             await cache.put(page, response);
         }
         await cache.addAll(FILES);
-        // Wait for old clients to close: never interrupt settings drafts to force an upgrade.
+        // Wait for old clients to close unless the user explicitly applies the update.
     })());
+});
+self.addEventListener("message", (event) => {
+    if (event.data?.type === "SKIP_WAITING") event.waitUntil(self.skipWaiting());
 });
 self.addEventListener("activate", (event) => {
     event.waitUntil((async () => {

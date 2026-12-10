@@ -8,7 +8,7 @@ const origin = "https://wattpilot.example";
 
 async function worker(invalid = false) {
     const events = {}, saved = new Map(), deleted = [];
-    let network = 0, claimed = false;
+    let network = 0, claimed = false, skipped = false;
     const cache = {
         put: async (key, response) => saved.set(key, response),
         match: async (key) => saved.get(key)?.clone(),
@@ -17,7 +17,7 @@ async function worker(invalid = false) {
     runInNewContext(script, {
         URL,
         self: { location: { origin }, addEventListener: (key, fn) => { events[key] = fn; }, clients: { claim: async () => { claimed = true; } },
-            skipWaiting() { assert.fail("must not interrupt unsaved forms"); } },
+            skipWaiting: async () => { skipped = true; } },
         indexedDB: { deleteDatabase() { assert.fail("must not delete user storage"); } },
         caches: { open: async () => cache, keys: async () => ["wattpilot-shell-v7", "wattpilot-shell-v8", "wattpilot-shell-v9", "wattpilot-shell-v10", "wattpilot-shell-v11", "wattpilot-shell-v12", "unrelated"], delete: async (key) => deleted.push(key) },
         fetch: async (request) => { network++; return new Response(request, { headers: invalid ? {} : { "X-Wattpilot-App-Shell": "12" } }); },
@@ -27,7 +27,8 @@ async function worker(invalid = false) {
     await promise;
     network = 0;
     return {
-        saved, deleted, get network() { return network; },
+        saved, deleted, get network() { return network; }, get skipped() { return skipped; },
+        async message(data) { promise = undefined; events.message({ data, waitUntil: (p) => { promise = p; } }); await promise; },
         async activate() { events.activate({ waitUntil: (p) => { promise = p; } }); await promise; assert.ok(claimed); },
         request(pathname, method = "GET", base = origin) {
             let result;
@@ -72,4 +73,13 @@ test("upgrades remove only obsolete owned caches, never legacy or local-first In
 });
 test("installation rejects a personalized or redirected legacy shell marker", async () => {
     await assert.rejects(worker(true), /Public local-first shell unavailable/);
+});
+test("updates activate early only on an explicit apply-update message", async () => {
+    const sw = await worker();
+    assert.equal(sw.skipped, false);
+    await sw.message(null);
+    await sw.message({ type: "OTHER" });
+    assert.equal(sw.skipped, false);
+    await sw.message({ type: "SKIP_WAITING" });
+    assert.equal(sw.skipped, true);
 });
