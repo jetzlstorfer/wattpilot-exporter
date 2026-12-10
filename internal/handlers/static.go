@@ -45,9 +45,9 @@ func ExportStaticSite(output, templateDir, staticDir string) error {
 		},
 	}
 	for _, page := range []struct{ route, file, template string }{
-		{"/", "index.html", "template.html"},
-		{"/dashboard", "dashboard.html", "template.html"},
-		{"/offline-shell", "offline-shell.html", "template.html"},
+		{"/", "index.html", "dashboard.html"},
+		{"/dashboard", "dashboard.html", "dashboard.html"},
+		{"/offline-shell", "offline-shell.html", "dashboard.html"},
 		{"/charts", "charts.html", "charts.html"},
 		{"/settings", "settings.html", "settings.html"},
 		{"/info", "info.html", "info.html"},

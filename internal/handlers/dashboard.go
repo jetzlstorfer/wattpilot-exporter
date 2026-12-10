@@ -155,7 +155,7 @@ func parsePageTemplate(dir, name string) (*template.Template, error) {
 func renderPublicPage(dir, page string) ([]byte, error) {
 	var data any
 	switch page {
-	case "template.html":
+	case "dashboard.html":
 		data = DashboardData{OfflineShell: true, FormattedDate: "Monthly overview"}
 	case "charts.html":
 		data = newChartsData(nil, settings.Defaults(), "")

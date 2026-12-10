@@ -12,7 +12,7 @@ import (
 
 // getEntryValue maps a wattpilot column key to the corresponding field value
 // from a WattpilotEntry, preserving the original CSV structure.
-func getEntryValue(key string, entry wattpilot.WattpilotEntry, s settings.Settings) interface{} {
+func getEntryValue(key string, entry wattpilot.WattpilotEntry, s settings.Settings) any {
 	switch key {
 	case "session_number":
 		return entry.SessionNumber
@@ -69,7 +69,7 @@ func download(w http.ResponseWriter, r *http.Request, parsedData wattpilot.Wattp
 
 	sheet := "Sheet1"
 
-	setCellOrError := func(col, row int, value interface{}) error {
+	setCellOrError := func(col, row int, value any) error {
 		cell, err := excelize.CoordinatesToCellName(col, row)
 		if err != nil {
 			return err
@@ -143,7 +143,7 @@ func download(w http.ResponseWriter, r *http.Request, parsedData wattpilot.Wattp
 	energySumFormula := fmt.Sprintf("SUM(%s2:%s%d)", energyColName, energyColName, numDataRows+1)
 	energySumCell, _ := excelize.CoordinatesToCellName(2, summaryRow)
 
-	summaryRows := [][]interface{}{
+	summaryRows := [][]any{
 		{"Total kWh", nil, "kWh"},
 		{"Price per kWh (€)", wattpilot.RoundFloat(pricePerKwh, 5), "€/kWh"},
 		{"Total Cost (€)", totalCost, fmt.Sprintf("= %.2f kWh × %.5f €/kWh", totalEnergy, pricePerKwh)},

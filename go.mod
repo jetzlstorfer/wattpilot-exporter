@@ -3,7 +3,6 @@ module github.com/jetzlstorfer/wattpilot-exporter
 go 1.27
 
 require (
-	github.com/joho/godotenv v1.5.1
 	github.com/xuri/excelize/v2 v2.11.1
 	go.opentelemetry.io/contrib/bridges/otelslog v0.21.1
 	go.opentelemetry.io/otel v1.48.0
