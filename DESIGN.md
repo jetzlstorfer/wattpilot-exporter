@@ -164,6 +164,8 @@ Two inks on almanac paper under a data-tinted sky; yellow always belongs to the 
 
 `.wrap` caps content at 1360px with `gutter` (phone), `gutter-narrow` (≤370px), `gutter-tablet` (≥720px) and `gutter-desktop` (≥1024px), each maxed against `env(safe-area-inset-*)`. The header (64px, 80px on desktop) sits on the sky below `safe-area-inset-top`. The sky closes with the ridge (clamp(64px, 8.4vw, 120px)), the horizon band follows, paper begins below. The bottom nav pads bottom and side insets; scroll padding and paper padding reserve nav height plus inset; the settings save bar sticks above the nav.
 
+The sky reserves the measured header border-box height, including notices and safe-area padding. Observe the border box so iPhone inset changes also update that space.
+
 - **Sky copy** stays left because the sun's arc owns the right (centre at 69–76 % of the width). The monthly readout can wrap the pill below the figure on a narrow phone.
 - **Paper rhythm:** `block` between blocks, folds `section` below; dashboard gap 44px, 76px on desktop, where it splits 1.3fr / 1fr: calendar left; sessions, More monthly totals and the forecast right.
 - **Calendar:** Monday-first, seven equal columns. Cell height 68 / 84 / 106px and disc diameter 15–42 / 18–58 / 22–74px on phone / tablet / desktop.
