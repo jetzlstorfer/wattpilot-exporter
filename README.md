@@ -10,7 +10,23 @@ The frontend can be published independently to **Azure Static Web Apps**, with `
 go run ./cmd/server
 ```
 
-Open `http://localhost:8080`. In **Settings**, paste your Wattpilot export link or just its `e` value (see below). Choose **Save / replace key** to start the first fetch. Do not put keys in application URLs or command lines. No `WATTPILOT_KEY`, Azure storage, Key Vault, or `.env` file is required. Optional telemetry environment configuration still works.
+Open `http://localhost:8080`. In **Settings**, paste your Wattpilot export link or just its `e` value (see below). Choose **Save / replace key** to start the first fetch. Do not put keys in application URLs or command lines. No `WATTPILOT_KEY`, Azure storage, or Key Vault is required.
+
+The server reads configuration from its environment; it does not load `.env` files, and `WATTPILOT_SKIP_DOTENV` is no longer needed. For optional telemetry, set `OTEL_EXPORTER_OTLP_ENDPOINT` in the shell before starting the server:
+
+```sh
+export OTEL_EXPORTER_OTLP_ENDPOINT="https://your-collector.example"
+go run ./cmd/server
+```
+
+In PowerShell:
+
+```powershell
+$env:OTEL_EXPORTER_OTLP_ENDPOINT = "https://your-collector.example"
+go run ./cmd/server
+```
+
+Without a collector endpoint, logs go to stdout and trace export is disabled.
 
 ### Where to find your export key
 

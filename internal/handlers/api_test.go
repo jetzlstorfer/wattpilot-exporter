@@ -251,7 +251,7 @@ func TestExportUsesOnlyProvidedDataAndSettings(t *testing.T) {
 func TestFragmentsEscapeUserContent(t *testing.T) {
 	d := calculateData("2024-06", fixture().Data, settings.Defaults())
 	d.Error = `<img src=x onerror=alert(1)>`
-	tmpl, err := parsePageTemplate(filepath.Join("..", "..", "templates"), "template.html")
+	tmpl, err := parsePageTemplate(filepath.Join("..", "..", "templates"), "dashboard.html")
 	if err != nil {
 		t.Fatal(err)
 	}

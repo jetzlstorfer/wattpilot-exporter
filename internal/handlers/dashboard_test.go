@@ -219,7 +219,7 @@ func TestForecastStripMarksDaysPeaksAndBestWindow(t *testing.T) {
 
 func TestDashboardMarkupRendersAlmanac(t *testing.T) {
 	loc, _ := time.LoadLocation("Europe/Vienna")
-	tmpl, err := parsePageTemplate("../../templates", "template.html")
+	tmpl, err := parsePageTemplate("../../templates", "dashboard.html")
 	if err != nil {
 		t.Fatal(err)
 	}

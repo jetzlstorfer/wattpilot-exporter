@@ -14,22 +14,11 @@ import (
 	"go.opentelemetry.io/contrib/bridges/otelslog"
 
 	"github.com/jetzlstorfer/wattpilot-exporter/internal/handlers"
-	"github.com/joho/godotenv"
 )
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-
-	// Optional local telemetry configuration; no account key is read by the host.
-	if os.Getenv("WATTPILOT_SKIP_DOTENV") != "1" {
-		if err := godotenv.Overload(); err != nil {
-			// Not fatal — the variable may already be in the environment
-			log.Println("Note: .env file not loaded:", err)
-		}
-	} else {
-		log.Println("Note: skipping .env loading because WATTPILOT_SKIP_DOTENV=1")
-	}
 
 	// Initialise OpenTelemetry (traces + logs).
 	shutdown, err := initTelemetry(ctx)
@@ -109,9 +98,9 @@ func newMux(templateDir, staticDir, publicOrigin string) (*http.ServeMux, error)
 		http.ServeFile(w, r, filepath.Join(staticDir, "favicon.svg"))
 	})
 	mux.HandleFunc("GET /service-worker.js", handlers.ServiceWorkerHandler(staticDir))
-	mux.HandleFunc("GET /{$}", handlers.PageHandler(templateDir, "template.html"))
-	mux.HandleFunc("GET /dashboard", handlers.PageHandler(templateDir, "template.html"))
-	mux.HandleFunc("GET /offline-shell", handlers.PageHandler(templateDir, "template.html"))
+	mux.HandleFunc("GET /{$}", handlers.PageHandler(templateDir, "dashboard.html"))
+	mux.HandleFunc("GET /dashboard", handlers.PageHandler(templateDir, "dashboard.html"))
+	mux.HandleFunc("GET /offline-shell", handlers.PageHandler(templateDir, "dashboard.html"))
 	mux.HandleFunc("GET /charts", handlers.PageHandler(templateDir, "charts.html"))
 	mux.HandleFunc("GET /info", handlers.PageHandler(templateDir, "info.html"))
 	mux.HandleFunc("GET /settings", handlers.PageHandler(templateDir, "settings.html"))

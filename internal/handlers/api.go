@@ -212,7 +212,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Forecast unavailable", http.StatusBadGateway)
 			return
 		}
-		tmpl, err := parsePageTemplate(a.templateDir, "template.html")
+		tmpl, err := parsePageTemplate(a.templateDir, "dashboard.html")
 		var markup bytes.Buffer
 		if err == nil {
 			err = tmpl.ExecuteTemplate(&markup, "forecast-content", DashboardData{Forecast: value})
@@ -334,7 +334,7 @@ func validHistoryMonth(m, end string) bool {
 
 func (a *API) calculate(ctx context.Context, data wattpilot.WattpilotData, s settings.Settings, months []string, previous []MonthStat) (bundle, error) {
 	result := bundle{Schema: 1, Data: data, Views: map[string]view{}, Charts: []MonthStat{}}
-	dashboard, err := parsePageTemplate(a.templateDir, "template.html")
+	dashboard, err := parsePageTemplate(a.templateDir, "dashboard.html")
 	if err != nil {
 		return result, err
 	}

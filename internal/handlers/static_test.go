@@ -26,8 +26,8 @@ func TestStaticExportMatchesPublicHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, page := range []struct{ route, file, template string }{
-		{"/", "index.html", "template.html"}, {"/dashboard", "dashboard.html", "template.html"},
-		{"/offline-shell", "offline-shell.html", "template.html"}, {"/charts", "charts.html", "charts.html"},
+		{"/", "index.html", "dashboard.html"}, {"/dashboard", "dashboard.html", "dashboard.html"},
+		{"/offline-shell", "offline-shell.html", "dashboard.html"}, {"/charts", "charts.html", "charts.html"},
 		{"/settings", "settings.html", "settings.html"}, {"/info", "info.html", "info.html"},
 	} {
 		t.Run(page.route, func(t *testing.T) {
