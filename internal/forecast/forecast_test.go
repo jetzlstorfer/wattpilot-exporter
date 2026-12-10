@@ -1,6 +1,7 @@
 package forecast
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 )
@@ -31,26 +32,31 @@ func TestRecommendWindow(t *testing.T) {
 }
 
 func TestBuildDashboardForecast(t *testing.T) {
-	payload := []byte(`{
+	var payload openMeteoForecast
+	if err := json.Unmarshal([]byte(`{
 		"hourly": {
 			"time": ["2026-05-11T10:00", "2026-05-11T11:00", "2026-05-11T12:00", "2026-05-11T13:00"],
-			"temperature_2m": [18.2, 19.5, 21.1, 22.0],
+			"temperature_2m": [-2.36, 19.5, 21.1, 22.0],
 			"cloud_cover": [70, 50, 20, 15],
 			"precipitation_probability": [10, 10, 5, 5],
 			"shortwave_radiation": [250, 400, 700, 650],
 			"weather_code": [3, 2, 1, 0]
 		}
-	}`)
+	}`), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateForecast(payload); err != nil {
+		t.Fatalf("validateForecast() error = %v", err)
+	}
 
 	now := time.Date(2026, 5, 11, 10, 15, 0, 0, time.FixedZone("CEST", 2*60*60))
-	lastUpdated := time.Date(2026, 5, 11, 9, 55, 0, 0, time.FixedZone("CEST", 2*60*60))
 
-	forecast, err := buildDashboardForecast(now, payload, lastUpdated, 8.0, 0.8)
-	if err != nil {
-		t.Fatalf("buildDashboardForecast() error = %v", err)
-	}
+	forecast := buildDashboardForecast(now, payload, 8.0, 0.8)
 	if !forecast.Available {
 		t.Fatal("forecast should be available")
+	}
+	if forecast.CurrentTemperature != -2.4 {
+		t.Fatalf("current temperature = %v, want -2.4", forecast.CurrentTemperature)
 	}
 	if forecast.CurrentWeather == "" {
 		t.Fatal("current weather should be populated")
@@ -70,7 +76,16 @@ func TestBuildDashboardForecast(t *testing.T) {
 	if forecast.Hours[0].Recommended {
 		t.Fatal("non-recommended hour was incorrectly marked")
 	}
-	if forecast.LastUpdated == "" {
-		t.Fatal("last updated should be populated")
+	if forecast.LastUpdated != "11.05.2026 10:15" {
+		t.Fatalf("last updated = %q, want 11.05.2026 10:15", forecast.LastUpdated)
+	}
+}
+
+func TestValidateForecastRejectsInconsistentHours(t *testing.T) {
+	var payload openMeteoForecast
+	payload.Hourly.Time = []string{"2026-05-11T10:00", "2026-05-11T11:00"}
+	payload.Hourly.Temperature2M = []float64{18.2}
+	if validateForecast(payload) == nil {
+		t.Fatal("validateForecast() should reject inconsistent hourly data")
 	}
 }

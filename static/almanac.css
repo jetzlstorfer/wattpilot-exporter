@@ -951,7 +951,6 @@ th[aria-sort="ascending"] .sort-btn .ic { transform: scaleY(-1); }
 .set-pic .ic { width: 28px; height: 28px; }
 .set-h3 { margin: 28px 0 4px; font: 720 1.12rem/1.2 var(--font-display); }
 .set-p { max-width: 62ch; margin-bottom: 16px; color: var(--ink-2); font-size: .95rem; }
-.set-p--small { margin-top: 16px; font-size: .88rem; }
 .appearance-options { margin-bottom: 14px; }
 .appearance-options label { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--rule); cursor: pointer; }
 .appearance-options input { width: 20px; height: 20px; margin: 0; accent-color: var(--dusk); }
