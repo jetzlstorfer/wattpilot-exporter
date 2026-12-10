@@ -17,7 +17,7 @@ COPY . .
 RUN go build -o /wattpilot-exporter ./cmd/server
 
 # Start a new stage from scratch
-FROM alpine:3.23
+FROM alpine:3.25
 
 WORKDIR /app
 
