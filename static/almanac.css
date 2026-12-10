@@ -260,17 +260,15 @@ label.btn:focus-within { outline: 2.5px solid var(--dusk); outline-offset: 2px; 
 .app-header-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 
 .sync-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 44px;
-    padding: 0 14px 0 10px;
-    border: 1.5px solid rgba(255, 255, 255, .7);
-    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
     background: transparent;
     color: #ffffff;
-    font: 650 .9rem/1 var(--font-ui);
-    white-space: nowrap;
     transition: background-color .2s, transform .14s var(--ease);
 }
 .sync-chip:hover, .sync-chip[aria-expanded="true"] { background: rgba(255, 255, 255, .14); }
@@ -475,7 +473,20 @@ html.dark .stars { opacity: 1; }
 .sentence .lbl { display: block; margin-top: 2px; font: 500 .875rem/1.35 var(--font-ui); letter-spacing: .01em; }
 .sentence--empty .l-empty { display: block; font: 800 clamp(2rem, 9.4vw, 4rem)/.98 var(--font-display); letter-spacing: -.035em; }
 
+.stage-copy.stage-copy--monthly { max-width: min(83%, 40rem); }
+.measure-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.measure-value { font: 800 clamp(3rem, 14.5vw, 5.6rem)/.95 var(--font-display); letter-spacing: -.04em; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.measure-value .dec { font-size: .48em; font-weight: 720; letter-spacing: -.02em; }
+.measure-caption { margin-top: 6px; font: 600 1rem/1.35 var(--font-display); }
+.unit-pair { display: inline-flex; padding: 2px; border: 1px solid currentColor; border-radius: 999px; }
+.unit-pair button { min-width: 44px; height: 44px; padding: 0 8px; border: 0; border-radius: inherit; background: transparent; color: inherit; font: 650 .9rem/1 var(--font-ui); }
+.unit-pair button:hover { background: rgba(255, 255, 255, .14); }
+.unit-pair button[aria-pressed="true"] { background: var(--sun-pale); color: var(--ink-fixed); }
+#dashboard-content:not([data-unit="kwh"]) [data-measure="kwh"],
+#dashboard-content[data-unit="kwh"] [data-measure="eur"] { display: none; }
+
 .quiet { display: flex; align-items: center; gap: 8px; margin-top: 16px; font: 600 .95rem/1.35 var(--font-ui); }
+.sun-share { --cloud-fill: var(--sky-b); gap: 6px; margin-top: 13px; }
 .quiet .ic { width: 26px; height: 26px; color: #ffffff; }
 .saved-note {
     display: inline-flex;
@@ -530,6 +541,8 @@ html.dark .stars { opacity: 1; }
 .meta-glyphs .ic { width: 28px; height: 28px; color: var(--band-ink); }
 .meta-text { color: var(--band-ink-2); font: 500 .88rem/1.3 var(--font-ui); }
 .meta-text b { display: block; color: var(--band-ink); font: 700 1.08rem/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.vehicle-estimates .band-grid { row-gap: 4px; padding-block: 4px 14px; }
+.vehicle-estimates .meta-glyphs { min-height: 26px; }
 .batt { width: 27px; height: 15px; overflow: visible; }
 .batt-body { fill: none; stroke: var(--band-ink); stroke-width: 1.75; }
 .batt-tip { stroke: var(--band-ink); stroke-width: 2; stroke-linecap: round; }
@@ -635,6 +648,10 @@ circle.p-sun { stroke: none; }
 
 /* ---------- Sessions ---------- */
 
+.report-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink-2); font: 650 .88rem/1.25 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; }
+.report-link .ic { width: 18px; height: 18px; }
+.report-link:hover { color: var(--dusk); }
+.report-link:disabled { opacity: .5; cursor: not-allowed; }
 .s-head { display: flex; justify-content: flex-end; padding: 0 30px 6px 0; border-bottom: 2px solid var(--rule-strong); color: var(--ink-3); font-size: .8rem; }
 .srow { border-bottom: 1px solid var(--rule); }
 .srow > summary {
@@ -656,7 +673,7 @@ circle.p-sun { stroke: none; }
 .s-time { color: var(--ink-2); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .s-time sup { margin-left: 1px; color: var(--ink-3); font-size: .7em; }
 .s-vals { display: grid; justify-items: end; gap: 2px; font-variant-numeric: tabular-nums; }
-.s-kwh { font: 700 1.02rem/1.2 var(--font-display); }
+.s-kwh, .session-value { font: 700 1.02rem/1.2 var(--font-display); }
 .s-kwh small { color: var(--ink-2); font: 500 .78rem var(--font-ui); }
 .s-eur { color: var(--ink-2); font-size: .9rem; font-weight: 650; }
 .s-chev { width: 20px; height: 20px; color: var(--dusk); transition: transform .3s var(--ease); }
@@ -935,6 +952,9 @@ th[aria-sort="ascending"] .sort-btn .ic { transform: scaleY(-1); }
 .set-h3 { margin: 28px 0 4px; font: 720 1.12rem/1.2 var(--font-display); }
 .set-p { max-width: 62ch; margin-bottom: 16px; color: var(--ink-2); font-size: .95rem; }
 .set-p--small { margin-top: 16px; font-size: .88rem; }
+.appearance-options { margin-bottom: 14px; }
+.appearance-options label { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.appearance-options input { width: 20px; height: 20px; margin: 0; accent-color: var(--dusk); }
 .set-stack { display: grid; gap: 14px; }
 .set-status { margin-top: 8px; color: var(--ink); font-size: .9rem; font-weight: 600; }
 .set-status:empty { display: none; }
@@ -1158,7 +1178,9 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 @media (max-width: 370px) {
     :root { --gutter: 14px; }
     .app-brand span { font-size: 1.1rem; }
-    .sync-chip { padding: 0 11px 0 8px; font-size: .84rem; }
+    .stage-copy.stage-copy--monthly { max-width: 91%; }
+    .measure-value { font-size: clamp(2.8rem, 14vw, 3.2rem); }
+    .vehicle-estimates .meta-glyphs { max-width: 118px; }
     .cal { --dmax: 38px; --cell-h: 64px; }
 }
 
@@ -1283,8 +1305,7 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 
 @media (min-width: 1024px) and (max-width: 1279px) {
     .bottom-navigation a { padding: 0 2px; }
-    .bottom-navigation a > span:last-child, #sync-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .sync-chip { padding: 0 10px; }
+    .bottom-navigation a > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {

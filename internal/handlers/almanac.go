@@ -15,7 +15,7 @@ import (
 
 // MarkupVersion changes whenever saved dashboard, chart or forecast markup becomes
 // incompatible with the shell. Clients rebuild older saved views once they are online.
-const MarkupVersion = 2
+const MarkupVersion = 3
 
 // A day with this much energy gets the largest calendar disc.
 const fullDiscKwh = 50.0
@@ -38,7 +38,6 @@ type Almanac struct {
 	Batteries       []float64
 	Calendar        []CalendarCell
 	Days            []ChargingDay
-	SoFarDay        int
 }
 
 type CalendarCell struct {
@@ -143,7 +142,6 @@ func newAlmanac(month time.Time, sessions []SessionPoint, starts []time.Time, en
 	today := 0
 	if current {
 		today = now.Day()
-		a.SoFarDay = today
 	}
 	for i := 0; i < (int(first.Weekday())+6)%7; i++ {
 		a.Calendar = append(a.Calendar, CalendarCell{Blank: true})
@@ -198,10 +196,10 @@ func thousands(value int) string {
 	return out.String()
 }
 
-func wholePart(value float64) string { return thousands(int(math.Floor(math.Round(value*100) / 100))) }
+func wholePart(value float64) string { return thousands(int(wattpilot.RoundFloat(value, 2))) }
 
 func decimalPart(value float64) string {
-	text := fmt.Sprintf("%.2f", value)
+	text := fmt.Sprintf("%.2f", wattpilot.RoundFloat(value, 2))
 	return text[strings.IndexByte(text, '.'):]
 }
 

@@ -1,30 +1,15 @@
-(function () {
-    const toggle = document.getElementById('themeToggle');
-    if (!toggle) return;
-    const darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
-    const setIcon = () => {
-        const dark = document.documentElement.classList.contains('dark');
-        document.getElementById('theme-glyph').setAttribute('href', dark ? '#i-sun' : '#i-moon');
-        toggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
-    };
-    setIcon();
-    toggle.addEventListener('click', function () {
-        const isDark = document.documentElement.classList.toggle('dark');
-        if (isDark === darkMQ.matches) {
-            localStorage.removeItem('theme');
-        } else {
-            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+window.WattpilotAppearance = function (options, signal) {
+    const theme = window.WattpilotTheme;
+    const reflect = () => { options.querySelector(`input[value="${theme.choice}"]`).checked = true; };
+    reflect();
+    window.addEventListener("storage", reflect, { signal });
+    options.addEventListener("change", (event) => {
+        theme.apply(event.target.value);
+        try {
+            if (theme.choice === "system") localStorage.removeItem("theme");
+            else localStorage.setItem("theme", theme.choice);
+        } catch {
+            window.WattpilotShell.notice("Appearance changed for this tab, but the browser could not save it.");
         }
-        setIcon();
-    });
-    darkMQ.addEventListener('change', function (e) {
-        if (!localStorage.getItem('theme')) {
-            if (e.matches) {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
-            setIcon();
-        }
-    });
-})();
+    }, { signal });
+};
