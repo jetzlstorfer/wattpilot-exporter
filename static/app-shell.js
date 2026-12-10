@@ -83,7 +83,8 @@
         document.documentElement.style.setProperty("--app-header-bottom", `${box.bottom}px`);
         document.documentElement.style.setProperty("--app-header-h", `${Math.ceil(box.height)}px`);
     };
-    new ResizeObserver(alignMenu).observe(header);
+    // iPhone safe-area changes resize padding, not the content box.
+    new ResizeObserver(alignMenu).observe(header, { box: "border-box" });
     alignMenu();
 
     document.addEventListener("click", (event) => {
