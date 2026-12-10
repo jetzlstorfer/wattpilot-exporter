@@ -1,3 +1,5 @@
+let dashboardUnit = "eur";
+
 window.WattpilotDashboard = function (signal) {
     const app = window.WattpilotLocal;
     const content = document.getElementById("dashboard-content");
@@ -6,6 +8,13 @@ window.WattpilotDashboard = function (signal) {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     let month = new URLSearchParams(location.search).get("date") || app.viennaMonth();
     let lastMarkup, opener;
+    function showUnit(unit) {
+        dashboardUnit = unit;
+        content.dataset.unit = unit;
+        for (const button of content.querySelectorAll("[data-unit-choice]")) {
+            button.setAttribute("aria-pressed", String(button.dataset.unitChoice === unit));
+        }
+    }
     function render(saved) {
         if (signal.aborted) return;
         const view = saved?.bundle?.views[month];
@@ -13,14 +22,18 @@ window.WattpilotDashboard = function (signal) {
         if (markup !== lastMarkup) {
             const open = document.getElementById("day-sheet");
             const openDayNumber = open?.open ? open.dataset.day : null;
+            const focusedUnit = document.activeElement?.dataset.unitChoice;
             // Fragments originate only from same-origin Go html/template, never a backup.
             content.innerHTML = markup;
             lastMarkup = markup;
+            showUnit(dashboardUnit);
             // A refresh must not silently drop an open day sheet or the keyboard focus inside it.
             if (openDayNumber) {
                 const cell = content.querySelector(`.cal-cell[data-day="${CSS.escape(openDayNumber)}"]`);
                 if (cell) openDay(openDayNumber, cell, true);
                 else document.getElementById("month-title")?.focus({ preventScroll: true });
+            } else if (focusedUnit) {
+                content.querySelector(`[data-unit-choice="${CSS.escape(focusedUnit)}"]`)?.focus({ preventScroll: true });
             }
         }
         const select = document.getElementById("month-select");
@@ -37,7 +50,8 @@ window.WattpilotDashboard = function (signal) {
             const link = document.getElementById(id);
             link.href = `/dashboard?date=${encodeURIComponent(link.dataset.month)}`;
         }
-        document.getElementById("download-month").disabled = !saved?.data || !navigator.onLine || !view;
+        const download = document.getElementById("download-month");
+        if (download) download.disabled = !saved?.data || !navigator.onLine || !view;
         if (!view) {
             document.getElementById("empty-detail").textContent = saved?.data
                 ? "This month is not saved on this device. Full history is available in Settings."
@@ -107,6 +121,8 @@ window.WattpilotDashboard = function (signal) {
         if (event.target.id === "month-select") navigate(event.target.value);
     }, { signal });
     content.addEventListener("click", (event) => {
+        const unit = event.target.closest("[data-unit-choice]");
+        if (unit) { showUnit(unit.dataset.unitChoice); return; }
         const link = event.target.closest("a[data-month]");
         if (link && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
             event.preventDefault();

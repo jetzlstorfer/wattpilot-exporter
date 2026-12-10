@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { checkPublicHost, waitForPublicHost } = require("../scripts/check-public-host.cjs");
 
-function host(failure, shell = () => "11") {
+function host(failure, shell = () => "12") {
     const calls = [];
     const pages = { "/": "dashboard", "/dashboard": "dashboard", "/charts": "charts",
         "/settings": "settings", "/info": "info", "/offline-shell": "dashboard" };
@@ -58,19 +58,19 @@ test("shared routes and API HTML fallbacks fail deployment verification", async 
 });
 
 test("deployment verification waits for the new revision but not for real failures", async () => {
-    let served = "10";
+    let served = "11";
     const sleeps = [];
     const rolling = host(undefined, () => served);
     const result = await waitForPublicHost("https://app.example", {
         fetchRequest: rolling.fetch, intervalMs: 10, timeoutMs: 100,
-        sleep: async (ms) => { sleeps.push(ms); served = "11"; }, now: () => sleeps.length,
+        sleep: async (ms) => { sleeps.push(ms); served = "12"; }, now: () => sleeps.length,
     });
     assert.equal(result.checked.length, 14);
     assert.deepEqual(sleeps, [10], "an old shell is retried once the new revision answers");
 
-    const stuck = host(undefined, () => "10");
+    const stuck = host(undefined, () => "11");
     await assert.rejects(waitForPublicHost("https://app.example", { fetchRequest: stuck.fetch, intervalMs: 10, timeoutMs: 25,
-        sleep: async () => {}, now: (() => { let t = 0; return () => (t += 10); })() }), /expected shell generation 11, got 10/);
+        sleep: async () => {}, now: (() => { let t = 0; return () => (t += 10); })() }), /expected shell generation 12, got 11/);
 
     let attempts = 0;
     const blocked = host({ path: "/settings", response: new Response("", { status: 403 }) });

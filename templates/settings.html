@@ -25,6 +25,7 @@
             <div class="wrap settings-layout">
                 <nav class="set-index" aria-label="Settings sections">
                     <a href="#set-key"><svg class="ic" aria-hidden="true"><use href="#i-key"></use></svg>Export key</a>
+                    <a href="#set-appearance"><svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg>Appearance</a>
                     <a href="#set-history"><svg class="ic" aria-hidden="true"><use href="#i-archive"></use></svg>History and backup</a>
                     <a href="#set-vehicle"><svg class="ic" aria-hidden="true"><use href="#i-car"></use></svg>Vehicle</a>
                     <a href="#set-rates"><svg class="ic" aria-hidden="true"><use href="#i-euro"></use></svg>Rates</a>
@@ -55,6 +56,15 @@
                         <div class="note-block">
                             <svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg>
                             <div><p><strong>Stored in this browser, not encrypted.</strong> Your export key, settings and charging history live in IndexedDB. Scripts on this origin and anyone using this browser profile can access them. Only use a trusted device.</p><p>Replacing an established account's key clears its history, views and settings in all open tabs. Back up first. The key passes through the Go host to Wattpilot during refresh; the host does not retain it.</p></div>
+                        </div>
+                    </section>
+
+                    <section id="set-appearance" class="set-sec" aria-labelledby="appearance-heading">
+                        <h2 id="appearance-heading" class="set-h"><span class="set-pic"><svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg></span>Appearance</h2>
+                        <div class="appearance-options" role="radiogroup" aria-labelledby="appearance-heading">
+                            <label><input type="radio" name="appearance" value="system" checked>Use device setting</label>
+                            <label><input type="radio" name="appearance" value="light">Light</label>
+                            <label><input type="radio" name="appearance" value="dark">Dark</label>
                         </div>
                     </section>
 

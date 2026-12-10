@@ -5,7 +5,6 @@ const { test } = require('node:test');
 const { runInNewContext } = require('node:vm');
 
 const script = readFileSync(path.join(__dirname, '..', 'static', 'app-shell.js'), 'utf8');
-const shellTemplate = readFileSync(path.join(__dirname, '..', 'templates', 'app-shell.html'), 'utf8');
 
 test('initial theme honors the saved preference before the page is painted', () => {
     const initialTheme = readFileSync(path.join(__dirname, '..', 'static', 'theme-init.js'), 'utf8');
@@ -15,13 +14,14 @@ test('initial theme honors the saved preference before the page is painted', () 
         [null, true, true],
         [null, false, false],
     ]) {
-        const classes = new Set();
+        let dark;
         runInNewContext(initialTheme, {
+            window: { addEventListener() {} },
             localStorage: { getItem: () => stored },
-            matchMedia: () => ({ matches: prefersDark }),
-            document: { documentElement: { classList: classes } },
+            matchMedia: () => ({ matches: prefersDark, addEventListener() {} }),
+            document: { documentElement: { classList: { toggle(_name, enabled) { dark = enabled; } } } },
         });
-        assert.equal(classes.has('dark'), expectedDark, `stored=${stored}, prefersDark=${prefersDark}`);
+        assert.equal(dark, expectedDark, `stored=${stored}, prefersDark=${prefersDark}`);
     }
 });
 

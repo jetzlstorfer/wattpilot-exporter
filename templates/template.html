@@ -13,7 +13,7 @@
     THESIS: A charging month is a sky. The sun's elevation is the month's Eco/PV share; every charging day is a two-ink disc on an almanac calendar, sized by kWh. No KPI cards, no table as the story.
     OWN-WORLD: Austrian Mandlkalender meets the alpine weather report: Foehn-blue sky closed by an indigo ridge with snow, white almanac paper, solid yellow suns with pale rings, two-ink pictograms, Bricolage Grotesque headlines. Night theme: starry navy sky and navy paper.
     STORY: Open the app and see whether the month was sunny or grey, how much was charged and what to claim, in two seconds. Tap a day for its session. Desktop: pick a month, download Excel.
-    FIRST VIEWPORT: Header on the sky, month line with Excel action, sun on its arc beside the almanac sentence, battery and road estimates on the horizon, calendar discs below.
+    FIRST VIEWPORT: Month and selected total beside the sun on its arc, battery and road estimates on the horizon, calendar discs below.
     FORM: Sun Almanac, grounded direction 4 of 7, seed 60dc25d1. Mobile sky over paper; desktop wide sky band, calendar left, sessions, totals and forecast right.
     -->
     {{ template "app-header" }}
@@ -38,10 +38,6 @@
                     <a id="next-month" data-month="{{ .NextMonth }}" href="?date={{ .NextMonth }}" class="mstep" aria-label="Next month: {{ .NextMonth }}" {{ if not .NextMonth }}hidden{{ end }}>
                         <svg class="ic" aria-hidden="true"><use href="#i-chev-r"></use></svg>
                     </a>
-                    <button id="download-month" type="button" data-export-month="{{ .Date }}" class="btn btn-sun excel-button" aria-label="Download {{ .FormattedDate }} as Excel" title="Excel export needs a connection to the Go host">
-                        <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
-                        <span class="download-label">Download Excel</span>
-                    </button>
                 </div>
 
                 {{ if .Error }}
@@ -53,7 +49,7 @@
                     <span id="charging-label">Vehicle was charging at the last data update</span>
                 </div>
 
-                <div class="stage-copy" data-arc-top>
+                <div class="stage-copy{{ if .Sessions }} stage-copy--monthly{{ end }}" data-arc-top>
                     <section id="empty-state" class="welcome" {{ if not .OfflineShell }}hidden{{ end }}>
                         <h2 class="welcome-title">Your charging data, on this device</h2>
                         <p id="empty-detail" class="welcome-detail">Add your Wattpilot export key in Settings to get started. No app account is needed.</p>
@@ -61,14 +57,23 @@
                     </section>
                     {{ if not .OfflineShell }}
                     {{ if .Sessions }}
-                    <p class="sentence">
-                        <span class="l l1"><span id="energy" class="n">{{ whole .TotalEnergy }}<span class="dec">{{ decimals .TotalEnergy }}</span></span><span class="w"><span class="w1">kWh</span><span class="w2">charged{{ if .IsCurrentMonth }} so far{{ end }}</span></span></span>
-                        <span class="l l2"><span id="cost" class="n">€ {{ printf "%.2f" .TotalPrice }}</span></span>
-                        <span class="l3">to claim{{ if .IsCurrentMonth }} so far{{ end }}<span class="lbl">official-rate amount (Sachbezug)</span></span>
+                    <div class="measure-line">
+                        <div class="measure-value" aria-live="polite" aria-atomic="true">
+                            <span data-measure="eur"><span id="cost">{{ whole .TotalPrice }}<span class="dec">{{ decimals .TotalPrice }}</span></span><span class="sr-only"> euros</span></span>
+                            <span data-measure="kwh"><span id="energy">{{ whole .TotalEnergy }}<span class="dec">{{ decimals .TotalEnergy }}</span></span><span class="sr-only"> kWh</span></span>
+                        </div>
+                        <div class="unit-pair" role="group" aria-label="Monthly total">
+                            <button type="button" data-unit-choice="kwh" aria-pressed="false" aria-label="Show charged energy in kWh">kWh</button>
+                            <button type="button" data-unit-choice="eur" aria-pressed="true" aria-label="Show official-rate claim in euros">€</button>
+                        </div>
+                    </div>
+                    <p class="measure-caption">
+                        <span data-measure="eur">Official-rate amount to claim{{ if .IsCurrentMonth }} so far{{ end }}</span>
+                        <span data-measure="kwh">Charged {{ if .IsCurrentMonth }}so far{{ else }}this month{{ end }}</span>
                     </p>
-                    <p class="quiet">
-                        <svg class="ic" aria-hidden="true"><use href="#{{ if ge .EcoShare 0.3 }}i-sun{{ else }}i-cloud{{ end }}"></use></svg>
-                        <span>{{ .EcoPercent }} % sun<span class="sr-only"> share, charged in Eco mode from PV surplus</span> · {{ .ChargingSessions }} {{ if eq .ChargingSessions 1 }}session{{ else }}sessions{{ end }}{{ if .SoFarDay }} · up to {{ .SoFarDay }} {{ printf "%.3s" .MonthName }}{{ end }}</span>
+                    <p class="quiet sun-share">
+                        <svg class="ic" aria-hidden="true"><use href="#{{ if ge .EcoShare 0.3 }}i-sun{{ else }}i-cloud-sun{{ end }}"></use></svg>
+                        <span>{{ .EcoPercent }}% sun<span class="sr-only"> share, charged in Eco mode from PV surplus</span></span>
                     </p>
                     {{ else }}
                     <p class="sentence sentence--empty"><span class="l-empty">No charging in {{ .FormattedDate }}</span></p>
@@ -83,18 +88,18 @@
 
         <div id="dashboard" {{ if .OfflineShell }}hidden{{ end }}>
             {{ if or (gt .BatteryCapacity 0.0) (gt .Consumption 0.0) }}
-            <div class="band">
+            <div class="band vehicle-estimates" role="group" aria-label="Vehicle estimates">
                 <div class="wrap band-grid">
                     {{ if gt .BatteryCapacity 0.0 }}
                     <div class="meta">
                         <div class="meta-glyphs">{{ range .Batteries }}<svg class="batt" viewBox="0 0 30 16" aria-hidden="true" focusable="false"><rect class="batt-body" x="1" y="1" width="25" height="14" rx="3"/><path class="batt-tip" d="M28.7 5.6v4.8"/><rect class="batt-fill" x="3.5" y="3.5" width="20" height="9" rx="1.4" style="transform:scaleX({{ printf "%.3f" . }})"/></svg>{{ end }}</div>
-                        <p class="meta-text"><b>{{ if .Sessions }}≈ {{ printf "%.1f" .BatteryFills }} battery {{ if eq (printf "%.1f" .BatteryFills) "1.0" }}fill{{ else }}fills{{ end }}{{ else }}No battery fills{{ end }}</b>est. with a {{ printf "%g" .BatteryCapacity }} kWh battery</p>
+                        <p class="meta-text"><b>{{ if .Sessions }}≈ {{ printf "%.1f" .BatteryFills }} battery {{ if eq (printf "%.1f" .BatteryFills) "1.0" }}fill{{ else }}fills{{ end }}{{ else }}No battery fills{{ end }}</b></p>
                     </div>
                     {{ end }}
                     {{ if gt .Consumption 0.0 }}
                     <div class="meta">
                         <div class="meta-glyphs"><svg class="road" viewBox="0 0 58 26" aria-hidden="true" focusable="false"><path class="road-edge" d="M2 25C14 18 24 12 36 9S50 5 56 4"/><path class="road-edge" d="M24 25C32 19 39 14 45 11S53 7 57 6"/><path class="road-dash" d="M13 25C22 18.5 31 13 40.5 10S52 6 56.5 5" stroke-dasharray="4 5"/></svg></div>
-                        <p class="meta-text"><b>{{ if .Sessions }}≈ {{ thousands .RangeKm }} km of range{{ else }}No range added{{ end }}</b>est. at {{ printf "%g" .Consumption }} kWh/100 km</p>
+                        <p class="meta-text"><b>{{ if .Sessions }}≈ {{ thousands .RangeKm }} km of range{{ else }}No range added{{ end }}</b></p>
                     </div>
                     {{ end }}
                 </div>
@@ -125,17 +130,19 @@
                         <section id="sessions-card" class="block session-ledger" aria-labelledby="session-ledger-title">
                             <div class="block-head">
                                 <h2 id="session-ledger-title" class="sec-h">Charging sessions</h2>
-                                {{ if .Sessions }}<p class="block-note">Newest first</p>{{ end }}
+                                {{ if not .OfflineShell }}<button id="download-month" type="button" data-export-month="{{ .Date }}" class="report-link" aria-label="Download {{ .FormattedDate }} as Excel" title="Excel export needs a connection to the Go host">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>Download Excel
+                                </button>{{ end }}
                             </div>
                             {{ if .Sessions }}
-                            <div class="s-head" aria-hidden="true">kWh · official-rate amount</div>
+                            <div class="s-head" aria-hidden="true"><span data-measure="eur">Official-rate amount</span><span data-measure="kwh">Energy charged</span></div>
                             <div class="session-ledger-rows">
                                 {{ range .Sessions }}
                                 <details class="session-entry srow">
                                     <summary class="session-summary">
                                         {{ pie (mul .Eco 0.01) "s-pie" }}
                                         <span class="s-when"><span class="s-date">{{ .DayLabel }}</span><span class="s-time session-time">{{ .StartClock }} → {{ .EndClock }}{{ if .NextDay }}<sup aria-hidden="true">+1</sup><span class="sr-only"> next day</span>{{ end }}</span></span>
-                                        <span class="s-vals"><span class="s-kwh session-energy-value">{{ printf "%.2f" .Energy }} <small>kWh</small></span><span class="s-eur">€ {{ printf "%.2f" .Price }}</span></span>
+                                        <span class="s-vals"><span data-measure="eur" class="session-value">€ {{ printf "%.2f" .Price }}</span><span data-measure="kwh" class="s-kwh session-energy-value">{{ printf "%.2f" .Energy }} <small>kWh</small></span></span>
                                         <svg class="ic s-chev" aria-hidden="true"><use href="#i-chev-d"></use></svg>
                                     </summary>
                                     <div class="session-details s-detail">
@@ -173,7 +180,7 @@
                                     <div><dt>Sessions</dt><dd id="count">{{ .ChargingSessions }}</dd><dd class="note">Charging sessions that ended in {{ .FormattedDate }}.</dd></div>
                                     <div><dt>Purchase cost</dt><dd>€ {{ printf "%.2f" .PurchaseCost }}</dd><dd class="note">What the electricity cost at your purchase price (€ {{ printf "%.5f" .PurchaseRate }}/kWh this month).</dd></div>
                                     <div><dt>Grid fee</dt><dd>€ {{ printf "%.2f" .NetworkFee }}</dd><dd class="note">Monthly flat fee, subtracted from the margin.</dd></div>
-                                    <div><dt>Official rate used</dt><dd>€ {{ printf "%.5f" .OfficialRate }}/kWh</dd><dd class="note">Sachbezug rate that sets the official-rate amount of € {{ printf "%.2f" .TotalPrice }}.</dd></div>
+                                    <div><dt>Official rate used</dt><dd>€ {{ printf "%.5f" .OfficialRate }}/kWh</dd><dd class="note">Sachbezug rate that sets the official-rate amount of € {{ euro .TotalPrice }}.</dd></div>
                                     <div><dt>Charging hours</dt><dd>{{ printf "%.1f" .ChargingHours }} h</dd><dd class="note">Plugged-in time across all sessions, start to end.</dd></div>
                                 </dl>
                             </div>
