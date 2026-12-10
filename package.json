@@ -8,7 +8,7 @@
     "test:public-host-browser": "node tests/public-host-browser-check.cjs"
   },
   "devDependencies": {
-    "fake-indexeddb": "^6.2.8",
-    "playwright": "^1.66.0-alpha-2026-11-30"
+    "fake-indexeddb": "^6.2.9",
+    "playwright": "^1.66.0-alpha-1794252756000"
   }
 }
