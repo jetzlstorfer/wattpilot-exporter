@@ -51,8 +51,20 @@
                                 </ol>
                             </details>
                             <p class="key-status"><svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg><span id="key-status">No key saved.</span></p>
+                            <p id="shared-key-status" class="set-status" role="status"></p>
                             <div class="btn-row"><button id="key-save" type="submit" class="btn btn-sun">Save / replace key</button></div>
                         </form>
+                        <div id="device-share" hidden>
+                            <h3 class="set-h3">Connect another device</h3>
+                            <p class="set-p">Anyone with this code or link can read your Wattpilot charging history. Share it only with a device you trust.</p>
+                            <div class="btn-row"><button id="share-toggle" type="button" class="btn btn-line" aria-expanded="false" aria-controls="share-panel">Show private QR code</button></div>
+                            <div id="share-panel" hidden>
+                                <div id="share-qr"></div>
+                                <p class="set-p">Scan with the other device’s camera, then save the key in Settings. Only the export key is shared, not your settings or saved sessions.</p>
+                                <button id="copy-setup-link" type="button" class="btn btn-line">Copy private setup link</button>
+                                <p id="share-status" class="set-status" role="status"></p>
+                            </div>
+                        </div>
                         <div class="note-block">
                             <svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg>
                             <div><p><strong>Stored in this browser, not encrypted.</strong> Your export key, settings and charging history live in IndexedDB. Scripts on this origin and anyone using this browser profile can access them. Only use a trusted device.</p><p>Replacing an established account's key clears its history, views and settings in all open tabs. Back up first. The key passes through the Go host to Wattpilot during refresh; the host does not retain it.</p></div>

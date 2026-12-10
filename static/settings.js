@@ -63,6 +63,7 @@ window.WattpilotSettings = function (signal) {
             for (const [month, price] of Object.entries(saved.settings[`${section}Prices`]).sort()) addRow(section, month, price);
         }
     });
+    const usingSharedKey = window.WattpilotDeviceShare?.(main, signal);
     window.addEventListener("online", () => { fullSync.disabled = !app.canSync(); }, { signal });
     fullSync.addEventListener("click", async () => {
         actions.textContent = "";
@@ -112,7 +113,7 @@ window.WattpilotSettings = function (signal) {
         const button = event.submitter;
         button.disabled = true;
         try {
-            await app.replaceKey(keyInput.value.trim(), { reconnect });
+            await app.replaceKey(keyInput.value.trim(), { reconnect, fromShare: usingSharedKey?.() });
             keyInput.value = "";
             actions.textContent = reconnect
                 ? "Reconnect key saved. Restored history and settings are kept. Check the sync status for refresh results."
