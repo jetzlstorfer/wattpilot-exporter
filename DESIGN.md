@@ -81,7 +81,7 @@ components:
   button-line-hover: { backgroundColor: "{colors.dusk-wash}" }
   button-sm: { padding: "0 16px", height: "44px" }
   icon-button: { rounded: "{rounded.circle}", size: "44px" }
-  sync-chip: { textColor: "{colors.on-sky}", rounded: "{rounded.pill}", padding: "0 14px 0 10px", height: "44px" }
+  sync-chip: { textColor: "{colors.on-sky}", rounded: "{rounded.circle}", size: "44px" }
   input: { backgroundColor: "{colors.paper}", textColor: "{colors.ink}", typography: "{typography.body}", rounded: "{rounded.field}", padding: "0 16px", height: "52px" }
   chip-estimate: { backgroundColor: "{colors.sun-wash}", textColor: "{colors.ink}", rounded: "{rounded.pill}", padding: "3px 10px 3px 4px" }
   saved-note: { backgroundColor: "{colors.ink-fixed}", textColor: "{colors.on-sky}", rounded: "{rounded.field}", padding: "7px 14px 7px 9px" }
@@ -149,7 +149,7 @@ Two inks on almanac paper under a data-tinted sky; yellow always belongs to the 
 **Character:** A warm, slightly quirky grotesque does the almanac's printing; the platform face does the reading and the pressing.
 
 ### Hierarchy
-- **Display** (`display`, `display-amount`): The almanac sentence. Line 1 is kWh with decimals at .48em and a stacked unit/verb at .29em ("kWh / charged so far"); line 2 the euro amount; line 3 says what it is ("to claim · official-rate amount (Sachbezug)") at 650 1.22rem. Desktop sizes: clamp(4.2rem, 6.4vw, 6rem) and clamp(3rem, 4.5vw, 4.3rem).
+- **Display** (`display`, `display-amount`): The dashboard prints one monthly figure, with decimals at .48em and a **kWh | €** pill beside it. € is selected on open: “Official-rate amount to claim”. kWh reads “Charged this month”. Both distinguish the current month with “so far”. Charts retain the two-line all-time totals.
 - **Headline / Month** (`headline`, `month`): Sky titles on Charts, Settings and Info (the empty-month sentence and welcome title share the 800 weight); the month line, where the year drops to weight 420.
 - **Title** (`title`, `title-sm`): Block headings (1.8rem on desktop), settings sections, folds, the day-sheet title.
 - **Figure** (`figure`): Session kWh, ledger values, day-sheet values, forecast facts, calendar numerals.
@@ -164,10 +164,10 @@ Two inks on almanac paper under a data-tinted sky; yellow always belongs to the 
 
 `.wrap` caps content at 1360px with `gutter` (phone), `gutter-narrow` (≤370px), `gutter-tablet` (≥720px) and `gutter-desktop` (≥1024px), each maxed against `env(safe-area-inset-*)`. The header (64px, 80px on desktop) sits on the sky below `safe-area-inset-top`. The sky closes with the ridge (clamp(64px, 8.4vw, 120px)), the horizon band follows, paper begins below. The bottom nav pads bottom and side insets; scroll padding and paper padding reserve nav height plus inset; the settings save bar sticks above the nav.
 
-- **Sky copy** stays left (61 %, 56 % at 720px, 52 % at 1024px) because the sun's arc owns the right (centre at 69–76 % of the width).
+- **Sky copy** stays left because the sun's arc owns the right (centre at 69–76 % of the width). The monthly readout can wrap the pill below the figure on a narrow phone.
 - **Paper rhythm:** `block` between blocks, folds `section` below; dashboard gap 44px, 76px on desktop, where it splits 1.3fr / 1fr: calendar left; sessions, More monthly totals and the forecast right.
 - **Calendar:** Monday-first, seven equal columns. Cell height 68 / 84 / 106px and disc diameter 15–42 / 18–58 / 22–74px on phone / tablet / desktop.
-- **Breakpoints:** ≤370px tightens gutters and the calendar; ≤719px stacks the monthly ledger into rows with pill sort buttons; ≥720px two-column fields and centred 600px sheets; ≥1024px header navigation, right-hand day drawer, pinned sync card, a 244px settings index rail and two-column Info; 1024–1279px hides nav and sync labels visually.
+- **Breakpoints:** ≤370px tightens gutters and the calendar; ≤719px stacks the monthly ledger into rows with pill sort buttons; ≥720px two-column fields and centred 600px sheets; ≥1024px header navigation, right-hand day drawer, pinned sync card, a 244px settings index rail and two-column Info; 1024–1279px hides nav labels visually.
 
 ## Elevation & Depth
 
@@ -197,7 +197,7 @@ Icons are an inline 24px sprite in `templates/app-shell.html`: 1.75px round-capp
 - **Icon button:** 44px circle with a 1.5px rule border; on the sky a 70 % white border. **Disabled:** 42 % opacity, no stamp.
 
 ### Chips and status
-- **Sync chip** (`sync-chip`): white-outlined pill on the sky; a cloud glyph with a sun-coloured state mark (current, syncing spins, pending, attention, offline). It opens the sync sheet: bottom sheet on phones, 410px card under the header on desktop.
+- **Sync cloud** (`sync-chip`): the only header action. An unoutlined 44px target carries the cloud and its state mark (current, syncing spins, pending, attention, offline). The accessible name and tooltip include status; the sheet explains it. Appearance (device/light/dark) lives in Settings.
 - **Saved note** (`saved-note`): "Offline · showing saved data…" on the sky. **Charging state** and **sky alert** are white chips; the alert has a danger border; charging reads "at the last data update" beside a pulsing sun dot. The **estimate chip** (`chip-estimate`) marks optional vehicle settings "New · estimates only".
 
 ### Inputs / Fields
@@ -206,13 +206,13 @@ Icons are an inline 24px sprite in `templates/app-shell.html`: 1.75px round-capp
 ### Navigation
 - **Phone** (`nav-bar`): fixed bottom bar with a strong top rule and four items (Dashboard, Charts, Settings, Info), 25px icon over a .75rem label. Active: a sun disc with corona (`nav-item-active`) scales in behind the icon.
 - **≥1024px:** the same element moves into the header, centred, white, with 13 % white pill hovers.
-- **Month line:** 44px chevron circles around the month title, a transparent native `<select>` over the title, and Excel as an icon circle on phones, a labelled sun button from 720px.
+- **Month line:** 44px chevron circles around the month title, with a transparent native `<select>` over the title. Download Excel is a quiet, labelled action beside Charging sessions, not part of month navigation.
 
 ### Sky scene (signature)
 `static/sky.js` fills each `.sun-layer`: a dotted arc with ticks at 25/50/75/100 % (labelled on desktop); the sun at −4° + share × 92°; a cloud bank fading in as the share falls below 0.3; seeded stars in the dark theme, kept clear of text; and the moon instead of the sun for months with no charging. **The one authored moment:** on first view the sun rises from behind the ridge, and on month change it travels along the arc from the previous month (0.82s) while the sky re-tints (0.78s), both on `--ease` `cubic-bezier(.16, 1, .3, 1)`; the data then grows in.
 
 ### Horizon band
-`horizon-band` carries only labelled estimates: up to eight battery glyphs filled by fraction ("≈ 2.4 battery fills", "est. with a 60 kWh battery") and a road glyph ("≈ 1,320 km of range", "est. at 17 kWh/100 km"). Each shows only when its setting is above 0. On Charts it holds range, sunniest month and biggest month.
+`horizon-band` carries only estimates: up to eight battery glyphs filled by fraction ("≈ 2.4 battery fills") and a road glyph ("≈ 1,320 km of range"). Each shows only when its setting is above 0; the assumptions live in Settings, not under each figure. On Charts it holds range, sunniest month and biggest month.
 
 ### Almanac calendar and discs
 Each charging day is a button holding a two-ink pie from `pie()` in `internal/handlers/almanac.go`: indigo disc, sun wedge clockwise from twelve o'clock, 1.5px ink ring. Diameter interpolates by `sqrt(min(1, kWh / 50))`. Multi-session days show "×n", today gets a dusk ring, the selected day a sun-wash tile. Discs grow in from 20 % (0.52s, 22ms stagger after 140ms). The legend names sun share, grid and "Disc size = kWh".
@@ -221,7 +221,7 @@ Each charging day is a button holding a two-ink pie from `pie()` in `internal/ha
 Rendered from `<template id="day-N">`. A bottom sheet (max 90vh, slides up 0.44s) on phones, a 460px right drawer on desktop. It opens on a small sky of its own (same tint, sun at the day's elevation, a cloud below 0.3 share, ridge), then icon-led rows (started, ended with +1, duration, energy, sun share, official-rate amount at its rate, max power), labelled estimates, and earlier/later buttons.
 
 ### Ledger rows and folds
-Sessions are 64px `<details>` rows: pie, date and times, kWh and € official-rate amount, chevron. "More monthly totals" and "Weather and PV forecast · estimate" are folds with a strong top rule, 28px icon and 34px dusk chevron circle; each ledger value carries a one-line explanation.
+Sessions are 64px `<details>` rows: pie, date and times, value in the selected unit, chevron. Expand one for both kWh and the official-rate amount. "More monthly totals" and "Weather and PV forecast · estimate" are folds with a strong top rule, 28px icon and 34px dusk chevron circle; each ledger value carries a one-line explanation.
 
 ### Charts
 Server-rendered HTML/SVG sized by custom properties (`--h`, `--e`, `--v`, `--n`); no chart library. **Sky columns:** one per month in a `well`, height = energy, sun share stacked above grid like sky over land, a sun mark when at least half is sun; the current month hatched, "no charging" months dashed, months before June 2024 dotted; bars rise 0.7s. **Estimated margin:** sun bars on a miniature ridge as zero line, negative months hanging below in dusk, dashed max and half guides. **Month by month:** a sortable table with pie, kWh, official-rate amount, est. margin and an Excel button per row.

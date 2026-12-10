@@ -40,13 +40,17 @@ const base = new URL(process.env.WATTPILOT_TEST_URL || "http://localhost:18087")
         await page.locator("#wattpilot-key").fill("synthetic-public-host-only");
         await page.locator("#key-save").click();
         await page.waitForFunction(() => window.WattpilotLocal.get()?.data?.data?.length === 1);
-        assert.equal(await page.locator("#sync-label").textContent(), "Up to date");
+        await page.getByRole("button", { name: "Synchronization: Up to date, online" }).waitFor();
         await page.locator('#app-navigation a[href="/dashboard"]').click();
+        await page.locator("#cost").waitFor();
+        await page.getByRole("button", { name: "Show charged energy in kWh" }).click();
         await page.locator("#energy").filter({ hasText: "12.50" }).waitFor();
         assert.equal(intercepted, 1);
         await page.waitForFunction(() => !!navigator.serviceWorker.controller);
         await context.setOffline(true);
         await page.reload({ waitUntil: "domcontentloaded" });
+        await page.locator("#cost").waitFor();
+        await page.getByRole("button", { name: "Show charged energy in kWh" }).click();
         await page.locator("#energy").filter({ hasText: "12.50" }).waitFor();
         await page.locator('#app-navigation a[href="/settings"]').click();
         await page.getByText("A key is saved on this browser. It is not shown here.", { exact: true }).waitFor();

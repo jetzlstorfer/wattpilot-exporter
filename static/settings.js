@@ -2,6 +2,8 @@ window.WattpilotSettings = function (signal) {
     const app = window.WattpilotLocal;
     const defaults = JSON.parse(document.getElementById("default-settings").textContent);
     const main = document.querySelector('main[data-page="settings"]');
+    const appearance = main.querySelector(".appearance-options");
+    if (appearance) window.WattpilotAppearance(appearance, signal);
     const form = main.querySelector("form.settings-form");
     const status = document.getElementById("settings-status");
     const actions = document.getElementById("local-action-status");

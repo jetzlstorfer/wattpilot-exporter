@@ -26,10 +26,11 @@
         const label = state.clearing ? "Clearing offline copy" : view.label;
         panel.dataset.state = view.state;
         panel.dataset.connection = online ? "online" : "offline";
-        trigger.setAttribute("aria-label", `Synchronization: ${label}, ${online ? "online" : "offline"}`);
+        const status = `Synchronization: ${label}, ${online ? "online" : "offline"}`;
+        trigger.setAttribute("aria-label", status);
+        trigger.title = status;
         trigger.setAttribute("aria-busy", String(view.state === "syncing" || state.clearing));
         document.getElementById("sync-glyph").setAttribute("href", `#sync-${view.icon}`);
-        setText("sync-label", state.clearing ? "Clearing" : !online ? "Offline" : view.label);
         setText("sync-status", label);
         setText("sync-detail", view.detail);
         setText("sync-announcement", `${label}. ${view.detail}`);

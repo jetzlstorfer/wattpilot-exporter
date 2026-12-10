@@ -3,7 +3,7 @@ const routes = [
     ["/settings", "settings"], ["/info", "info"], ["/offline-shell", "dashboard"],
 ];
 const retired = ["/refresh", "/data-status", "/offline-snapshot", "/download", "/settings/fetch-price"];
-const SHELL = "11";
+const SHELL = "12";
 
 // Thrown while the previous revision still answers, e.g. right after a deployment switches traffic.
 class OldShellError extends Error {}
@@ -48,7 +48,7 @@ async function checkPublicHost(input, fetchRequest = fetch) {
         }
         checked.push(path);
     }
-    for (const path of ["/service-worker.js", "/static/app-v11/navigation.js"]) {
+    for (const path of ["/service-worker.js", `/static/app-v${SHELL}/navigation.js`]) {
         const response = await request(path);
         if (response.status !== 200 || !/(javascript|ecmascript)/i.test(response.headers.get("Content-Type") || "")) {
             throw new Error(`${path}: expected a public JavaScript asset (HTTP ${response.status}).`);
