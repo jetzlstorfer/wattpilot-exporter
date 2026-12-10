@@ -10,7 +10,7 @@ The frontend can be published independently to **Azure Static Web Apps**, with `
 go run ./cmd/server
 ```
 
-Open `http://localhost:8080`. In **Settings**, paste your Wattpilot export link or just its `e` value (see below). Choose **Save / replace key** to start the first fetch. Do not put keys in application URLs or command lines. No `WATTPILOT_KEY`, Azure storage, or Key Vault is required.
+Open `http://localhost:8080`. In **Settings**, paste your Wattpilot export link or just its `e` value (see below). Choose **Save / replace key** to start the first fetch. Do not put keys in application query strings or command lines. No `WATTPILOT_KEY`, Azure storage, or Key Vault is required.
 
 The server reads configuration from its environment; it does not load `.env` files, and `WATTPILOT_SKIP_DOTENV` is no longer needed. For optional telemetry, set `OTEL_EXPORTER_OTLP_ENDPOINT` in the shell before starting the server:
 
@@ -35,6 +35,12 @@ Without a collector endpoint, logs go to stdout and trace export is disabled.
 3. Paste the whole link or only the `e` value into **Settings**. The browser keeps only the key; other link parameters such as `from`, `to` or `timezone` are ignored. Links from other hosts are rejected.
 
 Treat the key like a password: anyone with it can read your charging history.
+
+### Connect another device
+
+On the device with the saved key, open **Settings → Connect another device → Show private QR code**. Scan it with the other device’s camera, or use **Copy private setup link** and send it privately. Use an app address both devices can reach (`localhost` points to each device itself).
+
+The link opens Settings with the key ready to save. Opening it does not replace an existing profile. The key is in the URL fragment, not the HTTP request, and the app removes the fragment from the address bar. The QR code is generated locally, even offline, using the self-hosted [qrcode-generator 2.0.4](https://www.npmjs.com/package/qrcode-generator/v/2.0.4) ([MIT license](static/vendor/qrcode-generator.LICENSE.txt)). Both the code and link grant access to charging history; they are not single-use. The receiving device fetches its own history after you save the key. Use a backup to transfer local settings or saved sessions.
 
 ```sh
 go test ./...

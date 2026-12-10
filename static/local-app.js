@@ -270,29 +270,32 @@
             if (operation === op) { operation = null; notify(); }
         }
     }
+    const invalidKey = () => new Error("Enter the Wattpilot export key or paste a data.wattpilot.io export link.");
+    function validateKey(value) {
+        if (typeof value !== "string" || !value || value.length > 2048 || /\s/.test(value)) throw invalidKey();
+        return value;
+    }
     // Accepts the bare export key or a data.wattpilot.io link and keeps only its e value.
     function normalizeKey(input) {
         let value = String(input ?? "").trim();
-        const invalid = () => new Error("Enter the Wattpilot export key or paste a data.wattpilot.io export link.");
-        if (!value || value.length > 4096) throw invalid();
+        if (!value || value.length > 4096) throw invalidKey();
         if (value.includes("://") || /^data\.wattpilot\.io/i.test(value)) {
             let url;
-            try { url = new URL(value.includes("://") ? value : `https://${value}`); } catch { throw invalid(); }
-            if (!["https:", "http:"].includes(url.protocol) || url.hostname.toLowerCase() !== "data.wattpilot.io") throw invalid();
+            try { url = new URL(value.includes("://") ? value : `https://${value}`); } catch { throw invalidKey(); }
+            if (!["https:", "http:"].includes(url.protocol) || url.hostname.toLowerCase() !== "data.wattpilot.io") throw invalidKey();
             value = url.searchParams.get("e") ?? "";
         } else if (value.startsWith("?") || /^e=/i.test(value)) {
             value = new URLSearchParams(value).get("e") ?? "";
         } else if (value.includes("%")) {
-            try { value = decodeURIComponent(value); } catch { throw invalid(); }
+            try { value = decodeURIComponent(value); } catch { throw invalidKey(); }
         }
-        if (!value || value.length > 2048 || /\s/.test(value)) throw invalid();
-        return value;
+        return validateKey(value);
     }
-    async function replaceKey(input, { reconnect = false } = {}) {
+    async function replaceKey(input, { reconnect = false, fromShare = false } = {}) {
         const scope = state?.scope;
         await ready;
         if (!state) throw new Error("Local storage is unavailable. Nothing was saved.");
-        const key = normalizeKey(input);
+        const key = fromShare ? validateKey(input) : normalizeKey(input);
         const current = await storage.read();
         if (current.scope !== scope || current.scope !== state?.scope) throw new Error("The active key changed in another tab. Reopen Settings and try again.");
         if (reconnect && (!current.reconnectPending || current.fetchedAt)) throw new Error("Only a restored profile awaiting its first successful fetch can be reconnected. Replacing an established account clears its data.");
@@ -423,7 +426,7 @@
         fail("Browser storage is unavailable or saved data is invalid. Existing data has not been replaced.");
     });
     window.WattpilotLocal = {
-        ready, request, validateData, validateSettings, validateBundle, normalizeKey, replaceKey, clear, saveSettings, backup, restore, exportMonth,
+        ready, request, validateData, validateSettings, validateBundle, validateKey, normalizeKey, replaceKey, clear, saveSettings, backup, restore, exportMonth,
         get: () => state,
         canSync: () => !!state?.key && !operation && !clearing && navigator.onLine,
         subscribe(listener) { listeners.add(listener); if (state) listener(state); return () => listeners.delete(listener); },

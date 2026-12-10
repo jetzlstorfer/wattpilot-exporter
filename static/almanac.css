@@ -957,6 +957,7 @@ th[aria-sort="ascending"] .sort-btn .ic { transform: scaleY(-1); }
 .set-stack { display: grid; gap: 14px; }
 .set-status { margin-top: 8px; color: var(--ink); font-size: .9rem; font-weight: 600; }
 .set-status:empty { display: none; }
+#share-qr img { display: block; width: min(100%, 288px); height: auto; margin-bottom: 14px; image-rendering: pixelated; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 
 .field-grid { display: grid; gap: 18px; }
