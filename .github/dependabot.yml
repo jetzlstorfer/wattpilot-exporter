@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: "gomod"
-    directory: "/src"
+    directory: "/"
     schedule:
       interval: "weekly"
     groups:
@@ -10,11 +10,20 @@ updates:
           - "*"
 
   - package-ecosystem: "docker"
-    directory: "/src"
+    directory: "/"
     schedule:
       interval: "weekly"
     groups:
       docker-all:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      npm-all:
         patterns:
           - "*"
 

@@ -28,19 +28,16 @@ go.work.sum
 wattpilot-exporter
 /server
 
-# data
-data/data.json
-data/forecast
-data/config.json
-data/*_backup.json
+# personal charging data and exports (never commit them)
+/data/
 *ladeabrechnung.xlsx
 
 # bicep generated files
 *.bicep.*
 infra/main.json
 
-# old src/ layout (can be removed after full migration)
-src/
+# local design tool cache
+.impeccable/hook.cache.json
 
 # Azure Developer CLI environment (contains secrets)
 .azure/

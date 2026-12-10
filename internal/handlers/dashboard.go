@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"html/template"
 	"log/slog"
-	"math"
 	"net/http"
 	"path/filepath"
 	"sort"
@@ -17,12 +16,11 @@ import (
 )
 
 type SessionPoint struct {
-	StartTime     string  `json:"startTime"`
-	EndTime       string  `json:"endTime"`
-	Duration      string  `json:"duration"`
-	Energy        float64 `json:"energy"`
-	EnergyPercent int     `json:"energyPercent"`
-	Price         float64 `json:"price"`
+	StartTime string  `json:"startTime"`
+	EndTime   string  `json:"endTime"`
+	Duration  string  `json:"duration"`
+	Energy    float64 `json:"energy"`
+	Price     float64 `json:"price"`
 	// Presentation-only fields are rendered into markup, not stored with the view.
 	Eco        float64 `json:"-"`
 	MaxPower   float64 `json:"-"`
@@ -43,7 +41,6 @@ type DashboardData struct {
 	NextMonth        string                     `json:"nextMonth"`
 	IsCurrentMonth   bool                       `json:"isCurrentMonth"`
 	ChargingSessions int                        `json:"chargingSessions"`
-	LatestSession    string                     `json:"latestSession"`
 	IsCharging       bool                       `json:"isCharging"`
 	TotalEnergy      float64                    `json:"totalEnergy"`
 	TotalPrice       float64                    `json:"totalPrice"`
@@ -126,7 +123,6 @@ func calculateDataAt(month string, entries []wattpilot.WattpilotEntry, s setting
 		startOf = append(startOf, start)
 		if end.After(latest) {
 			latest = end
-			d.LatestSession = entry.End
 		}
 	}
 	order := make([]int, len(d.Sessions))
@@ -139,17 +135,6 @@ func calculateDataAt(month string, entries []wattpilot.WattpilotEntry, s setting
 		sorted[i], sortedStarts[i] = d.Sessions[index], startOf[index]
 	}
 	d.Sessions = sorted
-	maxEnergy := 0.0
-	for _, session := range d.Sessions {
-		if session.Energy > maxEnergy {
-			maxEnergy = session.Energy
-		}
-	}
-	if maxEnergy > 0 {
-		for i := range d.Sessions {
-			d.Sessions[i].EnergyPercent = int(math.Round(d.Sessions[i].Energy / maxEnergy * 100))
-		}
-	}
 	d.IsCharging = isActiveCharging(month, latest, now, loc, s.LiveChargingWindowMinutes)
 	d.Almanac = newAlmanac(t, d.Sessions, sortedStarts, d.TotalEnergy, ecoEnergy, s, now, d.IsCurrentMonth)
 	if len(entries) > 0 {

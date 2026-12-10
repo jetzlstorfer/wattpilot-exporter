@@ -934,7 +934,6 @@ th[aria-sort="ascending"] .sort-btn .ic { transform: scaleY(-1); }
 .set-pic .ic { width: 28px; height: 28px; }
 .set-h3 { margin: 28px 0 4px; font: 720 1.12rem/1.2 var(--font-display); }
 .set-p { max-width: 62ch; margin-bottom: 16px; color: var(--ink-2); font-size: .95rem; }
-.set-p--small { margin-top: 16px; font-size: .88rem; }
 .set-stack { display: grid; gap: 14px; }
 .set-status { margin-top: 8px; color: var(--ink); font-size: .9rem; font-weight: 600; }
 .set-status:empty { display: none; }

@@ -149,7 +149,7 @@ func TestMonthlyFetchOnlyRendersChangedDashboardAndKeepsChartHistory(t *testing.
 	a := api()
 	month := wattpilot.CurrentMonth()
 	input := requestData{Month: month, Settings: settings.Defaults(), Key: "synthetic-only",
-		PreviousCharts: []MonthStat{{Month: "2024-06", Sessions: 1, Energy: 10}}}
+		PreviousCharts: []MonthStat{{Month: "2024-06", Sessions: 1, Energy: 10, ChargeToCompany: 3.32}}}
 	snapshot := fixture()
 	snapshot.Data = []wattpilot.WattpilotEntry{}
 	a.fetch = func(_ context.Context, _, m string) (wattpilot.WattpilotData, error) {
@@ -250,7 +250,7 @@ func TestExportUsesOnlyProvidedDataAndSettings(t *testing.T) {
 
 func TestFragmentsEscapeUserContent(t *testing.T) {
 	d := calculateData("2024-06", fixture().Data, settings.Defaults())
-	d.LatestSession = `<img src=x onerror=alert(1)>`
+	d.Error = `<img src=x onerror=alert(1)>`
 	tmpl, err := parsePageTemplate(filepath.Join("..", "..", "templates"), "template.html")
 	if err != nil {
 		t.Fatal(err)
@@ -261,6 +261,9 @@ func TestFragmentsEscapeUserContent(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "<img src=x") {
 		t.Fatal("unescaped user data")
+	}
+	if !strings.Contains(out.String(), "&lt;img src=x") {
+		t.Fatal("escaped user data was not rendered")
 	}
 }
 
