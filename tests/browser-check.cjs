@@ -21,6 +21,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function checkUpgrade(browser) {
     let legacy = true;
+    let nextRelease = false;
     const oldWorker = `
         self.addEventListener("install", e => e.waitUntil(caches.open("wattpilot-shell-v7").then(c => c.put("/old", new Response("legacy shell")))));
         self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
@@ -29,7 +30,7 @@ async function checkUpgrade(browser) {
         try {
             if (req.url === "/service-worker.js") {
                 res.writeHead(200, { "Content-Type": "application/javascript", "Cache-Control": "no-store", "Service-Worker-Allowed": "/" });
-                res.end(legacy ? oldWorker : readFileSync(path.join(__dirname, "..", "static", "sw.js")));
+                res.end(legacy ? oldWorker : readFileSync(path.join(__dirname, "..", "static", "sw.js"), "utf8") + (nextRelease ? "\n// Synthetic next release" : ""));
                 return;
             }
             const upstream = await fetch(base + req.url);
@@ -82,6 +83,28 @@ async function checkUpgrade(browser) {
         }));
         assert.equal(legacyValue, "synthetic legacy owner");
         assert.ok(!(await reopened.locator("body").innerText()).includes("synthetic legacy owner"));
+
+        const other = await context.newPage();
+        await other.goto(origin + "/settings");
+        await other.locator("#carModel").fill("Unsaved draft in another tab");
+        let otherReloads = 0;
+        other.on("load", () => { otherReloads++; });
+        nextRelease = true;
+        await reopened.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+        await reopened.locator("#app-update-notice:not([hidden])").waitFor();
+        await reopened.setViewportSize({ width: 1440, height: 1100 });
+        await reopened.screenshot({ path: path.join(assets, "apply-app-update-desktop.png") });
+        await reopened.setViewportSize({ width: 390, height: 844 });
+        await reopened.screenshot({ path: path.join(assets, "apply-app-update-mobile.png") });
+        const button = reopened.locator("#apply-app-update");
+        const box = await button.boundingBox();
+        assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= 390);
+        await Promise.all([reopened.waitForEvent("load"), button.click()]);
+        await reopened.waitForFunction(() => !!navigator.serviceWorker.controller && !!window.WattpilotLocal);
+        assert.equal(await reopened.locator("#app-update-notice").isVisible(), false);
+        assert.equal(await reopened.evaluate(async () => { await window.WattpilotLocal.ready; return window.WattpilotLocal.get().scope; }), scope);
+        assert.equal(await other.locator("#carModel").inputValue(), "Unsaved draft in another tab");
+        assert.equal(otherReloads, 0, "applying an update must not reload other tabs");
     } finally { await context.close(); await new Promise((resolve) => server.close(resolve)); }
 }
 
