@@ -1,5 +1,5 @@
 const CACHE_NAME = "wattpilot-shell-v12";
-// Shell release 12.1. Change this marker for compatible asset releases so installed workers refresh this cache generation.
+// Shell release 12.2. Change this marker for compatible asset releases so installed workers refresh this cache generation.
 const PAGES = ["/dashboard", "/charts", "/settings", "/info", "/offline-shell"];
 const FILES = [
     "/static/fonts/bricolage-grotesque-latin.woff2",
@@ -21,8 +21,11 @@ self.addEventListener("install", (event) => {
             await cache.put(page, response);
         }
         await cache.addAll(FILES);
-        // Wait for old clients to close: never interrupt settings drafts to force an upgrade.
+        // Wait for old clients to close unless the user explicitly applies the update.
     })());
+});
+self.addEventListener("message", (event) => {
+    if (event.data?.type === "SKIP_WAITING") event.waitUntil(self.skipWaiting());
 });
 self.addEventListener("activate", (event) => {
     event.waitUntil((async () => {

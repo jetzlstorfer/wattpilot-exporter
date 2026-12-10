@@ -307,6 +307,9 @@ label.btn:focus-within { outline: 2.5px solid var(--dusk); outline-offset: 2px; 
     box-shadow: 0 0 0 3px #ffe68c;
 }
 
+.app-update-content { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 12px; }
+.app-update-content > span { flex: 1 1 18rem; }
+
 /* Sync menu: a bottom sheet on phones, a pinned card on desktop. */
 .sync-popover {
     position: fixed;
