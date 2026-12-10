@@ -17,6 +17,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 
 	"github.com/jetzlstorfer/wattpilot-exporter/internal/settings"
+	"github.com/jetzlstorfer/wattpilot-exporter/internal/wattpilot"
 )
 
 var tracer = otel.Tracer("github.com/jetzlstorfer/wattpilot-exporter/internal/forecast")
@@ -24,6 +25,7 @@ var tracer = otel.Tracer("github.com/jetzlstorfer/wattpilot-exporter/internal/fo
 const (
 	openMeteoBaseURL      = "https://api.open-meteo.com/v1/forecast"
 	forecastTimeout       = 6 * time.Second
+	forecastTimezone      = "Europe/Vienna"
 	recommendedWindowSize = 3
 )
 
@@ -43,7 +45,6 @@ type HourForecast struct {
 
 type DashboardForecast struct {
 	Configured         bool
-	HasWeather         bool
 	HasPV              bool
 	Available          bool
 	Warning            string
@@ -85,7 +86,6 @@ func getDashboardForecastAt(ctx context.Context, now time.Time, s settings.Setti
 
 	result := DashboardForecast{
 		Configured: configured,
-		HasWeather: configured,
 		HasPV:      configured && peakKW > 0,
 	}
 	if !configured {
@@ -102,14 +102,7 @@ func getDashboardForecastAt(ctx context.Context, now time.Time, s settings.Setti
 		return result
 	}
 
-	forecast, err := buildDashboardForecast(now, payload, now, peakKW, s.PVPerformanceFactor)
-	if err != nil {
-		slog.WarnContext(ctx, "forecast: unable to build dashboard forecast", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		result.Warning = "Forecast data could not be processed."
-		return result
-	}
+	forecast := buildDashboardForecast(now, payload, peakKW, s.PVPerformanceFactor)
 
 	span.SetAttributes(
 		attribute.Bool("forecast.configured", configured),
@@ -125,13 +118,8 @@ func forecastConfigured(lat float64, lon float64) bool {
 	return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
 }
 
-func buildDashboardForecast(now time.Time, payload []byte, lastUpdated time.Time, peakKW float64, performanceFactor float64) (DashboardForecast, error) {
-	var api openMeteoForecast
-	if err := json.Unmarshal(payload, &api); err != nil {
-		return DashboardForecast{}, fmt.Errorf("failed to parse forecast payload: %w", err)
-	}
-
-	loc, err := time.LoadLocation("Europe/Berlin")
+func buildDashboardForecast(now time.Time, api openMeteoForecast, peakKW float64, performanceFactor float64) DashboardForecast {
+	loc, err := time.LoadLocation(forecastTimezone)
 	if err != nil {
 		loc = time.UTC
 	}
@@ -181,21 +169,20 @@ func buildDashboardForecast(now time.Time, payload []byte, lastUpdated time.Time
 
 	forecast := DashboardForecast{
 		Configured:         true,
-		HasWeather:         true,
 		HasPV:              peakKW > 0,
 		Available:          len(hours) > 0,
-		LastUpdated:        lastUpdated.In(loc).Format("02.01.2006 15:04"),
-		ExpectedPVToday:    roundFloat(todayPV, 2),
-		ExpectedPVTomorrow: roundFloat(tomorrowPV, 2),
+		LastUpdated:        now.Format("02.01.2006 15:04"),
+		ExpectedPVToday:    wattpilot.RoundFloat(todayPV, 2),
+		ExpectedPVTomorrow: wattpilot.RoundFloat(tomorrowPV, 2),
 		Hours:              hours,
 	}
 	if len(hours) == 0 {
 		forecast.Warning = "No forecast hours returned by the provider."
-		return forecast, nil
+		return forecast
 	}
 
 	current := hours[0]
-	forecast.CurrentTemperature = roundFloat(current.TemperatureC, 1)
+	forecast.CurrentTemperature = wattpilot.RoundFloat(current.TemperatureC, 1)
 	forecast.CurrentCloudCover = current.CloudCover
 	forecast.CurrentRainRisk = current.PrecipitationRisk
 	forecast.CurrentWeather = current.WeatherLabel
@@ -207,22 +194,22 @@ func buildDashboardForecast(now time.Time, payload []byte, lastUpdated time.Time
 		}
 		forecast.Hours = hours
 		forecast.BestWindowLabel = fmt.Sprintf("%s to %s", hours[startIndex].TimeLabel, hours[endIndex].TimeLabel)
-		forecast.BestWindowEnergy = roundFloat(energy, 2)
+		forecast.BestWindowEnergy = wattpilot.RoundFloat(energy, 2)
 	} else if peakKW > 0 {
 		forecast.Warning = "PV production is expected to stay low in the next 24 hours."
 	}
 
-	return forecast, nil
+	return forecast
 }
 
-func fetchForecast(ctx context.Context, lat float64, lon float64) ([]byte, error) {
+func fetchForecast(ctx context.Context, lat float64, lon float64) (openMeteoForecast, error) {
 	ctx, span := tracer.Start(ctx, "fetchForecast")
 	defer span.End()
 
 	query := url.Values{}
 	query.Set("latitude", fmt.Sprintf("%.5f", lat))
 	query.Set("longitude", fmt.Sprintf("%.5f", lon))
-	query.Set("timezone", "Europe/Berlin")
+	query.Set("timezone", forecastTimezone)
 	query.Set("forecast_days", "3")
 	query.Set("hourly", strings.Join([]string{
 		"temperature_2m",
@@ -236,41 +223,32 @@ func fetchForecast(ctx context.Context, lat float64, lon float64) ([]byte, error
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {
-		return nil, errors.New("unable to create forecast request")
+		return openMeteoForecast{}, errors.New("unable to create forecast request")
 	}
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return nil, errors.New("forecast provider unavailable")
+		return openMeteoForecast{}, errors.New("forecast provider unavailable")
 	}
 	defer func() {
 		_ = resp.Body.Close()
 	}()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("forecast API returned status %d", resp.StatusCode)
+		return openMeteoForecast{}, fmt.Errorf("forecast API returned status %d", resp.StatusCode)
 	}
 
 	var payload openMeteoForecast
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&payload); err != nil {
-		return nil, errors.New("invalid forecast response")
+		return openMeteoForecast{}, errors.New("invalid forecast response")
 	}
-
-	encoded, err := json.Marshal(payload)
-	if err != nil {
-		return nil, fmt.Errorf("failed to store forecast response: %w", err)
+	if err := validateForecast(payload); err != nil {
+		return openMeteoForecast{}, err
 	}
-	if err := validateForecastPayload(encoded); err != nil {
-		return nil, err
-	}
-	return encoded, nil
+	return payload, nil
 }
 
-func validateForecastPayload(payload []byte) error {
-	var forecast openMeteoForecast
-	if json.Unmarshal(payload, &forecast) != nil {
-		return errors.New("invalid forecast payload")
-	}
+func validateForecast(forecast openMeteoForecast) error {
 	n := len(forecast.Hourly.Time)
 	if n == 0 || n > 1000 || len(forecast.Hourly.Temperature2M) != n || len(forecast.Hourly.CloudCover) != n ||
 		len(forecast.Hourly.PrecipitationProbability) != n || len(forecast.Hourly.ShortwaveRadiation) != n ||
@@ -287,7 +265,7 @@ func calculatePVEstimateKwh(shortwaveRadiation float64, peakKW float64, performa
 	if performanceFactor <= 0 {
 		performanceFactor = 0.82
 	}
-	return roundFloat((shortwaveRadiation/1000.0)*peakKW*performanceFactor, 2)
+	return wattpilot.RoundFloat((shortwaveRadiation/1000.0)*peakKW*performanceFactor, 2)
 }
 
 func recommendWindow(hours []HourForecast, windowSize int) (int, int, float64) {
@@ -350,12 +328,4 @@ func intValueAt(values []int, index int) int {
 		return 0
 	}
 	return values[index]
-}
-
-func roundFloat(val float64, precision uint) float64 {
-	ratio := 1.0
-	for i := uint(0); i < precision; i++ {
-		ratio *= 10
-	}
-	return float64(int(val*ratio+0.5)) / ratio
 }
