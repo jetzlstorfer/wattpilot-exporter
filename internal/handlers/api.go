@@ -101,7 +101,7 @@ func publicSecurityHeaders() map[string]string {
 	return map[string]string{
 		"Referrer-Policy":         "no-referrer",
 		"X-Content-Type-Options":  "nosniff",
-		"Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+		"Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://app.wattpilot.io/app/; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
 		"Permissions-Policy":      "camera=(), microphone=(), geolocation=()",
 	}
 }

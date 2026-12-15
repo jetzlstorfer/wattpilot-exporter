@@ -36,6 +36,12 @@ Without a collector endpoint, logs go to stdout and trace export is disabled.
 
 Treat the key like a password: anyone with it can read your charging history.
 
+### Live solar split
+
+Choose **Dashboard → Live solar split** and enter the serial number and device password of a cloud-connected Wattpilot V2. Use HTTPS or localhost. No export key, Home Assistant or local gateway is required. This optional view uses the [unofficial Wattpilot WebSocket protocol](https://github.com/tinkerologie/wattpilot-api) and supports V2 password authentication, not Flex. The browser sends the serial number and a challenge response directly to `wss://app.wattpilot.io/app/`. It never sends the password to the Go host or saves it. Only use an app host you trust.
+
+The percentage is the charger's session solar energy (`whs`) divided by session energy (`wh`), independent of Eco mode. **Session** shows solar, home battery, grid and other energy in kWh; **Now** shows power in kW where reported. A dash means unavailable, not zero. Firmware and cloud support vary, counters may update separately, and source totals may differ slightly from the meter. Closing the view disconnects and discards the readings. The live view does not collect history, change monthly Eco shares or affect Excel reports.
+
 ### Connect another device
 
 On the device with the saved key, open **Settings → Connect another device → Show private QR code**. Scan it with the other device’s camera, or use **Copy private setup link** and send it privately. Use an app address both devices can reach (`localhost` points to each device itself).
@@ -98,7 +104,7 @@ Replacing an established account's key or clearing local data rotates the scope 
 
 ## Stateless API and host bounds
 
-All personal operations use same-origin JSON **POST** requests with `X-Wattpilot-Request: 1`; no keys in GET links, request logs, span attributes or returned error details. `/api/fetch` accepts a key (or a `data.wattpilot.io` export link, from which only `e` is used) and settings. Monthly requests include the current `month` and previously saved chart totals, not historical sessions or markup. Omitting `month` requests full history and remains compatible with older installed clients. `/api/calculate` and `/api/export` accept saved structured data and settings, so they do not refetch upstream. `/api/forecast`, `/api/geocode` and `/api/tariff` use fixed providers only. Requests/responses are `no-store`; redirects from credential-bearing requests are rejected. The host never accepts a client-selected upstream URL.
+All personal operations on the Go host use same-origin JSON **POST** requests with `X-Wattpilot-Request: 1`; no keys in GET links, request logs, span attributes or returned error details. `/api/fetch` accepts a key (or a `data.wattpilot.io` export link, from which only `e` is used) and settings. Monthly requests include the current `month` and previously saved chart totals, not historical sessions or markup. Omitting `month` requests full history and remains compatible with older installed clients. `/api/calculate` and `/api/export` accept saved structured data and settings, so they do not refetch upstream. `/api/forecast`, `/api/geocode` and `/api/tariff` use fixed providers only. Requests/responses are `no-store`; redirects from credential-bearing requests are rejected. The host never accepts a client-selected upstream URL.
 
 When a trusted same-origin API proxy changes the backend `Host`, set **`WATTPILOT_PUBLIC_ORIGIN`** to the exact public HTTPS origin (no trailing slash). With it configured, requests carrying an `Origin` must match that value, not the backend hostname. Forwarded host headers are never trusted to authorize an origin. Direct local Go hosting needs no setting.
 
