@@ -489,7 +489,7 @@ html.dark .stars { opacity: 1; }
 #dashboard-content[data-unit="kwh"] [data-measure="eur"] { display: none; }
 
 .quiet { display: flex; align-items: center; gap: 8px; margin-top: 16px; font: 600 .95rem/1.35 var(--font-ui); }
-.sun-share { --cloud-fill: var(--sky-b); gap: 6px; margin-top: 13px; }
+.sun-share { --cloud-fill: var(--sky-b); flex-wrap: wrap; gap: 6px; margin-top: 13px; }
 .quiet .ic { width: 26px; height: 26px; color: #ffffff; }
 .saved-note {
     display: inline-flex;
@@ -1097,6 +1097,31 @@ th[aria-sort="ascending"] .sort-btn .ic { transform: scaleY(-1); }
 a[aria-current="page"] .nav-ic::before { transform: scale(1); }
 a[aria-current="page"] .nav-ic .ic { color: #0f1a3a; --sun: #fff6d6; }
 .bottom-navigation a:active .nav-ic { transform: scale(.92); }
+
+/* ---------- Live charging ---------- */
+
+#live-open { gap: 5px; padding-inline: 12px; color: #fff; border-color: currentColor; background: var(--ink-fixed); }
+#live-open:hover { color: var(--sun-pale); }
+#live-open .ic { width: 20px; height: 20px; color: inherit; }
+.stage-copy > #live-open { margin-top: 16px; }
+#live-session .sheet-scroll { padding-top: max(10px, env(safe-area-inset-top)); }
+#live-status { margin: 0 0 14px; color: var(--ink-2); }
+#live-status.is-error { color: var(--danger); }
+#live-disconnect { width: 100%; margin-top: 20px; }
+.live-solar { display: flex; align-items: center; gap: 16px; margin: 20px 0 24px; }
+.live-solar strong { display: block; font: 800 clamp(2.5rem, 11vw, 3.6rem)/1 var(--font-display); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.live-solar span { font-weight: 600; }
+.live-table { width: 100%; margin-bottom: 16px; border-collapse: collapse; }
+.live-table th { padding: 12px 0; font-size: .94rem; font-weight: 600; text-align: left; }
+.live-table thead { border-bottom: 2px solid var(--rule-strong); color: var(--ink-2); }
+.live-table thead th { padding-block: 6px; font-size: .85rem; line-height: 1.2; vertical-align: bottom; }
+.live-table tbody tr { border-bottom: 1px dotted var(--rule); }
+.live-table .ic { margin-right: 8px; vertical-align: middle; }
+.live-table td, .live-table thead th:not(:first-child) { padding-left: 8px; text-align: right; }
+.live-table td { font: 650 1rem var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.live-table tfoot { border-top: 2px solid var(--rule-strong); }
+.live-table tfoot td { font-weight: 800; }
+#live-time { margin-top: 8px; }
 
 /* ---------- Day sheet ---------- */
 

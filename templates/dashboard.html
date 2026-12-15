@@ -293,6 +293,58 @@
         {{ end }}
         </div>
 
+        <button id="live-open" class="btn btn-sm" type="button" aria-haspopup="dialog" aria-controls="live-session" hidden>
+            <svg class="ic" aria-hidden="true"><use href="#i-plug"></use></svg>Live solar split
+        </button>
+        <dialog id="live-session" class="sheet is-open" aria-labelledby="live-title">
+            <div class="sheet-scroll">
+                <div class="sync-menu-heading">
+                    <h2 id="live-title" class="day-title">Live solar split</h2>
+                    <button type="button" id="live-close" class="icon-button" aria-label="Close live view">
+                        <svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg>
+                    </button>
+                </div>
+                <p id="live-status" class="set-status" role="status"></p>
+                <form id="live-connect" class="set-stack" method="dialog" autocomplete="off">
+                    <p>See how much of this charge came from the sun, even outside Eco mode.</p>
+                    <div class="field">
+                        <label for="live-serial">Wattpilot serial number</label>
+                        <input id="live-serial" required maxlength="32" pattern="[A-Za-z0-9]{4,32}" title="Enter 4 to 32 letters or digits" spellcheck="false" autocapitalize="off">
+                    </div>
+                    <div class="field">
+                        <label for="live-password">Charger password</label>
+                        <input type="password" id="live-password" required maxlength="256" aria-describedby="live-help" autocomplete="off">
+                        <p id="live-help" class="hint">Use your Solar.wattpilot device password, not the export key.</p>
+                    </div>
+                    <button type="submit" class="btn btn-sun">Connect to Wattpilot</button>
+                    <p class="hint">Requires a cloud-connected Wattpilot V2. This browser connects directly to Fronius. The exporter never saves your password or live readings.</p>
+                </form>
+                <div id="live-readings" hidden>
+                    <div class="live-solar">
+                        <svg id="live-disc" width="80" height="80" viewBox="0 0 80 80" aria-hidden="true">
+                            <circle cx="40" cy="40" r="38" fill="var(--well)"/>
+                            <circle id="live-sector" cx="40" cy="40" r="19" fill="none" stroke="var(--sun)" stroke-width="38" pathLength="100" transform="rotate(-90 40 40)"/>
+                            <circle cx="40" cy="40" r="38" fill="none" stroke="currentColor" stroke-width="2"/>
+                        </svg>
+                        <p><strong id="live-share"></strong><span id="live-caption"></span></p>
+                    </div>
+                    <table class="live-table" aria-label="Energy by source from the charger">
+                        <thead><tr><th scope="col">Source</th><th scope="col">Now<br>kW</th><th scope="col">Session<br>kWh</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row"><svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg>Solar</th><td data-live="ws"></td><td data-live="whs"></td></tr>
+                            <tr><th scope="row"><svg class="ic" aria-hidden="true"><use href="#i-battery"></use></svg>Home battery</th><td data-live="wb"></td><td data-live="whb"></td></tr>
+                            <tr><th scope="row"><svg class="ic" aria-hidden="true"><use href="#i-pylon"></use></svg>Grid</th><td data-live="wg"></td><td data-live="whg"></td></tr>
+                            <tr><th scope="row"><svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg>Other</th><td data-live="wo"></td><td data-live="who"></td></tr>
+                        </tbody>
+                        <tfoot><tr><th scope="row">Total</th><td data-live="power"></td><td data-live="wh"></td></tr></tfoot>
+                    </table>
+                    <p class="hint">These readings come from the charger. The monthly sun shows Eco mode instead. A dash means no reading.</p>
+                    <p id="live-time" class="hint"></p>
+                </div>
+                <button id="live-disconnect" type="button" class="btn btn-line" hidden>Disconnect</button>
+            </div>
+        </dialog>
+
         <script id="dashboard-data" type="application/json">{{ . }}</script>
     </main>
 

@@ -1,9 +1,95 @@
 let dashboardUnit = "eur";
 
+function setupLiveSession(signal) {
+    const trigger = document.getElementById("live-open");
+    if (!trigger || !window.WattpilotLive) return;
+    const sheet = document.getElementById("live-session");
+    const form = document.getElementById("live-connect");
+    const serial = document.getElementById("live-serial");
+    const password = document.getElementById("live-password");
+    const status = document.getElementById("live-status");
+    const readings = document.getElementById("live-readings");
+    const disconnect = document.getElementById("live-disconnect");
+    const cells = [...readings.querySelectorAll("[data-live]")];
+    const share = document.getElementById("live-share");
+    const caption = document.getElementById("live-caption");
+    const disc = document.getElementById("live-disc");
+    const sector = document.getElementById("live-sector");
+    const time = document.getElementById("live-time");
+    const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", timeStyle: "medium" });
+    let close;
+
+    function reset(error = "") {
+        close?.();
+        close = null;
+        form.hidden = false;
+        form.reset();
+        disconnect.hidden = readings.hidden = true;
+        status.textContent = error;
+        status.classList.toggle("is-error", !!error);
+        share.textContent = caption.textContent = time.textContent = "";
+        sector.removeAttribute("stroke-dasharray");
+        for (const cell of cells) cell.textContent = "";
+    }
+    function render(values) {
+        readings.hidden = false;
+        const state = ["Unknown", "Unplugged", "Charging", "Plugged in", "Charge complete", "Charger error"][values.car] || "Connected";
+        if (status.textContent !== state) status.textContent = state;
+        const percent = values.share == null ? null : values.share * 100;
+        disc.toggleAttribute("hidden", percent == null);
+        if (percent != null) sector.setAttribute("stroke-dasharray", `${percent} 100`);
+        share.textContent = percent == null ? "—" : percent > 0 && percent < 0.01
+            ? "<0.01%" : `${Number(percent.toFixed(2))}%`;
+        caption.textContent = values.wh === 0 ? "No energy charged yet" : percent == null
+            ? "Solar share unavailable" : values.car === 1 ? "Solar last session" : "Solar this session";
+        for (const cell of cells) {
+            const value = values[cell.dataset.live];
+            cell.textContent = value == null ? "—" : (value / 1000).toFixed(3);
+        }
+        time.textContent = `Updated ${clock.format(new Date())} (Vienna)`;
+    }
+    function dismiss() {
+        reset();
+        sheet.close();
+    }
+    trigger.hidden = false;
+    trigger.addEventListener("click", () => sheet.showModal(), { signal });
+    document.getElementById("live-close").addEventListener("click", dismiss, { signal });
+    sheet.addEventListener("click", event => { if (event.target === sheet) dismiss(); }, { signal });
+    sheet.addEventListener("close", () => { if (!sheet.open) reset(); }, { signal });
+    disconnect.addEventListener("click", () => { reset(); serial.focus(); }, { signal });
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        if (!navigator.onLine) return reset("You’re offline. Connect to the internet and try again.");
+        status.classList.remove("is-error");
+        status.textContent = "Connecting to Wattpilot…";
+        form.hidden = true;
+        disconnect.hidden = false;
+        disconnect.focus({ preventScroll: true });
+        close = window.WattpilotLive(serial.value, password.value, render, reset);
+        form.reset();
+    }, { signal });
+    window.addEventListener("offline", () => { if (close) reset("You’re offline. Reconnect when back online."); }, { signal });
+    window.addEventListener("pagehide", dismiss, { signal });
+    signal.addEventListener("abort", dismiss, { once: true });
+    let scope = window.WattpilotLocal.get()?.scope;
+    const unsubscribe = window.WattpilotLocal.subscribe(saved => {
+        if (scope && scope !== saved?.scope) dismiss();
+        scope = saved?.scope;
+    });
+    signal.addEventListener("abort", unsubscribe, { once: true });
+    return function place(content) {
+        // Live controls belong to the shell, never to a saved month.
+        (content.querySelector(".sun-share") || content.querySelector(".stage-copy"))?.append(trigger);
+    };
+}
+
 window.WattpilotDashboard = function (signal) {
     const app = window.WattpilotLocal;
     const content = document.getElementById("dashboard-content");
     const empty = content.innerHTML;
+    const placeLive = setupLiveSession(signal);
+    if (!app.get()) placeLive?.(content);
     const validMonth = (month) => /^20\d{2}-(0[1-9]|1[0-2])$/.test(month);
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     let month = new URLSearchParams(location.search).get("date") || app.viennaMonth();
@@ -25,6 +111,7 @@ window.WattpilotDashboard = function (signal) {
             const focusedUnit = document.activeElement?.dataset.unitChoice;
             // Fragments originate only from same-origin Go html/template, never a backup.
             content.innerHTML = markup;
+            placeLive?.(content);
             lastMarkup = markup;
             showUnit(dashboardUnit);
             // A refresh must not silently drop an open day sheet or the keyboard focus inside it.

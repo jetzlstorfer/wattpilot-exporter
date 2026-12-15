@@ -19,6 +19,79 @@ const fixture = {
 };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+async function mockCharger(context) {
+    const charger = { connections: 0, active: new Set() };
+    await context.routeWebSocket(/.*/, socket => {
+        assert.equal(socket.url(), "wss://app.wattpilot.io/app/DemoV200?version=1.2.9");
+        charger.connections++;
+        charger.active.add(socket);
+        const send = message => socket.send(JSON.stringify(message));
+        charger.send = send;
+        socket.onClose(() => charger.active.delete(socket));
+        socket.onMessage(frame => {
+            assert.equal(JSON.parse(frame).type, "auth");
+            if (charger.connections === 1) return send({ type: "authError" });
+            send({ type: "authSuccess" });
+            send({ type: "fullStatus", status: {
+                car: 2, wh: 12500, whs: 4250, whb: 1100, whg: 7150, who: 0,
+                nrg: [...Array(11).fill(0), 7200], ws: 2400, wb: 800, wg: 4000, wo: 0,
+            } });
+        });
+        send({ type: "hello", serial: "DemoV200" });
+        send({ type: "authRequired", token1: "a".repeat(32), token2: "b".repeat(32) });
+    });
+    return charger;
+}
+
+async function connectLive(page) {
+    await page.locator("#live-serial").fill("DemoV200");
+    await page.locator("#live-password").fill("synthetic-only");
+    await page.locator("#live-connect button").click();
+}
+
+async function checkLive(page, charger) {
+    const before = await page.evaluate(() => window.WattpilotLocal.get().revision);
+    await page.locator("#live-open").click();
+    await connectLive(page);
+    await page.getByText("34%", { exact: true }).waitFor();
+    assert.equal(await page.locator("#live-password").inputValue(), "");
+    assert.equal(await page.locator('[data-live="power"]').innerText(), "7.200");
+    assert.equal(await page.locator('[data-live="whs"]').innerText(), "4.250");
+    await page.screenshot({ path: path.join(assets, "live-split-desktop.png"), animations: "disabled" });
+    // Some chargers report source energy without instantaneous power by source.
+    charger.send({ type: "fullStatus", status: {
+        car: 2, wh: 10000, whs: 87, whb: 0, whg: 9913, who: 0, nrg: [...Array(11).fill(0), 7200],
+    } });
+    await page.getByText("0.87%", { exact: true }).waitFor();
+    assert.equal(await page.locator('[data-live="ws"]').innerText(), "—");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
+    await page.screenshot({ path: path.join(assets, "live-split-mobile.png"), animations: "disabled" });
+    await page.setViewportSize({ width: 320, height: 640 });
+    assert.ok(await page.locator("#live-session .sheet-scroll").evaluate(el => el.scrollWidth <= el.clientWidth));
+    for (const id of ["live-open", "live-close", "live-disconnect"]) {
+        const box = await page.locator(`#${id}`).boundingBox();
+        assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= 320, id);
+    }
+    charger.send({ type: "deltaStatus", status: { whs: 0.1 } });
+    await page.getByText("<0.01%", { exact: true }).waitFor();
+    charger.send({ type: "deltaStatus", status: { whs: null, ws: 0 } });
+    await page.getByText("Solar share unavailable").waitFor();
+    assert.equal(await page.locator("#live-disc").isVisible(), false);
+    assert.equal(await page.locator('[data-live="whs"]').innerText(), "—");
+    assert.equal(await page.locator('[data-live="ws"]').innerText(), "0.000");
+    assert.equal(charger.active.size, 1);
+    await page.keyboard.press("Escape");
+    await page.locator("#live-session").waitFor({ state: "hidden" });
+    for (let i = 0; i < 50 && charger.active.size; i++) await pause(20);
+    assert.equal(charger.active.size, 0);
+    assert.equal(await page.locator("#live-share").textContent(), "");
+    assert.equal(await page.evaluate(() => window.WattpilotLocal.get().revision), before);
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    await page.emulateMedia({ colorScheme: "light" });
+}
+
 async function checkUpgrade(browser) {
     let legacy = true;
     let nextRelease = false;
@@ -112,7 +185,11 @@ async function checkUpgrade(browser) {
     mkdirSync(assets, { recursive: true });
     const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || "msedge", headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, colorScheme: "light", acceptDownloads: true });
+    const charger = await mockCharger(context);
     const errors = [];
+    context.on("request", request => {
+        if (/DemoV200|synthetic-only/.test(request.url() + request.postData())) errors.push("Charger credentials sent over HTTP");
+    });
     let behavior = "valid", fetchCount = 0, release;
     await context.route("**/api/fetch", async (route) => {
         fetchCount++;
@@ -148,6 +225,12 @@ async function checkUpgrade(browser) {
         await page.getByText("Your charging data, on this device").waitFor();
         await page.waitForFunction(() => window.WattpilotLocal.get() && document.getElementById("month-select").value === "2024-06");
         await page.screenshot({ path: path.join(assets, "local-first-setup.png") });
+        assert.equal(charger.connections, 0);
+        await page.locator("#live-open").click();
+        await connectLive(page);
+        await page.getByText(/Sign-in failed/).waitFor();
+        assert.equal(await page.locator("#live-password").inputValue(), "");
+        await page.locator("#live-close").click();
         await page.locator('#app-navigation a[href="/settings"]').click();
         await page.locator("#wattpilot-key").fill("synthetic-browser-only");
         await page.getByRole("button", { name: "Save / replace key" }).click();
@@ -265,6 +348,9 @@ async function checkUpgrade(browser) {
         await page.evaluate(async () => { await navigator.serviceWorker.ready; });
         await page.reload();
         await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+        await page.waitForFunction(() => document.getElementById("energy")?.textContent === "103.60");
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await checkLive(page, charger);
         await context.setOffline(true);
         const start = Date.now();
         await page.reload();
@@ -297,6 +383,11 @@ async function checkUpgrade(browser) {
         await page.screenshot({ path: path.join(assets, "calmer-dashboard-mobile.png") });
         await page.screenshot({ path: path.join(assets, "session-ledger-dashboard-mobile.png") });
         await page.screenshot({ path: path.join(assets, "local-first-dashboard-offline-mobile.png") });
+        await page.locator("#live-open").click();
+        await connectLive(page);
+        await page.locator("#live-status").filter({ hasText: /offline/ }).waitFor();
+        assert.equal(charger.connections, 2, "offline sign-in must not open a socket");
+        await page.locator("#live-close").click();
         await context.setOffline(false);
         behavior = "valid";
         await page.waitForFunction(() => !window.WattpilotLocal.get()?.pendingCalculation);
@@ -316,10 +407,17 @@ async function checkUpgrade(browser) {
         await page.locator("#sync-now").click();
         for (let i = 0; i < 100 && !release; i++) await pause(20);
         assert.ok(release);
+        if (await page.locator("#sync-menu-close").isVisible()) await page.locator("#sync-menu-close").click();
+        await page.locator("#live-open").click();
+        await connectLive(page);
+        await page.getByText("34%", { exact: true }).waitFor();
         await other.getByRole("button", { name: "Clear key and local data", exact: true }).last().click();
         await page.waitForFunction(() => window.WattpilotLocal.get()?.data === null);
+        assert.equal(await page.locator("#live-session").isVisible(), false);
+        assert.equal(await page.locator("#live-share").textContent(), "");
         release();
         await pause(300);
+        assert.equal(charger.active.size, 0, "clearing the profile closes the live connection");
         assert.equal(await page.evaluate(() => window.WattpilotLocal.get().data), null);
         behavior = "valid";
         // Restore only data/settings; Go regenerates trusted markup.
@@ -369,7 +467,7 @@ async function checkUpgrade(browser) {
         assert.equal(cacheLeak, false);
         assert.deepEqual(errors, []);
         await checkUpgrade(browser);
-        console.log(JSON.stringify({ result: "passed", offlineSavedPaintMs: offlineMs, screenshots: 11, syntheticFetches: fetchCount,
-            covered: ["setup", "current-month refresh", "full history from Settings", "settings/draft", "charts", "session ledger order/details/energy scale", "keyboard and offline monthly totals disclosure", "forecast disclosure", "calendar day sheet", "Excel", "backup/restore", "restore reconnect confirmation/cancel", "restore reconnect failed/successful sync", "offline reopen", "failure preservation", "cross-tab clear", "late response", "key replacement", "private cache exclusion", "worker upgrade / draft and database preservation"] }, null, 2));
+        console.log(JSON.stringify({ result: "passed", offlineSavedPaintMs: offlineMs, screenshots: 15, syntheticFetches: fetchCount,
+            covered: ["setup", "live solar split", "current-month refresh", "full history from Settings", "settings/draft", "charts", "session ledger order/details/energy scale", "keyboard and offline monthly totals disclosure", "forecast disclosure", "calendar day sheet", "Excel", "backup/restore", "restore reconnect confirmation/cancel", "restore reconnect failed/successful sync", "offline reopen", "failure preservation", "cross-tab clear", "late response", "key replacement", "private cache exclusion", "worker upgrade / draft and database preservation"] }, null, 2));
     } finally { await context.close(); await browser.close(); }
 })().catch((e) => { console.error(e); process.exitCode = 1; });
