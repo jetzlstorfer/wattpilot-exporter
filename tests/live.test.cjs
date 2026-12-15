@@ -10,8 +10,8 @@ const serial = "12345678", password = "synthetic-only";
 const hello = { type: "hello", serial, devicetype: "wattpilot_V2" };
 const challenge = { type: "authRequired", token1: "a".repeat(32), token2: "b".repeat(32) };
 
-function charger(id = serial) {
-    const sent = [], errors = [], readings = [];
+function charger(credentials = { serial, password }) {
+    const sent = [], errors = [], readings = [], authenticated = [];
     let socket, timeout;
     class WebSocket {
         constructor(url) { this.url = url; socket = this; }
@@ -24,9 +24,10 @@ function charger(id = serial) {
         setTimeout(callback) { timeout = callback; },
         clearTimeout() { timeout = null; },
     });
-    const close = window.WattpilotLive(id, password, reading => readings.push(reading), error => errors.push(error));
+    const close = window.WattpilotLive(credentials.serial, credentials.password, reading => readings.push(reading),
+        error => errors.push(error), { secret: credentials.secret, onAuthenticated: saved => authenticated.push(saved) });
     const receive = frame => socket.onmessage({ data: JSON.stringify(frame) });
-    return { socket, sent, errors, readings, receive, close, expire: () => timeout() };
+    return { socket, sent, errors, readings, authenticated, receive, close, expire: () => timeout() };
 }
 
 test("a V2 challenge is the only write; multipart snapshots and deltas use actual Wh outside Eco", async () => {
@@ -40,7 +41,19 @@ test("a V2 challenge is the only write; multipart snapshots and deltas use actua
     const secret = pbkdf2Sync(password, serial, 100000, 256, "sha512").toString("base64").slice(0, 32);
     const hash = sha(token3 + challenge.token2 + sha(challenge.token1 + secret));
     assert.deepEqual(c.sent, [{ type: "auth", token3, hash }]);
+    assert.deepEqual(c.authenticated, []);
     await c.receive({ type: "authSuccess" });
+    assert.deepEqual({ ...c.authenticated[0] }, { serial, secret });
+    const reopened = charger(c.authenticated[0]);
+    await reopened.receive(hello);
+    const next = { ...challenge, token2: "c".repeat(32) };
+    await reopened.receive(next);
+    const proof = reopened.sent[0];
+    assert.notEqual(proof.token3, token3);
+    assert.equal(proof.hash, sha(proof.token3 + next.token2 + sha(next.token1 + secret)));
+    await reopened.receive({ type: "authError" });
+    assert.deepEqual(reopened.authenticated, []);
+    assert.match(reopened.errors[0], /Forget charger/);
     await c.receive({ type: "fullStatus", partial: true, status: { car: 2, wh: 10000, lmo: 3, unrelated: "private" } });
     assert.equal(c.readings.length, 0);
     await c.receive({ type: "fullStatus", partial: false, status: { whs: 2500, whb: 0, whg: 7400 } });
@@ -98,7 +111,8 @@ test("early snapshots wait for sign-in; a new plug-in clears the prior session b
 });
 
 test("invalid serials, unsupported chargers and sign-in errors fail without disclosing provider details", async () => {
-    assert.equal(charger("bad/path").socket, undefined);
+    assert.equal(charger({ serial: "bad/path", password }).socket, undefined);
+    assert.equal(charger({ serial, secret: "invalid" }).socket, undefined);
     for (const frame of [{ ...hello, serial: "87654321" }, { ...hello, devicetype: "wattpilot_flex" },
         { type: "authError", message: "private details" }]) {
         const c = charger();

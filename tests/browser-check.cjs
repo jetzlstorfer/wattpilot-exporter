@@ -52,8 +52,16 @@ async function connectLive(page) {
 async function checkLive(page, charger) {
     const before = await page.evaluate(() => window.WattpilotLocal.get().revision);
     await page.locator("#live-open").click();
+    await page.locator("#live-remember").waitFor();
+    assert.equal(await page.locator("#live-remember").isChecked(), true);
+    await page.screenshot({ path: path.join(assets, "live-remember-desktop.png"), animations: "disabled" });
     await connectLive(page);
     await page.getByText("34%", { exact: true }).waitFor();
+    await page.locator("#live-forget").waitFor();
+    assert.equal(await page.evaluate(async () => {
+        const stored = await window.WattpilotOfflineStorage.readLive(window.WattpilotLocal.get().scope);
+        return stored.serial === "DemoV200" && !!stored.secret && !JSON.stringify(stored).includes("synthetic-only");
+    }), true);
     assert.equal(await page.locator("#live-password").inputValue(), "");
     assert.equal(await page.locator('[data-live="power"]').innerText(), "7.200");
     assert.equal(await page.locator('[data-live="whs"]').innerText(), "4.250");
@@ -70,7 +78,7 @@ async function checkLive(page, charger) {
     await page.screenshot({ path: path.join(assets, "live-split-mobile.png"), animations: "disabled" });
     await page.setViewportSize({ width: 320, height: 640 });
     assert.ok(await page.locator("#live-session .sheet-scroll").evaluate(el => el.scrollWidth <= el.clientWidth));
-    for (const id of ["live-open", "live-close", "live-disconnect"]) {
+    for (const id of ["live-open", "live-close", "live-disconnect", "live-forget"]) {
         const box = await page.locator(`#${id}`).boundingBox();
         assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= 320, id);
     }
@@ -90,6 +98,17 @@ async function checkLive(page, charger) {
     assert.equal(await page.evaluate(() => window.WattpilotLocal.get().revision), before);
     await page.setViewportSize({ width: 1440, height: 1100 });
     await page.emulateMedia({ colorScheme: "light" });
+    const connections = charger.connections;
+    await page.reload();
+    await page.waitForFunction(() => window.WattpilotLocal.get()?.data);
+    assert.equal(charger.connections, connections, "a saved sign-in must not stream at startup");
+    await page.locator("#live-open").click();
+    await page.getByText("34%", { exact: true }).waitFor();
+    assert.equal(charger.connections, connections + 1);
+    await page.locator("#live-disconnect").click();
+    await page.locator("#live-retry").click();
+    await page.getByText("34%", { exact: true }).waitFor();
+    await page.locator("#live-close").click();
 }
 
 async function checkUpgrade(browser) {
@@ -230,6 +249,13 @@ async function checkUpgrade(browser) {
         await connectLive(page);
         await page.getByText(/Sign-in failed/).waitFor();
         assert.equal(await page.locator("#live-password").inputValue(), "");
+        assert.equal(await page.locator("#live-forget").isVisible(), false);
+        await page.locator("#live-remember").uncheck();
+        await connectLive(page);
+        await page.getByText("34%", { exact: true }).waitFor();
+        await page.locator("#live-close").click();
+        await page.locator("#live-open").click();
+        await page.locator("#live-serial").waitFor();
         await page.locator("#live-close").click();
         await page.locator('#app-navigation a[href="/settings"]').click();
         await page.locator("#wattpilot-key").fill("synthetic-browser-only");
@@ -383,10 +409,15 @@ async function checkUpgrade(browser) {
         await page.screenshot({ path: path.join(assets, "calmer-dashboard-mobile.png") });
         await page.screenshot({ path: path.join(assets, "session-ledger-dashboard-mobile.png") });
         await page.screenshot({ path: path.join(assets, "local-first-dashboard-offline-mobile.png") });
+        const connections = charger.connections;
         await page.locator("#live-open").click();
+        await page.locator("#live-status").filter({ hasText: /offline/ }).waitFor();
+        await page.locator("#live-forget").click();
+        await page.locator("#live-serial").waitFor();
+        assert.equal(await page.locator("#live-password").inputValue(), "");
         await connectLive(page);
         await page.locator("#live-status").filter({ hasText: /offline/ }).waitFor();
-        assert.equal(charger.connections, 2, "offline sign-in must not open a socket");
+        assert.equal(charger.connections, connections, "offline sign-in must not open a socket");
         await page.locator("#live-close").click();
         await context.setOffline(false);
         behavior = "valid";
@@ -411,6 +442,7 @@ async function checkUpgrade(browser) {
         await page.locator("#live-open").click();
         await connectLive(page);
         await page.getByText("34%", { exact: true }).waitFor();
+        await page.locator("#live-forget").waitFor();
         await other.getByRole("button", { name: "Clear key and local data", exact: true }).last().click();
         await page.waitForFunction(() => window.WattpilotLocal.get()?.data === null);
         assert.equal(await page.locator("#live-session").isVisible(), false);
@@ -467,7 +499,7 @@ async function checkUpgrade(browser) {
         assert.equal(cacheLeak, false);
         assert.deepEqual(errors, []);
         await checkUpgrade(browser);
-        console.log(JSON.stringify({ result: "passed", offlineSavedPaintMs: offlineMs, screenshots: 15, syntheticFetches: fetchCount,
+        console.log(JSON.stringify({ result: "passed", offlineSavedPaintMs: offlineMs, screenshots: 16, syntheticFetches: fetchCount,
             covered: ["setup", "live solar split", "current-month refresh", "full history from Settings", "settings/draft", "charts", "session ledger order/details/energy scale", "keyboard and offline monthly totals disclosure", "forecast disclosure", "calendar day sheet", "Excel", "backup/restore", "restore reconnect confirmation/cancel", "restore reconnect failed/successful sync", "offline reopen", "failure preservation", "cross-tab clear", "late response", "key replacement", "private cache exclusion", "worker upgrade / draft and database preservation"] }, null, 2));
     } finally { await context.close(); await browser.close(); }
 })().catch((e) => { console.error(e); process.exitCode = 1; });

@@ -22,18 +22,23 @@
         });
     }
 
-    async function transaction(mode, update) {
+    async function transaction(mode, update, key = "active") {
         const db = await open();
         try {
             return await new Promise((resolve, reject) => {
                 const tx = db.transaction("state", mode);
                 const store = tx.objectStore("state");
-                const request = store.get("active");
+                const profile = store.get("active");
+                const request = key === "active" ? profile : store.get(key);
                 let result, failure;
                 request.onsuccess = () => {
                     try {
-                        result = update(request.result);
-                        if (mode === "readwrite") store.put(result, "active");
+                        const scope = profile.result?.scope;
+                        result = update(request.result, profile.result);
+                        if (mode === "readwrite") {
+                            if (key === "active" && scope !== result.scope) store.delete("live");
+                            store.put(result, key);
+                        }
                     } catch (error) { failure = error; tx.abort(); }
                 };
                 tx.oncomplete = () => resolve(result);
@@ -69,5 +74,23 @@
         return next;
     });
     const replace = (expected, defaults, key = "") => change(expected, () => ({ ...empty(defaults), key }));
-    root.WattpilotOfflineStorage = { ensure, read, change, replace, matches };
+
+    // A separate revision keeps remembering a charger independent of history sync.
+    function liveRecord(saved, profile, scope) {
+        if (!scope || profile?.scope !== scope) throw conflict();
+        return saved?.scope === scope ? saved : { scope, revision: 0 };
+    }
+    const readLive = scope => transaction("readonly", (saved, profile) => liveRecord(saved, profile, scope), "live");
+    const saveLive = (expected, credentials) => transaction("readwrite", (saved, profile) => {
+        const current = liveRecord(saved, profile, expected.scope);
+        if (!matches(current, expected)) throw conflict();
+        // Keep the revision after forgetting so a late sign-in cannot restore it.
+        const next = { scope: current.scope, revision: current.revision + 1 };
+        if (credentials) {
+            next.serial = credentials.serial;
+            next.secret = credentials.secret;
+        }
+        return next;
+    }, "live");
+    root.WattpilotOfflineStorage = { ensure, read, change, replace, matches, readLive, saveLive };
 })(globalThis);

@@ -313,7 +313,7 @@
     }
     async function clear() {
         await ready;
-        if (!confirm("Clear the key, settings, charging history and views from this browser in all tabs? Download a backup first if needed.")) return;
+        if (!confirm("Clear the export key, saved charger sign-in, settings, charging history and views from this browser in all tabs? Download a backup first if needed.")) return;
         cancel();
         clearing = true;
         notify();
@@ -368,7 +368,7 @@
             Object.keys(payload).some((key) => !fields.includes(key))) throw new Error("Unsupported backup. Keys and saved HTML cannot be imported.");
         validateSettings(payload.settings);
         if (payload.data !== null) validateData(payload.data);
-        if (!confirm("Replace this browser's key, settings and history with the backup? The backup contains no key. Download the current backup first if needed.")) return;
+        if (!confirm("Replace this browser's settings and history with the backup? This clears the export key and saved charger sign-in. Download the current backup first if needed.")) return;
         cancel();
         const current = await storage.read();
         if (current.scope !== scope) throw new Error("The active key changed during restore. Select the backup again.");

@@ -38,7 +38,11 @@ Treat the key like a password: anyone with it can read your charging history.
 
 ### Live solar split
 
-Choose **Dashboard → Live solar split** and enter the serial number and device password of a cloud-connected Wattpilot V2. Use HTTPS or localhost. No export key, Home Assistant or local gateway is required. This optional view uses the [unofficial Wattpilot WebSocket protocol](https://github.com/tinkerologie/wattpilot-api) and supports V2 password authentication, not Flex. The browser sends the serial number and a challenge response directly to `wss://app.wattpilot.io/app/`. It never sends the password to the Go host or saves it. Only use an app host you trust.
+Choose **Dashboard → Live solar split** and enter the serial number and device password of a cloud-connected Wattpilot V2. Leave **Remember this charger** checked to reconnect automatically whenever you open the panel, including after restarting the app. Uncheck it on a shared device. **Disconnect** stops the stream; **Forget charger** removes the saved sign-in and lets you switch chargers or enter a new password.
+
+After successful sign-in, the app remembers the serial number and a reusable password-derived key in this browser’s IndexedDB, not the password. **Treat this key like a password:** the app does not encrypt it, and anyone using this browser profile can reconnect. It is separate from the export key, never sent to the Go host or included in backups or setup links, and removed when you clear, replace, restore or reconnect the local profile.
+
+Use HTTPS or localhost and a host you trust. No export key, Home Assistant or local gateway is required. This optional view uses the [unofficial Wattpilot WebSocket protocol](https://github.com/tinkerologie/wattpilot-api) and supports V2 password authentication, not Flex. The browser sends the serial number and a fresh challenge response directly to `wss://app.wattpilot.io/app/` only when you use the live view.
 
 The percentage is the charger's session solar energy (`whs`) divided by session energy (`wh`), independent of Eco mode. **Session** shows solar, home battery, grid and other energy in kWh; **Now** shows power in kW where reported. A dash means unavailable, not zero. Firmware and cloud support vary, counters may update separately, and source totals may differ slightly from the meter. Closing the view disconnects and discards the readings. The live view does not collect history, change monthly Eco shares or affect Excel reports.
 

@@ -316,8 +316,12 @@
                         <input type="password" id="live-password" required maxlength="256" aria-describedby="live-help" autocomplete="off">
                         <p id="live-help" class="hint">Use your Solar.wattpilot device password, not the export key.</p>
                     </div>
+                    <div>
+                        <label class="live-remember"><input id="live-remember" type="checkbox" checked aria-describedby="live-privacy">Remember this charger</label>
+                        <p id="live-privacy" class="hint">Saves a sign-in key in this browser, not your password. Anyone using this browser can reconnect.</p>
+                    </div>
                     <button type="submit" class="btn btn-sun">Connect to Wattpilot</button>
-                    <p class="hint">Requires a cloud-connected Wattpilot V2. This browser connects directly to Fronius. The exporter never saves your password or live readings.</p>
+                    <p class="hint">Your browser connects directly to a cloud-connected Wattpilot V2 through Fronius. Live readings aren’t saved.</p>
                 </form>
                 <div id="live-readings" hidden>
                     <div class="live-solar">
@@ -341,7 +345,12 @@
                     <p class="hint">These readings come from the charger. The monthly sun shows Eco mode instead. A dash means no reading.</p>
                     <p id="live-time" class="hint"></p>
                 </div>
-                <button id="live-disconnect" type="button" class="btn btn-line" hidden>Disconnect</button>
+                <p id="live-save-status" class="set-status" role="status"></p>
+                <div class="live-actions">
+                    <button id="live-disconnect" type="button" class="btn btn-line" hidden>Disconnect</button>
+                    <button id="live-retry" type="button" class="btn btn-line" hidden>Reconnect</button>
+                    <button id="live-forget" type="button" class="btn btn-line btn-danger" hidden>Forget charger</button>
+                </div>
             </div>
         </dialog>
 
