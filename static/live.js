@@ -5,13 +5,16 @@ window.WattpilotLive = (() => {
     const hex = (bytes) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
     const digest = async (text) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text))));
 
-    async function authenticate(serial, password, { token1, token2 }) {
+    async function deriveSecret(serial, password) {
         const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
         // V2 uses the first 32 base64 characters, i.e. the first 24 derived bytes.
         const bits = await crypto.subtle.deriveBits({
             name: "PBKDF2", salt: encoder.encode(serial), iterations: 100000, hash: "SHA-512",
         }, key, 192);
-        const secret = btoa(String.fromCharCode(...new Uint8Array(bits)));
+        return btoa(String.fromCharCode(...new Uint8Array(bits)));
+    }
+
+    async function authenticate(secret, { token1, token2 }) {
         const token3 = hex(crypto.getRandomValues(new Uint8Array(16)));
         const hash = await digest(token3 + token2 + await digest(token1 + secret));
         return { type: "auth", token3, hash };
@@ -44,16 +47,20 @@ window.WattpilotLive = (() => {
         return next;
     }
 
-    return (serial, password, onReading, onError) => {
-        if (!/^[A-Za-z0-9]{4,32}$/.test(serial) || !password) {
+    return (serial, password, onReading, onError, { secret, onAuthenticated } = {}) => {
+        if (typeof serial !== "string" || !/^[A-Za-z0-9]{4,32}$/.test(serial) || (!password && !secret)) {
             return onError("Enter your charger serial number and password.");
         }
+        if (secret && (typeof secret !== "string" || !/^[A-Za-z0-9+/]{32}$/.test(secret))) {
+            return onError("Saved sign-in is invalid. Forget this charger and sign in again.");
+        }
+        const remembered = !!secret;
         if (!window.crypto?.subtle) return onError("Open the exporter over HTTPS or localhost to connect.");
         let socket, timer, closed = false, phase = "hello", partial = false, values;
         function close() {
             if (closed) return;
             closed = true;
-            password = "";
+            password = secret = "";
             values = null;
             clearTimeout(timer);
             socket?.close();
@@ -80,7 +87,9 @@ window.WattpilotLive = (() => {
             } catch {
                 return fail("Could not read the Wattpilot response. Reconnect to try again.");
             }
-            if (msg?.type === "authError") return fail("Sign-in failed. Check the charger password, not the export key.");
+            if (msg?.type === "authError") return fail(remembered
+                ? "Saved sign-in failed. Choose Forget charger to enter a new password."
+                : "Sign-in failed. Check the charger password, not the export key.");
             if (msg?.type === "hello") {
                 if (phase !== "hello" || !msg.serial || String(msg.serial) !== serial) return unavailable();
                 if (msg.devicetype === "wattpilot_flex") return fail("This live view supports Wattpilot V2, not Flex.");
@@ -93,9 +102,12 @@ window.WattpilotLive = (() => {
                 }
                 phase = "signing";
                 try {
-                    const response = await authenticate(serial, password, msg);
+                    const key = secret || await deriveSecret(serial, password);
                     password = "";
                     if (closed) return;
+                    const response = await authenticate(key, msg);
+                    if (closed) return;
+                    secret = key;
                     phase = "sent";
                     socket.send(JSON.stringify(response));
                 } catch {
@@ -103,6 +115,8 @@ window.WattpilotLive = (() => {
                 }
             } else if (msg?.type === "authSuccess" && phase === "sent") {
                 phase = "ready";
+                onAuthenticated?.({ serial, secret });
+                secret = "";
             } else if ((phase === "sent" || phase === "ready") && (msg?.type === "fullStatus" || msg?.type === "deltaStatus")) {
                 if (!msg.status || typeof msg.status !== "object" || Array.isArray(msg.status)) return unavailable();
                 if (msg.type === "fullStatus") {

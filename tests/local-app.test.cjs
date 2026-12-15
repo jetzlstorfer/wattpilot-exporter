@@ -292,17 +292,43 @@ test("a new calendar month recalculates saved history even without a key", async
     assert.ok(Object.keys(a.api.get().bundle.views).length > 1);
 });
 
-test("backup excludes key and HTML; restore cannot inject markup or claim verified freshness", async () => {
+test("live sign-in survives history sync without changing its revision; stale writes cannot undo forget or clear", async () => {
+    const idb = new IDBFactory();
+    const a = await app({ idb, seed: true, responses: [json(delta())] });
+    const b = await app({ idb });
+    const { scope, revision } = a.api.get();
+    const before = await a.storage.readLive(scope);
+    const credentials = { serial: "DemoV200", secret: "s".repeat(32) };
+    const saved = await a.storage.saveLive(before, credentials);
+    assert.equal((await a.storage.read()).revision, revision);
+    assert.equal(await a.api.sync(true), true);
+    assert.equal(a.calls[0].options.body.includes(credentials.secret), false);
+    assert.equal((await b.storage.readLive(scope)).secret, credentials.secret);
+    const forgotten = await b.storage.saveLive(saved, null);
+    await assert.rejects(a.storage.saveLive(before, credentials), /changed/);
+    assert.equal((await a.storage.readLive(scope)).secret, undefined);
+    const restored = await a.storage.saveLive(forgotten, credentials);
+    await a.api.clear();
+    await assert.rejects(b.storage.saveLive(restored, credentials), /changed/);
+    await assert.rejects(b.storage.readLive(scope), /changed/);
+    assert.equal((await a.storage.readLive(a.api.get().scope)).serial, undefined);
+});
+
+test("backup excludes keys and HTML; restore cannot inject markup or claim verified freshness", async () => {
     const a = await app({ seed: true, online: false, responses: [json(bundle())] });
+    const old = await a.storage.readLive(a.api.get().scope);
+    await a.storage.saveLive(old, { serial: "DemoV200", secret: "s".repeat(32) });
     await a.api.backup();
     const backup = JSON.parse(await a.downloads[0].text());
     assert.deepEqual(Object.keys(backup), ["format", "version", "settings", "data", "months"]);
     assert.deepEqual(backup.months, ["2024-06", month]);
     assert.equal(JSON.stringify(backup).includes("synthetic-only"), false);
+    assert.doesNotMatch(JSON.stringify(backup), /DemoV200|s{32}/);
     await assert.rejects(a.api.restore(new Blob([JSON.stringify({ ...backup, markup: "<script>bad</script>" })])), /Unsupported backup/);
     await a.api.restore(new Blob([JSON.stringify(backup)]));
     const restored = await a.storage.read();
     assert.equal(restored.key, "");
+    assert.equal((await a.storage.readLive(restored.scope)).secret, undefined);
     assert.equal(restored.bundle, null);
     assert.equal(restored.fetchedAt, "");
     assert.equal(restored.pendingCalculation, true);

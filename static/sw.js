@@ -1,5 +1,5 @@
 const CACHE_NAME = "wattpilot-shell-v12";
-// Shell release 12.3. Change this marker for compatible asset releases so installed workers refresh this cache generation.
+// Shell release 12.4. Change this marker for compatible asset releases so installed workers refresh this cache generation.
 const PAGES = ["/dashboard", "/charts", "/settings", "/info", "/offline-shell"];
 const FILES = [
     "/static/fonts/bricolage-grotesque-latin.woff2",

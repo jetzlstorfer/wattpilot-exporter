@@ -2,11 +2,15 @@ let dashboardUnit = "eur";
 
 function setupLiveSession(signal) {
     const trigger = document.getElementById("live-open");
-    if (!trigger || !window.WattpilotLive) return;
+    const remember = document.getElementById("live-remember");
+    if (!trigger || !remember || !window.WattpilotLive) return;
     const sheet = document.getElementById("live-session");
     const form = document.getElementById("live-connect");
     const serial = document.getElementById("live-serial");
     const password = document.getElementById("live-password");
+    const saveStatus = document.getElementById("live-save-status");
+    const retry = document.getElementById("live-retry");
+    const forget = document.getElementById("live-forget");
     const status = document.getElementById("live-status");
     const readings = document.getElementById("live-readings");
     const disconnect = document.getElementById("live-disconnect");
@@ -17,13 +21,20 @@ function setupLiveSession(signal) {
     const sector = document.getElementById("live-sector");
     const time = document.getElementById("live-time");
     const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", timeStyle: "medium" });
-    let close;
+    const storage = window.WattpilotOfflineStorage;
+    const app = window.WattpilotLocal;
+    const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("wattpilot-live") : null;
+    let close, saved, generation = 0;
 
     function reset(error = "") {
         close?.();
         close = null;
-        form.hidden = false;
-        form.reset();
+        form.hidden = !!saved?.secret;
+        serial.value = password.value = "";
+        remember.disabled = !saved;
+        forget.hidden = retry.hidden = !saved?.secret;
+        forget.disabled = false;
+        saveStatus.textContent = "";
         disconnect.hidden = readings.hidden = true;
         status.textContent = error;
         status.classList.toggle("is-error", !!error);
@@ -48,35 +59,98 @@ function setupLiveSession(signal) {
         }
         time.textContent = `Updated ${clock.format(new Date())} (Vienna)`;
     }
-    function dismiss() {
+    function discard() {
+        generation++;
+        saved = null;
         reset();
+    }
+    function dismiss() {
+        discard();
         sheet.close();
     }
-    trigger.hidden = false;
-    trigger.addEventListener("click", () => sheet.showModal(), { signal });
-    document.getElementById("live-close").addEventListener("click", dismiss, { signal });
-    sheet.addEventListener("click", event => { if (event.target === sheet) dismiss(); }, { signal });
-    sheet.addEventListener("close", () => { if (!sheet.open) reset(); }, { signal });
-    disconnect.addEventListener("click", () => { reset(); serial.focus(); }, { signal });
-    form.addEventListener("submit", event => {
-        event.preventDefault();
+    async function updateSignIn(credentials) {
+        if (!sheet.open) return;
+        const active = generation;
+        let next;
+        try {
+            next = await storage.saveLive(saved, credentials);
+        } catch {
+            if (active !== generation) return;
+            if (credentials) saveStatus.textContent = "Could not save this sign-in. Reopen the panel to try again.";
+            else reset("Could not forget the charger. Reopen the panel to try again.");
+            return;
+        }
+        if (!signal.aborted) channel?.postMessage({ scope: next.scope, revision: next.revision });
+        if (active !== generation) return;
+        saved = next;
+        if (close) forget.hidden = false;
+        else reset(status.textContent);
+        if (!credentials) serial.focus();
+    }
+    function connect(credentials, save = false) {
         if (!navigator.onLine) return reset("You’re offline. Connect to the internet and try again.");
         status.classList.remove("is-error");
         status.textContent = "Connecting to Wattpilot…";
-        form.hidden = true;
+        form.hidden = retry.hidden = true;
         disconnect.hidden = false;
         disconnect.focus({ preventScroll: true });
-        close = window.WattpilotLive(serial.value, password.value, render, reset);
+        close = window.WattpilotLive(credentials.serial, credentials.password, render, reset, {
+            secret: credentials.secret, onAuthenticated: save ? updateSignIn : undefined,
+        });
+        serial.value = password.value = "";
+    }
+    async function open() {
+        discard();
         form.reset();
+        const active = generation;
+        form.hidden = true;
+        if (!sheet.open) sheet.showModal();
+        await app.ready;
+        if (active !== generation || !sheet.open) return;
+        let current;
+        try {
+            current = await storage.readLive(app.get()?.scope);
+        } catch {
+            if (active === generation) {
+                remember.checked = false;
+                reset("Saved sign-in unavailable. You can still connect without saving.");
+            }
+            return;
+        }
+        if (active !== generation || !sheet.open) return;
+        saved = current;
+        reset();
+        if (saved.secret) connect(saved);
+    }
+    trigger.hidden = false;
+    trigger.addEventListener("click", open, { signal });
+    document.getElementById("live-close").addEventListener("click", dismiss, { signal });
+    sheet.addEventListener("click", event => { if (event.target === sheet) dismiss(); }, { signal });
+    sheet.addEventListener("close", () => { if (!sheet.open) discard(); }, { signal });
+    disconnect.addEventListener("click", () => { reset(); (saved?.secret ? retry : serial).focus(); }, { signal });
+    retry.addEventListener("click", open, { signal });
+    forget.addEventListener("click", () => {
+        reset();
+        retry.hidden = true;
+        forget.disabled = true;
+        void updateSignIn(null);
+    }, { signal });
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        connect({ serial: serial.value, password: password.value }, !remember.disabled && remember.checked);
     }, { signal });
     window.addEventListener("offline", () => { if (close) reset("You’re offline. Reconnect when back online."); }, { signal });
     window.addEventListener("pagehide", dismiss, { signal });
     signal.addEventListener("abort", dismiss, { once: true });
-    let scope = window.WattpilotLocal.get()?.scope;
-    const unsubscribe = window.WattpilotLocal.subscribe(saved => {
-        if (scope && scope !== saved?.scope) dismiss();
-        scope = saved?.scope;
+    let scope = app.get()?.scope;
+    const unsubscribe = app.subscribe(profile => {
+        if (scope && scope !== profile?.scope) dismiss();
+        scope = profile?.scope;
     });
+    channel?.addEventListener("message", ({ data }) => {
+        if (sheet.open && data?.scope === scope && (!saved || data.revision > saved.revision)) dismiss();
+    });
+    signal.addEventListener("abort", () => channel?.close(), { once: true });
     signal.addEventListener("abort", unsubscribe, { once: true });
     return function place(content) {
         // Live controls belong to the shell, never to a saved month.
