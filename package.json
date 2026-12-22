@@ -11,6 +11,6 @@
   "devDependencies": {
     "fake-indexeddb": "^6.2.9",
     "jsqr": "1.4.0",
-    "playwright": "^1.66.0"
+    "playwright": "^1.66.1"
   }
 }
