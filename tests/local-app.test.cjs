@@ -121,7 +121,7 @@ test("blocked storage is reported without network requests or a false saved stat
 });
 
 test("expired data automatically refreshes only the current month, including an empty replacement", async () => {
-    const a = await app({ seed: true, mutateSeed: s => ({ ...s, fetchedAt: "2024-06-01T10:00:00Z" }),
+    const a = await app({ seed: true, mutateSeed: s => ({ ...s, fetchedAt: new Date(Date.now() - 3 * 3600000).toISOString(), settings: { ...s.settings, dataTTLMinutes: 1 } }),
         responses: [json(delta()), json(delta(0))] });
     const savedView = a.api.get().bundle.views["2024-06"];
     a.frames[0]();
@@ -138,6 +138,15 @@ test("expired data automatically refreshes only the current month, including an 
     await a.api.sync(true);
     assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [10]);
     assert.deepEqual(a.api.get().bundle.views["2024-06"], savedView);
+});
+
+test("data last fetched in an earlier month is fully re-downloaded, so the previous month's last sessions are not lost", async () => {
+    const a = await app({ seed: true, mutateSeed: s => ({ ...s, fetchedAt: "2024-06-01T10:00:00Z" }), responses: [json(bundle(77))] });
+    a.frames[0]();
+    await eventually(() => a.calls.length && !a.updates.at(-1).busy);
+    assert.equal(a.calls[0].url, "/api/fetch");
+    assert.equal(JSON.parse(a.calls[0].options.body).month, undefined);
+    assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [77]);
 });
 
 test("explicit full history sync replaces earlier months instead of merging them", async () => {
@@ -164,7 +173,7 @@ test("views drawn by an earlier shell are rebuilt from saved data once, without 
 });
 
 test("an older host that cannot redraw views is not asked again, and a month refresh keeps them stale", async () => {
-    const legacy = (s) => ({ ...s, fetchedAt: "2024-06-01T10:00:00Z", bundle: { ...s.bundle, views: { ...s.bundle.views, "2024-06": { ...s.bundle.views["2024-06"], markupVersion: undefined } } } });
+    const legacy = (s) => ({ ...s, fetchedAt: new Date(Date.now() - 3 * 3600000).toISOString(), settings: { ...s.settings, dataTTLMinutes: 1 }, bundle: { ...s.bundle, views: { ...s.bundle.views, "2024-06": { ...s.bundle.views["2024-06"], markupVersion: undefined } } } });
     const oldHost = bundle();
     for (const view of Object.values(oldHost.views)) delete view.markupVersion;
     const a = await app({ seed: true, mutateSeed: legacy, responses: [json({ ...oldHost, fetchedAt: undefined }), json(delta())] });
