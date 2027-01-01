@@ -16,12 +16,19 @@ const data = { columns: [{ key: "energy" }], data: [{
     session_identifier: "", id_chip: "", id_chip_name: "", seconds_total: "", seconds_charged: "",
     start: "01.06.2024 10:00:00", end: "01.06.2024 11:00:00", energy: 10, eco: 0,
 }] };
-const month = new Date().toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", timeZone: "Europe/Vienna" }).slice(0, 7);
+// Fixed mid-month clock: the app under test never depends on the real date (no flakiness around month boundaries).
+const NOW = Date.parse("2026-06-15T12:00:00Z");
+const nowIso = () => new Date(NOW).toISOString();
+class FixedDate extends Date {
+    constructor(...args) { if (args.length) super(...args); else super(NOW); }
+    static now() { return NOW; }
+}
+const month = "2026-06";
 function bundle(energy = 10) {
     const view = { date: "2024-06", markup: `<p>${energy}</p>`, markupVersion: 3, sessions: [], totalEnergy: energy, totalPrice: 3, totalMargin: 1, chargingSessions: 1 };
     const views = { "2024-06": view, [month]: { ...view, date: month } };
     return { schema: 1, data: { ...data, data: [{ ...data.data[0], energy }] },
-        views, charts: Object.keys(views).map(Month => ({ Month })), chartsMarkup: "<p>Chart</p>", fetchedAt: new Date().toISOString() };
+        views, charts: Object.keys(views).map(Month => ({ Month })), chartsMarkup: "<p>Chart</p>", fetchedAt: nowIso() };
 }
 function delta(energy = 25) {
     const b = bundle(energy);
@@ -45,7 +52,7 @@ async function app({ idb = new IDBFactory(), seed = false, mutateSeed, responses
         WattpilotShell: { updateSync: (s) => updates.push(s), notice: (s) => notices.push(s) },
     };
     const context = {
-        window, navigator: { onLine: online }, crypto: webcrypto, indexedDB: idb,
+        window, Date: FixedDate, navigator: { onLine: online }, crypto: webcrypto, indexedDB: idb,
         document: {
             hidden: false, addEventListener() {},
             getElementById(id) {
@@ -70,7 +77,7 @@ async function app({ idb = new IDBFactory(), seed = false, mutateSeed, responses
     const storage = window.WattpilotOfflineStorage;
     if (seed) {
         const initial = await storage.ensure(defaults);
-        await storage.change(initial, (s) => ({ ...s, key: "synthetic-only", data, bundle: bundle(), fetchedAt: new Date().toISOString() }));
+        await storage.change(initial, (s) => ({ ...s, key: "synthetic-only", data, bundle: bundle(), fetchedAt: nowIso() }));
     }
     if (mutateSeed) await storage.change(await storage.read(), mutateSeed);
     runInNewContext(source("local-app.js"), context);
@@ -121,7 +128,7 @@ test("blocked storage is reported without network requests or a false saved stat
 });
 
 test("expired data automatically refreshes only the current month, including an empty replacement", async () => {
-    const a = await app({ seed: true, mutateSeed: s => ({ ...s, fetchedAt: "2024-06-01T10:00:00Z" }),
+    const a = await app({ seed: true, mutateSeed: s => ({ ...s, fetchedAt: new Date(NOW - 3 * 3600000).toISOString(), settings: { ...s.settings, dataTTLMinutes: 1 } }),
         responses: [json(delta()), json(delta(0))] });
     const savedView = a.api.get().bundle.views["2024-06"];
     a.frames[0]();
@@ -138,6 +145,15 @@ test("expired data automatically refreshes only the current month, including an 
     await a.api.sync(true);
     assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [10]);
     assert.deepEqual(a.api.get().bundle.views["2024-06"], savedView);
+});
+
+test("data last fetched in an earlier month is fully re-downloaded, so the previous month's last sessions are not lost", async () => {
+    const a = await app({ seed: true, mutateSeed: s => ({ ...s, fetchedAt: "2024-06-01T10:00:00Z" }), responses: [json(bundle(77))] });
+    a.frames[0]();
+    await eventually(() => a.calls.length && !a.updates.at(-1).busy);
+    assert.equal(a.calls[0].url, "/api/fetch");
+    assert.equal(JSON.parse(a.calls[0].options.body).month, undefined);
+    assert.deepEqual((await a.storage.read()).data.data.map(e => e.energy), [77]);
 });
 
 test("explicit full history sync replaces earlier months instead of merging them", async () => {
@@ -164,7 +180,7 @@ test("views drawn by an earlier shell are rebuilt from saved data once, without 
 });
 
 test("an older host that cannot redraw views is not asked again, and a month refresh keeps them stale", async () => {
-    const legacy = (s) => ({ ...s, fetchedAt: "2024-06-01T10:00:00Z", bundle: { ...s.bundle, views: { ...s.bundle.views, "2024-06": { ...s.bundle.views["2024-06"], markupVersion: undefined } } } });
+    const legacy = (s) => ({ ...s, fetchedAt: new Date(NOW - 3 * 3600000).toISOString(), settings: { ...s.settings, dataTTLMinutes: 1 }, bundle: { ...s.bundle, views: { ...s.bundle.views, "2024-06": { ...s.bundle.views["2024-06"], markupVersion: undefined } } } });
     const oldHost = bundle();
     for (const view of Object.values(oldHost.views)) delete view.markupVersion;
     const a = await app({ seed: true, mutateSeed: legacy, responses: [json({ ...oldHost, fetchedAt: undefined }), json(delta())] });

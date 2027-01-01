@@ -219,6 +219,9 @@
         const month = viennaMonth(new Date());
         const needsCalculation = state.pendingCalculation || (!state.key && state.data && !state.bundle?.views[month]) ||
             (staleMarkup(state) && !markupRebuildBlocked);
+        // After a month change the previous month may have been saved before its last sessions; a single-month refresh would never correct it.
+        const monthRolledOver = !needsCalculation && !!state.key && !!state.fetchedAt && viennaMonth(new Date(state.fetchedAt)) !== month;
+        full = full || monthRolledOver;
         const fetchData = full || (!needsCalculation && (force || !!error || !state.data || !state.fetchedAt ||
             !state.bundle?.views[month] || viennaMonth(new Date(state.fetchedAt)) !== month ||
             Date.now() - Date.parse(state.fetchedAt) >= state.settings.dataTTLMinutes * 60000));
